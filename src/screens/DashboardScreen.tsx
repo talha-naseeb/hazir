@@ -38,6 +38,7 @@ import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 import {
   ActionItem,
   ActionModuleId,
+  ApprovalItem,
   BirthdayEntry,
   CompanyEvent,
   LeaveBalance,
@@ -55,6 +56,7 @@ interface DashboardScreenProps {
   whosOff: WhosOffEntry[];
   birthdays: BirthdayEntry[];
   events: CompanyEvent[];
+  myLeaveRequests?: ApprovalItem[];
   unreadNotificationsCount: number;
   onOpenModule: (moduleId: ActionModuleId) => void;
   onOpenProfile: () => void;
@@ -90,6 +92,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   whosOff,
   birthdays,
   events,
+  myLeaveRequests = [],
   unreadNotificationsCount,
   onOpenModule,
   onOpenProfile,
@@ -318,6 +321,92 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </TouchableOpacity>
                 ))}
               </ScrollView>
+            )}
+            {isHydrated && myLeaveRequests.length > 0 && (
+              <View style={{ marginTop: 12, paddingHorizontal: 16 }}>
+                <Text
+                  style={[
+                    {
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: colors.textSecondary,
+                      marginBottom: 8,
+                    },
+                    rtlText(isRTL),
+                  ]}
+                >
+                  {isRTL ? 'طلبات إجازاتي الأخيرة' : 'My Leave Requests'}
+                </Text>
+                <View style={{ gap: 8 }}>
+                  {myLeaveRequests.slice(0, 5).map((req) => {
+                    const statusColor =
+                      req.status === 'Approved'
+                        ? '#059669'
+                        : req.status === 'Rejected'
+                          ? '#E11D48'
+                          : '#D97706';
+                    const statusLabel = isRTL
+                      ? req.status === 'Approved'
+                        ? 'معتمد'
+                        : req.status === 'Rejected'
+                          ? 'مرفوض'
+                          : 'قيد المراجعة'
+                      : req.status;
+                    return (
+                      <View
+                        key={req.id}
+                        style={[
+                          rtlRow(isRTL),
+                          {
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingVertical: 10,
+                            paddingHorizontal: 12,
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            backgroundColor: colors.surface,
+                            borderColor: colors.border,
+                            gap: 8,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+                              rtlText(isRTL),
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {req.leaveType ? translateLeaveType(req.leaveType) : req.headline}
+                          </Text>
+                          <Text
+                            style={[
+                              { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+                              rtlText(isRTL),
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {req.startDate} – {req.endDate}
+                          </Text>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: `${statusColor}18`,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: statusColor }}>
+                            {statusLabel}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
             )}
           </View>
         );
@@ -698,6 +787,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       }
 
       if (section.id === 'birthdays') {
+        if (birthdays.length === 0) return null;
         return (
           <View>
             <View style={[styles.sectionHeaderRow, rtlRow(isRTL)]}>
@@ -833,6 +923,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       }
 
       // 'events' section
+      if (events.length === 0) return null;
       return (
         <View>
           <View style={[styles.sectionHeaderRow, rtlRow(isRTL)]}>
@@ -947,6 +1038,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       hydratedSections,
       isRTL,
       leaveBalances,
+      myLeaveRequests,
       onOpenModule,
       onOpenQuickRequest,
       onRearrangeActions,
@@ -1139,7 +1231,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                     numberOfLines={1}
                   >
                     {isRTL
-                      ? `مايكروسوفت تيمز: ${teamsAvailability}`
+                      ? `مايكروسوفت تيمز: ${
+                          teamsAvailability === 'Available'
+                            ? 'متاح'
+                            : teamsAvailability === 'Away'
+                              ? 'غير متواجد'
+                              : teamsAvailability === 'Busy'
+                                ? 'مشغول'
+                                : teamsAvailability === 'BeRightBack'
+                                  ? 'سأعود حالاً'
+                                  : teamsAvailability
+                        }`
                       : `MS Teams: ${teamsAvailability}`}
                   </Text>
                 </TouchableOpacity>

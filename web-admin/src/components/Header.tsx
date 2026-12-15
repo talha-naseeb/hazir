@@ -135,14 +135,14 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTab('overview')}
-                className="text-ink-muted hover:text-ink-primary transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+                className="hidden sm:inline shrink-0 text-ink-muted hover:text-ink-primary transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
               >
                 {isArabic ? 'لوحة التحكم' : 'Dashboard'}
               </button>
-              <span className="text-ink-muted/60 select-none" aria-hidden="true">
+              <span className="hidden sm:inline shrink-0 text-ink-muted/60 select-none" aria-hidden="true">
                 /
               </span>
-              <span className="font-semibold text-ink-primary truncate">
+              <span className="font-semibold text-ink-primary whitespace-nowrap">
                 {routeTitle}
               </span>
             </>

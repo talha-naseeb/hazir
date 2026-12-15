@@ -252,7 +252,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           subtitle={t('DRAFT → SELF_REVIEW → MANAGER_REVIEW → CALIBRATION → RELEASED → CLOSED', 'مسودة ← تقييم ذاتي ← تقييم المدير ← معايرة ← نشر ← إغلاق')}
         />
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end">
+          <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] xl:items-end">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">
                 {t('Cycle name', 'اسم الدورة')}

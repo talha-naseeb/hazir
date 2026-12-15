@@ -11,13 +11,8 @@ import { Feather } from '@expo/vector-icons';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 import { UserRole } from '../services/dashboardOptimizationService';
-import {
-  getOrganizationAttendanceOverview,
-  ORGANIZATION_TREE,
-  OrgBranchAttendanceStat,
-  OrgEmployeeNode,
-} from '../services/organizationWorkflowService';
-import { ApprovalItem } from '../types/zenhr';
+import { MobileBranchSummary } from '../services/backendApi';
+import { ApprovalItem, DirectoryEmployee } from '../types/zenhr';
 
 interface AdminOrgPanelModalProps {
   visible: boolean;
@@ -25,6 +20,8 @@ interface AdminOrgPanelModalProps {
   lang: AppLanguage;
   activeRole: UserRole;
   approvals: ApprovalItem[];
+  directory?: DirectoryEmployee[];
+  branches?: MobileBranchSummary[];
   onClose: () => void;
   onDecideApproval: (id: string, decision: 'Approved' | 'Rejected') => void;
 }
@@ -37,15 +34,38 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
   lang,
   activeRole,
   approvals,
+  directory = [],
+  branches = [],
   onClose,
   onDecideApproval,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminPanelTab>('hierarchy');
   const [pipelineFilter, setPipelineFilter] = useState<'all' | 'pending' | 'approved'>('all');
-  const [selectedNode, setSelectedNode] = useState<OrgEmployeeNode | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   const isRTL = lang === 'ar';
-  const attendanceStats = getOrganizationAttendanceOverview();
+
+  const branchCards = branches.map((b, idx) => {
+    const branchStaff = directory.filter(
+      (emp) => emp.location.toLowerCase() === b.name.toLowerCase(),
+    );
+    const total = b.employeeCount ?? branchStaff.length;
+    const remoteCount = branchStaff.filter((e) => e.status === 'Remote').length;
+    const onLeaveCount = branchStaff.filter((e) => e.status === 'On Leave').length;
+    const activeCount = Math.max(0, total - remoteCount - onLeaveCount);
+    return {
+      id: b.id,
+      nameEn: b.name,
+      nameAr: b.nameAr || b.name,
+      city: b.city || '',
+      code: b.code || '',
+      badgeColor: idx % 2 === 0 ? colors.primary : '#0284C7',
+      totalHeadcount: total,
+      activeWorking: activeCount,
+      workingRemotely: remoteCount,
+      onLeave: onLeaveCount,
+    };
+  });
 
   const pendingApprovals = approvals.filter((a) => a.status === 'Pending');
   const approvedApprovals = approvals.filter((a) => a.status === 'Approved');
@@ -181,127 +201,125 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
                 <Feather name="info" size={16} color={colors.accent} />
                 <Text style={[styles.infoBannerText, { color: colors.textSecondary }]}>
                   {isRTL
-                    ? 'الهيكل المعتمد لمجموعة ماكوايرز: يقدم الموظفون الإجازات للمدير المباشر (طارق الغامدي)، ثم تُعتمد وتُسجل لدى الموارد البشرية (رهف المنصور).'
-                    : 'Official Org Hierarchy: Employees report to Direct Manager (Tariq Al-Ghamdi), who approves leaves before HR (Rahaf Al-Mansoor) finalization.'}
+                    ? 'مسار الموافقات المعتمد: يقدم الموظفون الطلبات للمدير المباشر، ثم تُعتمد نهائياً لدى الموارد البشرية.'
+                    : 'Two-Stage Approval Flow: Employees submit requests to their Direct Manager, followed by HR Admin finalization.'}
                 </Text>
               </View>
 
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }, rtlText(isRTL)]}>
-                {isRTL ? 'المستويات التنظيمية وقنوات التقارير' : 'Reporting Structure & Hierarchy'}
+                {isRTL ? `فريق العمل والهيكل (${directory.length})` : `Organization Directory (${directory.length})`}
               </Text>
 
-              {ORGANIZATION_TREE.map((node) => {
-                const isSelected = selectedNode?.id === node.id;
-                const isRemote = node.workType === 'Remote';
-                return (
-                  <TouchableOpacity
-                    key={node.id}
-                    style={[
-                      styles.nodeCard,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: isSelected ? colors.primary : colors.border,
-                      },
-                    ]}
-                    onPress={() => setSelectedNode(isSelected ? null : node)}
-                    activeOpacity={0.85}
-                  >
-                    <View style={[styles.nodeTopRow, rtlRow(isRTL)]}>
-                      <View style={[styles.avatarCircle, { backgroundColor: node.avatarColor }]}>
-                        <Text style={styles.avatarText}>{node.avatarInitials}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={[styles.nameTagRow, rtlRow(isRTL)]}>
-                          <Text style={[styles.nodeName, { color: colors.textPrimary }]}>
-                            {isRTL ? node.nameAr : node.name}
-                          </Text>
-                          <View
-                            style={[
-                              styles.workBadge,
-                              {
-                                backgroundColor: isRemote
-                                  ? 'rgba(16, 185, 129, 0.15)'
-                                  : colors.primarySoft,
-                              },
-                            ]}
-                          >
-                            <Text
+              {directory.length === 0 ? (
+                <View style={[styles.infoBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={[styles.infoBannerText, { color: colors.textMuted }]}>
+                    {isRTL ? 'لا يوجد موظفون في مساحة العمل الحالية.' : 'No team members loaded for this workspace.'}
+                  </Text>
+                </View>
+              ) : (
+                directory.map((emp) => {
+                  const isSelected = selectedNodeId === emp.id;
+                  const isRemote = emp.status === 'Remote';
+                  return (
+                    <TouchableOpacity
+                      key={emp.id}
+                      style={[
+                        styles.nodeCard,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: isSelected ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => setSelectedNodeId(isSelected ? null : emp.id)}
+                      activeOpacity={0.85}
+                    >
+                      <View style={[styles.nodeTopRow, rtlRow(isRTL)]}>
+                        <View style={[styles.avatarCircle, { backgroundColor: emp.avatarColor }]}>
+                          <Text style={styles.avatarText}>{emp.avatarInitials}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={[styles.nameTagRow, rtlRow(isRTL)]}>
+                            <Text style={[styles.nodeName, { color: colors.textPrimary }]}>
+                              {emp.name}
+                            </Text>
+                            <View
                               style={[
-                                styles.workBadgeText,
-                                { color: isRemote ? '#10B981' : colors.primary },
+                                styles.workBadge,
+                                {
+                                  backgroundColor: isRemote
+                                    ? 'rgba(16, 185, 129, 0.15)'
+                                    : colors.primarySoft,
+                                },
                               ]}
                             >
-                              {node.location}
-                            </Text>
+                              <Text
+                                style={[
+                                  styles.workBadgeText,
+                                  { color: isRemote ? '#10B981' : colors.primary },
+                                ]}
+                              >
+                                {emp.location}
+                              </Text>
+                            </View>
                           </View>
+                          <Text style={[styles.nodeTitle, { color: colors.textSecondary }]}>
+                            {emp.title}
+                          </Text>
+                          <Text style={[styles.nodeDept, { color: colors.textMuted }]}>
+                            {emp.department}
+                          </Text>
                         </View>
-                        <Text style={[styles.nodeTitle, { color: colors.textSecondary }]}>
-                          {isRTL ? node.titleAr : node.title}
-                        </Text>
-                        <Text style={[styles.nodeDept, { color: colors.textMuted }]}>
-                          {isRTL ? node.departmentAr : node.department}
-                        </Text>
+                        <Feather
+                          name={isSelected ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color={colors.textMuted}
+                        />
                       </View>
-                      <Feather
-                        name={isSelected ? 'chevron-up' : 'chevron-down'}
-                        size={18}
-                        color={colors.textMuted}
-                      />
-                    </View>
 
-                    {isSelected && (
-                      <View
-                        style={[
-                          styles.nodeExpandedDetails,
-                          { borderTopColor: colors.border, backgroundColor: colors.surfaceSubtle },
-                        ]}
-                      >
-                        <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                          <Feather name="corner-down-right" size={13} color={colors.accent} />
-                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                            {isRTL ? 'المدير المباشر:' : 'Direct Manager:'}
-                          </Text>
-                          <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                            {node.managerName ? node.managerName : 'Board of Directors'}
-                          </Text>
-                        </View>
-
-                        <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                          <Feather name="mail" size={13} color={colors.accent} />
-                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                            {isRTL ? 'البريد الإلكتروني:' : 'Email:'}
-                          </Text>
-                          <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                            {node.email}
-                          </Text>
-                        </View>
-
-                        <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                          <Feather name="phone" size={13} color={colors.accent} />
-                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                            {isRTL ? 'الهاتف:' : 'Phone:'}
-                          </Text>
-                          <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                            {node.phone}
-                          </Text>
-                        </View>
-
-                        {node.directReportsCount > 0 && (
+                      {isSelected && (
+                        <View
+                          style={[
+                            styles.nodeExpandedDetails,
+                            { borderTopColor: colors.border, backgroundColor: colors.surfaceSubtle },
+                          ]}
+                        >
                           <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                            <Feather name="users" size={13} color={colors.accent} />
+                            <Feather name="mail" size={13} color={colors.accent} />
                             <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                              {isRTL ? 'المرؤوسون المباشرون:' : 'Direct Reports:'}
+                              {isRTL ? 'البريد الإلكتروني:' : 'Email:'}
                             </Text>
                             <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                              {node.directReportsCount} {isRTL ? 'موظفين' : 'team members'}
+                              {emp.email}
                             </Text>
                           </View>
-                        )}
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+
+                          {Boolean(emp.phone) && (
+                            <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
+                              <Feather name="phone" size={13} color={colors.accent} />
+                              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
+                                {isRTL ? 'الهاتف:' : 'Phone:'}
+                              </Text>
+                              <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
+                                {emp.phone}
+                              </Text>
+                            </View>
+                          )}
+
+                          <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
+                            <Feather name="map-pin" size={13} color={colors.accent} />
+                            <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
+                              {isRTL ? 'الحالة:' : 'Status:'}
+                            </Text>
+                            <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
+                              {emp.status}
+                            </Text>
+                          </View>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
           )}
 
@@ -309,65 +327,70 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
           {activeTab === 'branches' && (
             <View style={styles.tabBody}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }, rtlText(isRTL)]}>
-                {isRTL ? 'حالة الحضور عبر الفروع ومراكز العمل عن بعد' : 'Branch Attendance & Remote Hubs'}
+                {isRTL ? `فروع مساحة العمل (${branchCards.length})` : `Workspace Branches (${branchCards.length})`}
               </Text>
 
-              {attendanceStats.map((branch) => (
-                <View
-                  key={branch.branchKey}
-                  style={[
-                    styles.branchCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <View style={[styles.branchTopRow, rtlRow(isRTL)]}>
-                    <View style={[styles.branchBadgeIcon, { backgroundColor: branch.badgeColor }]}>
-                      <Feather
-                        name={branch.branchKey === 'pakistan_remote' ? 'globe' : 'home'}
-                        size={16}
-                        color="#FFFFFF"
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.branchName, { color: colors.textPrimary }]}>
-                        {isRTL ? branch.nameAr : branch.nameEn}
-                      </Text>
-                      <Text style={[styles.branchSub, { color: colors.textSecondary }]}>
-                        {branch.totalHeadcount} {isRTL ? 'إجمالي الموظفين' : 'total personnel'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={[styles.branchStatsGrid, rtlRow(isRTL)]}>
-                    <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Text style={[styles.statNum, { color: '#10B981' }]}>
-                        {branch.activeWorking}
-                      </Text>
-                      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                        {isRTL ? 'حضور نشط' : 'Active'}
-                      </Text>
-                    </View>
-
-                    <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Text style={[styles.statNum, { color: colors.accent }]}>
-                        {branch.workingRemotely}
-                      </Text>
-                      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                        {isRTL ? 'عن بعد' : 'Remote'}
-                      </Text>
-                    </View>
-
-                    <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
-                      <Text style={[styles.statNum, { color: '#F59E0B' }]}>
-                        {branch.onLeave}
-                      </Text>
-                      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                        {isRTL ? 'في إجازة' : 'On Leave'}
-                      </Text>
-                    </View>
-                  </View>
+              {branchCards.length === 0 ? (
+                <View style={[styles.infoBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={[styles.infoBannerText, { color: colors.textMuted }]}>
+                    {isRTL ? 'لا توجد فروع مسجلة لهذه الشركة بعد.' : 'No branches configured for this workspace yet.'}
+                  </Text>
                 </View>
-              ))}
+              ) : (
+                branchCards.map((branch) => (
+                  <View
+                    key={branch.id}
+                    style={[
+                      styles.branchCard,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={[styles.branchTopRow, rtlRow(isRTL)]}>
+                      <View style={[styles.branchBadgeIcon, { backgroundColor: branch.badgeColor }]}>
+                        <Feather name="home" size={16} color="#FFFFFF" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.branchName, { color: colors.textPrimary }]}>
+                          {isRTL ? branch.nameAr : branch.nameEn}
+                        </Text>
+                        <Text style={[styles.branchSub, { color: colors.textSecondary }]}>
+                          {branch.totalHeadcount} {isRTL ? 'موظف' : 'total personnel'}
+                          {branch.city ? ` • ${branch.city}` : ''}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.branchStatsGrid, rtlRow(isRTL)]}>
+                      <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Text style={[styles.statNum, { color: '#10B981' }]}>
+                          {branch.activeWorking}
+                        </Text>
+                        <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                          {isRTL ? 'حضور نشط' : 'Active'}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Text style={[styles.statNum, { color: colors.accent }]}>
+                          {branch.workingRemotely}
+                        </Text>
+                        <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                          {isRTL ? 'عن بعد' : 'Remote'}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.statBox, { backgroundColor: colors.surfaceSubtle }]}>
+                        <Text style={[styles.statNum, { color: '#F59E0B' }]}>
+                          {branch.onLeave}
+                        </Text>
+                        <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                          {isRTL ? 'في إجازة' : 'On Leave'}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                ))
+              )}
             </View>
           )}
 

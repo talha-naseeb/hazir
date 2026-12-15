@@ -19,6 +19,7 @@ export const TemporaryPasswordModal: React.FC<TemporaryPasswordModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [revealed, setRevealed] = useState(false);
 
   const handleCopy = async () => {
     try {
@@ -31,7 +32,9 @@ export const TemporaryPasswordModal: React.FC<TemporaryPasswordModalProps> = ({
     }
   };
 
-  const title = isArabic ? 'كلمة المرور المؤقتة' : 'Temporary password';
+  const title = isArabic
+    ? 'تم إرسال بيانات الدخول تلقائياً'
+    : 'Automated credentials queued';
 
   return (
     <ModalShell
@@ -55,10 +58,30 @@ export const TemporaryPasswordModal: React.FC<TemporaryPasswordModalProps> = ({
         </div>
       }
     >
+      <StateNotice tone="success" className="mb-3">
+        {isArabic
+          ? 'تم وضع بريد ترحيبي تلقائي في قائمة الإرسال يحتوي على كلمة المرور المؤقتة مع إلزام الموظف بتغييرها فور أول تسجيل دخول.'
+          : 'An automated welcome/reset email with temporary credentials has been queued for this user, and they must set a new private password on first sign-in.'}
+      </StateNotice>
+
       <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
         <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-primary tabular-nums">
-          {password}
+          {revealed ? password : '••••••••••••••••'}
         </code>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setRevealed((r) => !r)}
+        >
+          {revealed
+            ? isArabic
+              ? 'إخفاء'
+              : 'Hide'
+            : isArabic
+              ? 'إظهار (للتجربة المحلية)'
+              : 'Reveal (dev fallback)'}
+        </Button>
         <Button
           type="button"
           variant="primary"

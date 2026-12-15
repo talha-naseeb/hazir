@@ -1,39 +1,39 @@
 /**
  * Official Shiftly Design System — Single Source of Truth
  * Mirrors web-admin/src/index.css and web-admin/tailwind.config.js so mobile
- * and web admin share identical light/dark surfaces, inks, borders, and brand teal tokens.
+ * and web admin share identical Arctic Ice & Midnight Navy light/dark tokens.
  */
 export const SHIFTLY_PALETTE = {
-  // Brand Teal / Emerald / Deep Navy scale (matches web-admin tailwind brand.*)
-  brand50: '#F0FDFA',
-  brand100: '#CCFBF1',
-  brand400: '#2DD4BF',
-  brand500: '#0D9488',
-  brand600: '#0F766E',
-  brand700: '#115E59',
-  brand800: '#134E4A',
-  brandNavy: '#0B1F24',
-  brandNavyDark: '#071418',
-  brandTeal: '#10D98E',
+  // Arctic Ice & Midnight Navy scale (matches web-admin tailwind brand.*)
+  brand50: '#F0F9FF',
+  brand100: '#E0F2FE',
+  brand400: '#38BDF8',
+  brand500: '#0284C7',
+  brand600: '#0F3460',
+  brand700: '#092242',
+  brand800: '#061830',
+  brandNavy: '#07162B',
+  brandNavyDark: '#040C18',
+  brandTeal: '#38BDF8',
   brandCoral: '#E11D48',
 
   // Light Surfaces & Inks (matches web-admin :root RGB tokens)
-  surfaceCanvasLight: '#F8FAFC', // rgb(248 250 252)
+  surfaceCanvasLight: '#F0F6FC', // rgb(240 246 252)
   surfaceCardLight: '#FFFFFF',   // rgb(255 255 255)
-  surfaceSubtleLight: '#F1F5F9', // rgb(241 245 249)
-  borderLight: '#E2E8F0',        // rgb(226 232 240)
-  inkPrimaryLight: '#0F172A',    // rgb(15 23 42)
-  inkSecondaryLight: '#475569',  // rgb(71 85 105)
-  inkMutedLight: '#64748B',      // rgb(100 116 139)
+  surfaceSubtleLight: '#E2EEF9', // rgb(226 238 249)
+  borderLight: '#C9DCF0',        // rgb(201 220 240)
+  inkPrimaryLight: '#0A1628',    // rgb(10 22 40)
+  inkSecondaryLight: '#334E68',  // rgb(51 78 104)
+  inkMutedLight: '#556F8C',      // rgb(85 111 140)
 
   // Dark Surfaces & Inks (matches web-admin .dark RGB tokens)
-  surfaceCanvasDark: '#090D10',  // rgb(9 13 16)
-  surfaceCardDark: '#11161B',    // rgb(17 22 27)
-  surfaceSubtleDark: '#182026',  // rgb(24 32 38)
-  borderDark: '#1F2933',         // rgb(31 41 51)
-  inkPrimaryDark: '#F8FAFC',     // rgb(248 250 252)
-  inkSecondaryDark: '#CBD5E1',   // rgb(203 213 225)
-  inkMutedDark: '#94A3B8',       // rgb(148 163 184)
+  surfaceCanvasDark: '#050D1A',  // rgb(5 13 26)
+  surfaceCardDark: '#0A192F',    // rgb(10 25 47)
+  surfaceSubtleDark: '#102442',  // rgb(16 36 66)
+  borderDark: '#1D385E',         // rgb(29 56 94)
+  inkPrimaryDark: '#F0F7FF',     // rgb(240 247 255)
+  inkSecondaryDark: '#BDD4EE',   // rgb(189 212 238)
+  inkMutedDark: '#86A7CC',       // rgb(134 167 204)
 
   // Pure Neutrals
   white: '#FFFFFF',
@@ -89,55 +89,55 @@ export interface ThemeColors {
 
 export const lightColors: ThemeColors = {
   isDark: false,
-  background: SHIFTLY_PALETTE.surfaceCanvasLight,     // #F8FAFC
+  background: SHIFTLY_PALETTE.surfaceCanvasLight,     // #F0F6FC
   surface: SHIFTLY_PALETTE.surfaceCardLight,          // #FFFFFF
   surfaceElevated: SHIFTLY_PALETTE.surfaceCardLight,  // #FFFFFF
-  surfaceSubtle: SHIFTLY_PALETTE.surfaceSubtleLight,  // #F1F5F9
-  primary: SHIFTLY_PALETTE.brand600,                  // #0F766E (brand-600)
-  primaryBright: SHIFTLY_PALETTE.brand500,            // #0D9488 (brand-500)
-  primarySoft: SHIFTLY_PALETTE.brand50,               // #F0FDFA (brand-50)
-  secondary: SHIFTLY_PALETTE.brandNavy,               // #0B1F24 (brand-navy)
-  secondarySoft: SHIFTLY_PALETTE.brand100,            // #CCFBF1 (brand-100)
-  tertiary: SHIFTLY_PALETTE.brand700,                 // #115E59 (brand-700)
-  tertiarySoft: SHIFTLY_PALETTE.brand50,              // #F0FDFA
-  accent: SHIFTLY_PALETTE.brand500,                   // #0D9488 (brand-500)
-  accentSoft: SHIFTLY_PALETTE.brand100,               // #CCFBF1 (brand-100)
-  textPrimary: SHIFTLY_PALETTE.inkPrimaryLight,       // #0F172A
-  textSecondary: SHIFTLY_PALETTE.inkSecondaryLight,   // #475569
-  textMuted: SHIFTLY_PALETTE.inkMutedLight,           // #64748B
+  surfaceSubtle: SHIFTLY_PALETTE.surfaceSubtleLight,  // #E2EEF9
+  primary: SHIFTLY_PALETTE.brand600,                  // #0F3460 (brand-600)
+  primaryBright: SHIFTLY_PALETTE.brand500,            // #0284C7 (brand-500)
+  primarySoft: SHIFTLY_PALETTE.brand50,               // #F0F9FF (brand-50)
+  secondary: SHIFTLY_PALETTE.brandNavy,               // #07162B (brand-navy)
+  secondarySoft: SHIFTLY_PALETTE.brand100,            // #E0F2FE (brand-100)
+  tertiary: SHIFTLY_PALETTE.brand700,                 // #092242 (brand-700)
+  tertiarySoft: SHIFTLY_PALETTE.brand50,              // #F0F9FF
+  accent: SHIFTLY_PALETTE.brand500,                   // #0284C7 (brand-500)
+  accentSoft: SHIFTLY_PALETTE.brand100,               // #E0F2FE (brand-100)
+  textPrimary: SHIFTLY_PALETTE.inkPrimaryLight,       // #0A1628
+  textSecondary: SHIFTLY_PALETTE.inkSecondaryLight,   // #334E68
+  textMuted: SHIFTLY_PALETTE.inkMutedLight,           // #556F8C
   textOnPrimary: SHIFTLY_PALETTE.white,               // #FFFFFF
-  border: SHIFTLY_PALETTE.borderLight,                // #E2E8F0
+  border: SHIFTLY_PALETTE.borderLight,                // #C9DCF0
   successBg: '#ECFDF5',                               // emerald-50
   successText: '#047857',                             // emerald-700
   warningBg: '#FFFBEB',                               // amber-50
   warningText: '#B45309',                             // amber-700
   dangerBg: '#FFF1F2',                                // rose-50
   dangerText: '#BE123C',                              // rose-700
-  rejectButton: SHIFTLY_PALETTE.inkSecondaryLight,    // #475569
+  rejectButton: SHIFTLY_PALETTE.inkSecondaryLight,    // #334E68
   badgeRed: SHIFTLY_PALETTE.brandCoral,               // #E11D48
-  shadow: SHIFTLY_PALETTE.inkPrimaryLight,            // #0F172A
+  shadow: SHIFTLY_PALETTE.inkPrimaryLight,            // #0A1628
 };
 
 export const darkColors: ThemeColors = {
   isDark: true,
-  background: SHIFTLY_PALETTE.surfaceCanvasDark,      // #090D10
-  surface: SHIFTLY_PALETTE.surfaceCardDark,           // #11161B
-  surfaceElevated: SHIFTLY_PALETTE.surfaceSubtleDark, // #182026
-  surfaceSubtle: SHIFTLY_PALETTE.surfaceSubtleDark,   // #182026
-  primary: SHIFTLY_PALETTE.brand500,                  // #0D9488 (brand-500)
-  primaryBright: SHIFTLY_PALETTE.brand400,            // #2DD4BF (brand-400)
-  primarySoft: '#132A2E',                             // brand-500/15 over cardDark
-  secondary: SHIFTLY_PALETTE.brandTeal,               // #10D98E (brand-teal)
-  secondarySoft: '#0F2922',                           // emerald-500/15 over cardDark
-  tertiary: SHIFTLY_PALETTE.brand400,                 // #2DD4BF
-  tertiarySoft: '#132A2E',
-  accent: SHIFTLY_PALETTE.brand400,                   // #2DD4BF (focus ring / dark accent)
-  accentSoft: '#132A2E',
-  textPrimary: SHIFTLY_PALETTE.inkPrimaryDark,        // #F8FAFC
-  textSecondary: SHIFTLY_PALETTE.inkSecondaryDark,    // #CBD5E1
-  textMuted: SHIFTLY_PALETTE.inkMutedDark,            // #94A3B8
+  background: SHIFTLY_PALETTE.surfaceCanvasDark,      // #050D1A
+  surface: SHIFTLY_PALETTE.surfaceCardDark,           // #0A192F
+  surfaceElevated: SHIFTLY_PALETTE.surfaceSubtleDark, // #102442
+  surfaceSubtle: SHIFTLY_PALETTE.surfaceSubtleDark,   // #102442
+  primary: SHIFTLY_PALETTE.brand500,                  // #0284C7 (brand-500)
+  primaryBright: SHIFTLY_PALETTE.brand400,            // #38BDF8 (brand-400)
+  primarySoft: '#102442',                             // Midnight subtle over cardDark
+  secondary: SHIFTLY_PALETTE.brandTeal,               // #38BDF8 (brand-teal)
+  secondarySoft: '#0D2547',                           // Deep navy tint over cardDark
+  tertiary: SHIFTLY_PALETTE.brand400,                 // #38BDF8
+  tertiarySoft: '#102442',
+  accent: SHIFTLY_PALETTE.brand400,                   // #38BDF8 (focus ring / dark accent)
+  accentSoft: '#102442',
+  textPrimary: SHIFTLY_PALETTE.inkPrimaryDark,        // #F0F7FF
+  textSecondary: SHIFTLY_PALETTE.inkSecondaryDark,    // #BDD4EE
+  textMuted: SHIFTLY_PALETTE.inkMutedDark,            // #86A7CC
   textOnPrimary: SHIFTLY_PALETTE.white,               // #FFFFFF
-  border: SHIFTLY_PALETTE.borderDark,                 // #1F2933
+  border: SHIFTLY_PALETTE.borderDark,                 // #1D385E
   successBg: '#062B22',
   successText: '#34D399',                             // emerald-400
   warningBg: '#2B1F09',

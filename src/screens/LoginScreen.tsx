@@ -17,7 +17,12 @@ import {
   AuthSession,
   authenticateWithPasswordApi,
 } from '../services/authService';
-import { BackendApiError, discoverWorkspaceAuth } from '../services/backendApi';
+import {
+  BackendApiError,
+  discoverWorkspaceAuth,
+  requestForgotPasswordApi,
+  resetPasswordWithTokenApi,
+} from '../services/backendApi';
 import type { AuthDiscoveryResult } from '../services/workspaceService';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
@@ -41,8 +46,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [discovery, setDiscovery] = useState<AuthDiscoveryResult | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'reset'>('login');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const isRTL = lang === 'ar';
 
@@ -63,15 +72,40 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleSignIn = async () => {
     setIsSubmitting(true);
     setErrorMessage(null);
+    setInfoMessage(null);
     try {
-      const session = await authenticateWithPasswordApi({ email, password });
-      await onLoginSuccess(session);
+      if (authMode === 'forgot') {
+        const res = await requestForgotPasswordApi(email);
+        if (res.resetToken) {
+          setResetToken(res.resetToken);
+        }
+        setAuthMode('reset');
+        setInfoMessage(
+          isRTL
+            ? 'إذا كان الحساب موجوداً، فقد تم إرسال رمز إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.'
+            : res.message,
+        );
+      } else if (authMode === 'reset') {
+        await resetPasswordWithTokenApi(resetToken, newPassword);
+        setPassword('');
+        setNewPassword('');
+        setResetToken('');
+        setAuthMode('login');
+        setInfoMessage(
+          isRTL
+            ? 'تم تحديث كلمة المرور بنجاح. سجل الدخول بكلمة المرور الجديدة.'
+            : 'Password updated! Sign in with your new password.',
+        );
+      } else {
+        const session = await authenticateWithPasswordApi({ email, password });
+        await onLoginSuccess(session);
+      }
     } catch (error) {
       const message =
         error instanceof BackendApiError
           ? error.message
           : 'Invalid credentials. Please try again.';
-      setErrorMessage(isRTL ? `تعذر تسجيل الدخول: ${message}` : message);
+      setErrorMessage(isRTL ? `تعذر الإجراء: ${message}` : message);
     } finally {
       setIsSubmitting(false);
     }
@@ -262,69 +296,151 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </View>
           )}
 
-          {/* Password Field */}
-          <View style={[styles.labelRow, rtlRow(isRTL)]}>
-            <Text
+          {/* Password / Reset Fields */}
+          {infoMessage && (
+            <View
               style={[
-                styles.inputLabel,
-                { color: colors.textPrimary },
-                rtlText(isRTL),
+                styles.errorBanner,
+                rtlRow(isRTL),
+                { backgroundColor: colors.primarySoft, borderColor: colors.primary },
               ]}
             >
-              {isRTL ? 'كلمة المرور' : 'Password'}
-            </Text>
-            <TouchableOpacity onPress={() => {}}>
-              <Text
-                style={[styles.forgotPasswordText, { color: colors.accent }]}
-              >
-                {isRTL ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
+              <Feather name="check-circle" size={14} color={colors.primary} />
+              <Text style={[styles.errorBannerText, { color: colors.textPrimary }, rtlText(isRTL)]}>
+                {infoMessage}
               </Text>
-            </TouchableOpacity>
-          </View>
+            </View>
+          )}
 
-          <View
-            style={[
-              styles.inputRowContainer,
-              rtlRow(isRTL),
-              {
-                borderColor: colors.border,
-                backgroundColor: colors.background,
-              },
-            ]}
-          >
-            <Feather
-              name="lock"
-              size={18}
-              color={colors.textMuted}
-              style={{ marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }}
-            />
-            <TextInput
-              style={[
-                styles.textInput,
-                { color: colors.textPrimary },
-                rtlText(isRTL),
-              ]}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="••••••••"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-            />
-            <TouchableOpacity
-              onPress={() => setShowPassword((prev) => !prev)}
-              style={styles.eyeBtn}
-              accessibilityLabel="Toggle password visibility"
-            >
-              <Feather
-                name={showPassword ? 'eye-off' : 'eye'}
-                size={18}
-                color={colors.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
+          {authMode === 'login' && (
+            <>
+              <View style={[styles.labelRow, rtlRow(isRTL)]}>
+                <Text
+                  style={[
+                    styles.inputLabel,
+                    { color: colors.textPrimary },
+                    rtlText(isRTL),
+                  ]}
+                >
+                  {isRTL ? 'كلمة المرور' : 'Password'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    setErrorMessage(null);
+                    setInfoMessage(null);
+                    setAuthMode('forgot');
+                  }}
+                >
+                  <Text
+                    style={[styles.forgotPasswordText, { color: colors.accent }]}
+                  >
+                    {isRTL ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
-          {/* Primary Sign In Button */}
+              <View
+                style={[
+                  styles.inputRowContainer,
+                  rtlRow(isRTL),
+                  {
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                  },
+                ]}
+              >
+                <Feather
+                  name="lock"
+                  size={18}
+                  color={colors.textMuted}
+                  style={{ marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }}
+                />
+                <TextInput
+                  style={[
+                    styles.textInput,
+                    { color: colors.textPrimary },
+                    rtlText(isRTL),
+                  ]}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="••••••••"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  style={styles.eyeBtn}
+                  accessibilityLabel="Toggle password visibility"
+                >
+                  <Feather
+                    name={showPassword ? 'eye-off' : 'eye'}
+                    size={18}
+                    color={colors.textMuted}
+                  />
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+
+          {authMode === 'reset' && (
+            <>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary, marginTop: 10 }, rtlText(isRTL)]}>
+                {isRTL ? 'رمز إعادة التعيين' : 'Reset Token'}
+              </Text>
+              <View
+                style={[
+                  styles.inputRowContainer,
+                  rtlRow(isRTL),
+                  { borderColor: colors.border, backgroundColor: colors.background },
+                ]}
+              >
+                <Feather
+                  name="key"
+                  size={18}
+                  color={colors.textMuted}
+                  style={{ marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }}
+                />
+                <TextInput
+                  style={[styles.textInput, { color: colors.textPrimary }, rtlText(isRTL)]}
+                  value={resetToken}
+                  onChangeText={setResetToken}
+                  placeholder={isRTL ? 'الصق رمز البريد الإلكتروني' : 'Paste token from email'}
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <Text style={[styles.inputLabel, { color: colors.textPrimary, marginTop: 10 }, rtlText(isRTL)]}>
+                {isRTL ? 'كلمة المرور الجديدة' : 'New Password'}
+              </Text>
+              <View
+                style={[
+                  styles.inputRowContainer,
+                  rtlRow(isRTL),
+                  { borderColor: colors.border, backgroundColor: colors.background },
+                ]}
+              >
+                <Feather
+                  name="lock"
+                  size={18}
+                  color={colors.textMuted}
+                  style={{ marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }}
+                />
+                <TextInput
+                  style={[styles.textInput, { color: colors.textPrimary }, rtlText(isRTL)]}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  placeholder="••••••••"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                />
+              </View>
+            </>
+          )}
+
+          {/* Primary Action Button */}
           <TouchableOpacity
             style={[
               styles.primaryBtn,
@@ -343,7 +459,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             ) : (
               <View style={[styles.btnRow, rtlRow(isRTL)]}>
                 <Text style={styles.primaryBtnText}>
-                  {isRTL ? 'تسجيل الدخول' : 'Sign In'}
+                  {authMode === 'forgot'
+                    ? isRTL
+                      ? 'إرسال رابط إعادة التعيين'
+                      : 'Send Reset Instructions'
+                    : authMode === 'reset'
+                      ? isRTL
+                        ? 'تعيين كلمة المرور الجديدة'
+                        : 'Set New Password'
+                      : isRTL
+                        ? 'تسجيل الدخول'
+                        : 'Sign In'}
                 </Text>
                 <Feather
                   name={isRTL ? 'arrow-left' : 'arrow-right'}
@@ -353,6 +479,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </View>
             )}
           </TouchableOpacity>
+
+          {authMode !== 'login' && (
+            <TouchableOpacity
+              style={{ alignItems: 'center', marginTop: 14 }}
+              onPress={() => {
+                setErrorMessage(null);
+                setInfoMessage(null);
+                setAuthMode('login');
+              }}
+            >
+              <Text style={[styles.forgotPasswordText, { color: colors.textSecondary }]}>
+                {isRTL ? '← العودة لتسجيل الدخول' : '← Back to Sign In'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Footer info */}

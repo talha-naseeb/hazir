@@ -287,7 +287,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-line flex items-center justify-between gap-2">
+              <div className="mt-5 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2">
                 <Badge tone="success" className="gap-1">
                   <CheckCircle2 size={12} aria-hidden="true" />
                   <span>{isArabic ? 'نطاق نشط' : 'ACTIVE ANCHOR'}</span>

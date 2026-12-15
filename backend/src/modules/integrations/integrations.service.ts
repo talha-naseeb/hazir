@@ -548,6 +548,7 @@ export class IntegrationsService {
         subject: payload.subject ?? event.eventType,
         employeeId: payload.employeeId ?? null,
         message: payload.message ?? '',
+        html: payload.html ?? undefined,
         data: payload,
       }),
     });

@@ -28,19 +28,18 @@ export default {
         line: {
           DEFAULT: 'rgb(var(--border-default) / <alpha-value>)',
         },
-        // Theme 2 — Emerald + Sand (Phase D retokenization; keys unchanged so
-        // every existing brand-*/macq-* class keeps working).
+        // Arctic Ice & Midnight Navy (keys preserved so existing brand-*/macq-* classes map seamlessly).
         brand: {
-          50: '#ECFDF5',
-          100: '#D1FAE5',
-          400: '#34D399',
-          500: '#10B981',
-          600: '#059669',
-          700: '#047857',
-          800: '#065F46',
-          navy: '#06231B',
-          navyDark: '#04150F',
-          teal: '#10B981',
+          50: '#F0F9FF',
+          100: '#E0F2FE',
+          400: '#38BDF8',
+          500: '#0284C7',
+          600: '#0F3460',
+          700: '#092242',
+          800: '#061830',
+          navy: '#07162B',
+          navyDark: '#040C18',
+          teal: '#38BDF8',
         },
         sand: {
           50: '#FBF8F1',
@@ -55,20 +54,20 @@ export default {
           600: '#A9861D',
         },
         macq: {
-          navy: '#06231B',
-          dark: '#04150F',
-          orange: '#059669',
-          teal: '#10B981',
+          navy: '#07162B',
+          dark: '#040C18',
+          orange: '#0F3460',
+          teal: '#38BDF8',
           coral: '#E11D48',
-          surfaceLight: '#F7F3EA',
-          surfaceDark: '#05110C',
-          cardDark: '#0A1C14',
-          borderDark: '#1D3327',
+          surfaceLight: '#F0F6FC',
+          surfaceDark: '#050D1A',
+          cardDark: '#0A192F',
+          borderDark: '#1D385E',
         },
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(6 40 28 / 0.05)',
-        elevated: '0 10px 24px -6px rgb(6 40 28 / 0.14), 0 4px 8px -4px rgb(6 40 28 / 0.06)',
+        card: '0 1px 2px 0 rgb(7 22 43 / 0.05)',
+        elevated: '0 10px 24px -6px rgb(7 22 43 / 0.14), 0 4px 8px -4px rgb(7 22 43 / 0.06)',
       },
       keyframes: {
         fadeIn: {

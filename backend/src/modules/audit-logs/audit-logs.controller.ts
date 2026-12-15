@@ -33,7 +33,11 @@ export class AuditLogsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: AuditLogsQueryDto,
   ) {
-    return this.auditLogsService.findPaginated(query, user.workspaceId);
+    return this.auditLogsService.findPaginated(
+      query,
+      user.workspaceId,
+      user.isPlatformAdmin === true,
+    );
   }
 
   @Get('http')

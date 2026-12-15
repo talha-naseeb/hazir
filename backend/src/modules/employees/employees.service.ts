@@ -19,6 +19,7 @@ import {
   EmployeeStatusFilter,
 } from './dto/employee-admin.dto';
 import { generateTemporaryPassword } from './credentials.util';
+import { buildEmployeeWelcomeEmail } from '../../common/templates/email-templates';
 import {
   ListQueryOptions,
   resolveListPagination,
@@ -479,6 +480,12 @@ export class EmployeesService {
     });
 
     try {
+      const rendered = buildEmployeeWelcomeEmail({
+        fullName: employee.fullName,
+        employeeId: employee.employeeId,
+        email: employee.email,
+        temporaryPassword,
+      });
       await this.queue.enqueue({
         idempotencyKey: `EMAIL:WELCOME:${employee.id}`,
         provider: 'EMAIL',
@@ -490,7 +497,9 @@ export class EmployeesService {
           fullName: employee.fullName,
           role: employee.role,
           workspaceId: actor.workspaceId ?? null,
-          subject: 'Welcome to Shiftly — Your Account & Temporary Password',
+          subject: rendered.subject,
+          message: rendered.message,
+          html: rendered.html,
           mustChangePassword: true,
         },
       });
@@ -706,6 +715,7 @@ export class EmployeesService {
           userId: id,
           workspaceId: wsId,
           subject: 'Shiftly — Your Password Has Been Reset by HR',
+          message: `Your Shiftly account password has been reset.\n\nTemporary password: ${temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`,
           mustChangePassword: true,
         },
       });

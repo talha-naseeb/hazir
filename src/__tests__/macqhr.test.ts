@@ -157,21 +157,21 @@ describeSuite(
   'Sprint 1 & 4: Official Macquires Design System & Bilingual RTL Rules',
   () => {
     itCase('TC-1.1: Enforces exact Shiftly Web-Admin unified hex palette tokens', () => {
-      assertEqual(SHIFTLY_PALETTE.brand600, '#0F766E');
-      assertEqual(SHIFTLY_PALETTE.brand500, '#0D9488');
-      assertEqual(SHIFTLY_PALETTE.brand400, '#2DD4BF');
-      assertEqual(SHIFTLY_PALETTE.brandTeal, '#10D98E');
-      assertEqual(SHIFTLY_PALETTE.brandNavy, '#0B1F24');
-      assertEqual(SHIFTLY_PALETTE.surfaceCanvasLight, '#F8FAFC');
-      assertEqual(SHIFTLY_PALETTE.surfaceCanvasDark, '#090D10');
-      assertEqual(SHIFTLY_PALETTE.surfaceCardDark, '#11161B');
-      assertEqual(SHIFTLY_PALETTE.borderDark, '#1F2933');
-      assertEqual(lightColors.background, '#F8FAFC');
-      assertEqual(lightColors.primary, '#0F766E');
-      assertEqual(darkColors.background, '#090D10');
-      assertEqual(darkColors.surface, '#11161B');
-      assertEqual(darkColors.primary, '#0D9488');
-      assertEqual(darkColors.accent, '#2DD4BF');
+      assertEqual(SHIFTLY_PALETTE.brand600, '#0F3460');
+      assertEqual(SHIFTLY_PALETTE.brand500, '#0284C7');
+      assertEqual(SHIFTLY_PALETTE.brand400, '#38BDF8');
+      assertEqual(SHIFTLY_PALETTE.brandTeal, '#38BDF8');
+      assertEqual(SHIFTLY_PALETTE.brandNavy, '#07162B');
+      assertEqual(SHIFTLY_PALETTE.surfaceCanvasLight, '#F0F6FC');
+      assertEqual(SHIFTLY_PALETTE.surfaceCanvasDark, '#050D1A');
+      assertEqual(SHIFTLY_PALETTE.surfaceCardDark, '#0A192F');
+      assertEqual(SHIFTLY_PALETTE.borderDark, '#1D385E');
+      assertEqual(lightColors.background, '#F0F6FC');
+      assertEqual(lightColors.primary, '#0F3460');
+      assertEqual(darkColors.background, '#050D1A');
+      assertEqual(darkColors.surface, '#0A192F');
+      assertEqual(darkColors.primary, '#0284C7');
+      assertEqual(darkColors.accent, '#38BDF8');
     });
 
     itCase(

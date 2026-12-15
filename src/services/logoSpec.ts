@@ -1,9 +1,9 @@
 /**
  * Official Shiftly® Brand Identity Vector Specs
  * Synchronized with web-admin/src/components/ShiftlyLogo.tsx:
- * - Kinetic Ribbons "S" Mark on Deep Brand Navy (#0B1F24) squircle badge
- * - Upper Kinetic Shift Ribbon in Electric Mint (#10D98E) + highlight (#47F0AF)
- * - Lower Kinetic Shift Ribbon in Glacier Teal (#2DD4BF) + highlight (#7CEEE0)
+ * - Kinetic Ribbons "S" Mark on Deep Midnight Navy (#07162B) squircle badge
+ * - Upper Kinetic Shift Ribbon in Arctic Ice (#38BDF8) + highlight (#BAE6FD)
+ * - Lower Kinetic Shift Ribbon in Glacier Sky (#7DD3FC) + highlight (#E0F2FE)
  */
 
 import { MACQUIRES_PALETTE, SHIFTLY_PALETTE } from '../theme/colors';
@@ -87,12 +87,12 @@ export function getShiftlyLogoSpec(isDark: boolean = false): ShiftlyLogoSpec {
     colors: {
       badgeBackground: SHIFTLY_PALETTE.brandNavy,
       badgeBorder: isDark
-        ? 'rgba(255, 255, 255, 0.12)'
-        : 'rgba(255, 255, 255, 0.10)',
-      upperRibbon: SHIFTLY_PALETTE.brandTeal, // #10D98E
-      upperHighlight: '#47F0AF',
-      lowerRibbon: SHIFTLY_PALETTE.brand400,  // #2DD4BF
-      lowerHighlight: '#7CEEE0',
+        ? 'rgba(125, 211, 252, 0.25)'
+        : 'rgba(125, 211, 252, 0.22)',
+      upperRibbon: SHIFTLY_PALETTE.brandTeal, // #38BDF8
+      upperHighlight: '#BAE6FD',
+      lowerRibbon: SHIFTLY_PALETTE.brand400,  // #38BDF8
+      lowerHighlight: '#E0F2FE',
     },
   };
 }

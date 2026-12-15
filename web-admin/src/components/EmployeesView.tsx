@@ -393,7 +393,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 flex-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 flex-1">
             <select
               value={query.department}
               onChange={(event) => updateQuery({ department: event.target.value })}
@@ -551,9 +551,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   <Badge tone={roleBadgeTone(employee.role)}>{employee.role}</Badge>
                   <span className="text-ink-muted">{employee.branchName}</span>
                 </div>
-                <span className="font-bold text-ink-primary tabular-nums">
-                  {employee.netSalarySar.toLocaleString()} SAR
-                </span>
               </div>
 
               <div className="pt-2.5 border-t border-line flex flex-wrap items-center justify-end gap-1.5">
@@ -640,17 +637,16 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             loading && rows.length > 0 && 'opacity-60',
           )}
         >
-          <table className="w-full min-w-[960px] border-collapse text-start text-xs sm:text-[13px]">
+          <table className="w-full min-w-[680px] border-collapse text-start text-xs sm:text-[13px]">
             <thead>
               <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                <th className="px-4 py-3.5">{isArabic ? 'الموظف' : 'Employee'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'القسم' : 'Department'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'الفرع' : 'Branch'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'الصلاحية' : 'Role'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'الحالة' : 'Status'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'عن بُعد' : 'Remote'}</th>
-                <th className="px-4 py-3.5">{isArabic ? 'الصافي (ر.س)' : 'Net (SAR)'}</th>
-                <th className="px-4 py-3.5 text-end">
+                <th className="px-3 py-3.5">{isArabic ? 'الموظف' : 'Employee'}</th>
+                <th className="px-3 py-3.5">{isArabic ? 'القسم' : 'Department'}</th>
+                <th className="px-3 py-3.5">{isArabic ? 'الفرع' : 'Branch'}</th>
+                <th className="px-3 py-3.5">{isArabic ? 'الصلاحية' : 'Role'}</th>
+                <th className="px-3 py-3.5">{isArabic ? 'الحالة' : 'Status'}</th>
+                <th className="px-3 py-3.5">{isArabic ? 'عن بُعد' : 'Remote'}</th>
+                <th className="px-3 py-3.5 text-end">
                   {isArabic ? 'إجراءات' : 'Actions'}
                 </th>
               </tr>
@@ -728,16 +724,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           : 'Not allowed'}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3.5">
-                    <span className="block font-semibold text-ink-primary tabular-nums">
-                      {employee.netSalarySar.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-ink-muted tabular-nums">
-                      {isArabic ? 'أساسي' : 'Basic'} {employee.basicSalarySar.toLocaleString()}
-                    </span>
-                  </td>
                   <td
-                    className="px-4 py-3.5 text-end"
+                    className="px-3 py-3.5 text-end"
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end">
@@ -1074,6 +1062,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           isArabic={isArabic}
           onClose={closeOverlay}
           onSaved={afterMutation}
+          onOpenEmploymentChange={() => setDrawer('change')}
         />
       )}
 

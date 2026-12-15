@@ -12,8 +12,12 @@ import {
 export class AuditLogsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findPaginated(query: AuditLogsQueryDto = {}, workspaceId?: string | null) {
-    if (!workspaceId) {
+  async findPaginated(
+    query: AuditLogsQueryDto = {},
+    workspaceId?: string | null,
+    isPlatformAdmin = false,
+  ) {
+    if (!isPlatformAdmin && !workspaceId) {
       throw new ForbiddenException('Workspace context is required.');
     }
     const page = Math.min(
@@ -25,7 +29,7 @@ export class AuditLogsService {
       Math.max(1, query.pageSize ?? AUDIT_LOGS_DEFAULT_PAGE_SIZE),
     );
 
-    const where: Prisma.AuditLogWhereInput = { workspaceId };
+    const where: Prisma.AuditLogWhereInput = isPlatformAdmin ? {} : { workspaceId };
     const andClauses: Prisma.AuditLogWhereInput[] = [];
 
     const resource = query.resource?.trim();

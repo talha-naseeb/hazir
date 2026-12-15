@@ -1,18 +1,26 @@
-import React, { useId, useState } from 'react';
-import { Eye, EyeOff, Languages, Moon, Sun } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import { Eye, EyeOff, Languages, Moon, Shield, Sun } from 'lucide-react';
 import {
   ApiError,
+  confirmPasswordResetApi,
   loginAdmin,
+  requestPasswordResetApi,
   SERVICE_UNAVAILABLE_MESSAGE,
   UserSession,
+  verifyPasswordResetTokenApi,
 } from '../api/client';
 import {
   AuthDiscoveryResult,
   discoverAdminAuth,
   registerAdminWorkspace,
 } from '../api/workspacesApi';
-import { ShiftlyLogo } from './ShiftlyLogo';
+import {
+  AuthDeckMobileStrip,
+  AuthDeckShowcase,
+  ShiftlyIceNavyMark,
+} from './AuthDeckShowcase';
 import { Button } from './ui/Button';
+import { cn } from './ui/cn';
 import { StateNotice } from './ui/StateNotice';
 import { Toast } from './ui/Toast';
 import { inputClassName, labelClassName } from './ui/FormControls';
@@ -34,13 +42,49 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   onToggleLanguage,
   sessionExpiredNotice,
 }) => {
-  const [email, setEmail] = useState('');
+  const initialResetToken =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('resetToken') || ''
+      : '';
+  const initialEmail =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('email') || ''
+      : '';
+
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+    initialResetToken ? 'reset' : 'login',
+  );
+  const [slideDirection, setSlideDirection] = useState<'none' | 'forward' | 'backward'>('none');
+  const [resetToken, setResetToken] = useState(initialResetToken);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
+  const [tokenFromUrl, setTokenFromUrl] = useState(Boolean(initialResetToken));
+  const [verifiedResetEmail, setVerifiedResetEmail] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+
+  useEffect(() => {
+    if (!initialResetToken) return;
+    let cancelled = false;
+    void verifyPasswordResetTokenApi(initialResetToken)
+      .then((res) => {
+        if (cancelled) return;
+        setVerifiedResetEmail(res.email);
+        if (!email) setEmail(res.email);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof ApiError ? err.message : 'Invalid or expired reset link.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialResetToken]);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
@@ -65,9 +109,41 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setInfoNotice(null);
     setToast(null);
     try {
-      if (mode === 'register') {
+      if (mode === 'forgot') {
+        const res = await requestPasswordResetApi(email);
+        if (res.resetToken && typeof window !== 'undefined') {
+          const url = `${window.location.origin}/workspace/login?resetToken=${encodeURIComponent(
+            res.resetToken,
+          )}&email=${encodeURIComponent(email.trim().toLowerCase())}`;
+          setDevResetUrl(url);
+        }
+        setInfoNotice(
+          isArabic
+            ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني (صالح لمدة 15 دقيقة).'
+            : res.message,
+        );
+      } else if (mode === 'reset') {
+        await confirmPasswordResetApi(resetToken, newPassword);
+        setPassword('');
+        setNewPassword('');
+        setResetToken('');
+        setDevResetUrl(null);
+        setTokenFromUrl(false);
+        setVerifiedResetEmail(null);
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({}, '', '/workspace/login');
+        }
+        setSlideDirection('backward');
+        setMode('login');
+        setInfoNotice(
+          isArabic
+            ? 'تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.'
+            : 'Password reset complete. Sign in with your new password.',
+        );
+      } else if (mode === 'register') {
         onAuthenticated(
           await registerAdminWorkspace({
             email: email.trim(),
@@ -110,247 +186,479 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   const ssoWorkspaces = discovery?.workspaces.map((w) => w.name).filter(Boolean).join(', ');
   const ssoProvider = discovery?.workspaces[0]?.provider ?? 'SSO';
 
-  return (
-    <main className="min-h-screen bg-surface-canvas flex flex-col justify-between px-4 py-6 sm:px-6 transition-colors duration-200">
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-      {/* Quiet Top-End Controls */}
-      <header className="w-full max-w-5xl mx-auto flex items-center justify-end gap-1">
-        {onToggleLanguage && (
-          <button
-            type="button"
-            onClick={onToggleLanguage}
-            aria-label={isArabic ? 'Switch to English' : 'التبديل إلى العربية'}
-            className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
-          >
-            <Languages size={14} aria-hidden="true" />
-            <span>{isArabic ? 'EN' : 'عربي'}</span>
-          </button>
-        )}
-        {onToggleTheme && (
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
-          >
-            {isDark ? (
-              <Sun size={15} aria-hidden="true" />
-            ) : (
-              <Moon size={15} aria-hidden="true" />
-            )}
-          </button>
-        )}
-      </header>
+  const authInputClassName = cn(
+    inputClassName,
+    'focus-visible:border-sky-600 focus-visible:ring-sky-600/20 dark:focus-visible:border-sky-400 dark:focus-visible:ring-sky-400/25',
+  );
 
-      {/* Centered Minimalist Auth Card */}
-      <div className="my-auto py-8 w-full max-w-[400px] mx-auto">
-        <div className="flex flex-col items-center text-center mb-7">
-          <ShiftlyLogo size="lg" surface="auto" showWordmark={false} />
-          <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink-primary">
-            {mode === 'register'
-              ? isArabic
-                ? 'إنشاء مساحة عمل Shiftly'
-                : 'Create your Shiftly workspace'
-              : isArabic
-                ? 'تسجيل الدخول إلى Shiftly'
-                : 'Sign in to Shiftly'}
-          </h1>
-          <p className="mt-1 text-xs text-ink-muted">
-            {mode === 'register'
-              ? isArabic
-                ? 'ابدأ بإعداد حساب المالك ومساحة عمل شركتك.'
-                : 'Set up an owner account for your HR & attendance team.'
-              : isArabic
-                ? 'أدخل بريد العمل للمتابعة إلى لوحة التحكم.'
-                : 'Enter your work credentials to access the admin console.'}
-          </p>
+  const switchAuthMode = (nextMode: 'login' | 'register') => {
+    if (nextMode !== mode) {
+      setSlideDirection(nextMode === 'register' ? 'forward' : 'backward');
+    }
+    setError(null);
+    setInfoNotice(null);
+    setDiscovery(null);
+    setMode(nextMode);
+  };
+
+  const panelSlideClass =
+    slideDirection === 'forward'
+      ? isArabic
+        ? 'auth-panel-slide-left'
+        : 'auth-panel-slide-right'
+      : slideDirection === 'backward'
+        ? isArabic
+          ? 'auth-panel-slide-right'
+          : 'auth-panel-slide-left'
+        : '';
+
+  return (
+    <main className="auth-ice-navy min-h-screen bg-surface-canvas grid grid-cols-1 lg:grid-cols-12 transition-colors duration-200">
+      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+
+      {/* Left Column: 3D Stacked Card Deck Showcase (Ice & Deep Arctic Navy) */}
+      <AuthDeckShowcase isArabic={isArabic} isDark={isDark} />
+
+      {/* Right Column: Ice & Navy Auth Panel */}
+      <div className="lg:col-span-6 flex flex-col justify-between px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas">
+        {/* Quiet Top-End Controls */}
+        <header className="w-full max-w-md mx-auto flex items-center justify-end gap-1">
+          {onToggleLanguage && (
+            <button
+              type="button"
+              onClick={onToggleLanguage}
+              aria-label={isArabic ? 'Switch to English' : 'التبديل إلى العربية'}
+              className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+            >
+              <Languages size={14} aria-hidden="true" />
+              <span>{isArabic ? 'EN' : 'عربي'}</span>
+            </button>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+            >
+              {isDark ? (
+                <Sun size={15} aria-hidden="true" />
+              ) : (
+                <Moon size={15} aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </header>
+
+        {/* Compact Mobile Carousel Summary (< lg) */}
+        <div className="lg:hidden w-full max-w-[400px] mx-auto mt-4">
+          <AuthDeckMobileStrip isArabic={isArabic} />
         </div>
 
-        <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7">
-          <form className="space-y-4" onSubmit={handleSubmit} autoComplete="off">
-            {sessionExpiredNotice && (
-              <StateNotice
-                tone="warning"
-                role="alert"
-                title={isArabic ? 'انتهت صلاحية الجلسة' : 'Session Expired'}
-              >
-                {sessionExpiredNotice}
-              </StateNotice>
-            )}
-
-            {error && <StateNotice tone="error">{error}</StateNotice>}
-
-            {mode === 'register' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block">
-                  <span className={labelClassName}>
-                    {isArabic ? 'الاسم الأول' : 'First name'}
-                  </span>
-                  <input
-                    required
-                    type="text"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className={inputClassName}
-                  />
-                </label>
-                <label className="block">
-                  <span className={labelClassName}>
-                    {isArabic ? 'اسم العائلة' : 'Last name'}
-                  </span>
-                  <input
-                    required
-                    type="text"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className={inputClassName}
-                  />
-                </label>
-                <label className="block sm:col-span-2">
-                  <span className={labelClassName}>
-                    {isArabic ? 'اسم الشركة / مساحة العمل' : 'Company / Workspace'}
-                  </span>
-                  <input
-                    required
-                    minLength={2}
-                    type="text"
-                    value={workspaceName}
-                    onChange={(e) => setWorkspaceName(e.target.value)}
-                    placeholder="Acme Operations"
-                    className={inputClassName}
-                  />
-                </label>
-              </div>
-            )}
-
-            <label className="block">
-              <span className={labelClassName}>
-                {isArabic ? 'البريد الإلكتروني' : 'Work email'}
-              </span>
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (discovery) setDiscovery(null);
-                }}
-                onBlur={() => void handleEmailBlur()}
-                placeholder="name@company.com"
-                className={inputClassName}
-                autoComplete="off"
-              />
-            </label>
-
-            {discovery && !discovery.passwordAllowed && mode === 'login' && (
-              <StateNotice
-                tone="warning"
-                title={isArabic ? 'تسجيل الدخول الموحد (SSO) إلزامي' : 'Enterprise SSO Enforced'}
-              >
-                {isArabic
-                  ? `تم تفعيل الدخول الموحد الإلزامي (${ssoProvider})${ssoWorkspaces ? ` لمساحة العمل (${ssoWorkspaces})` : ''}. يرجى المتابعة عبر مزود الهوية المؤسسي.`
-                  : `${ssoProvider} SSO is enforced${ssoWorkspaces ? ` for ${ssoWorkspaces}` : ''}; password sign-in is disabled by workspace policy.`}
-              </StateNotice>
-            )}
-
-            <div className="block">
-              <label htmlFor={passwordId} className={labelClassName}>
-                {isArabic ? 'كلمة المرور' : 'Password'}
-              </label>
-              <div className="relative">
-                <input
-                  id={passwordId}
-                  required
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="••••••••••••"
-                  className={`${inputClassName} pe-10`}
-                  autoComplete={mode === 'register' ? 'new-password' : 'off'}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? isArabic
-                        ? 'إخفاء كلمة المرور'
-                        : 'Hide password'
-                      : isArabic
-                        ? 'إظهار كلمة المرور'
-                        : 'Show password'
-                  }
-                  className="absolute inset-y-0 end-0 px-3 inline-flex items-center text-ink-muted hover:text-ink-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 rounded-e-lg"
-                >
-                  {showPassword ? (
-                    <EyeOff size={15} aria-hidden="true" />
-                  ) : (
-                    <Eye size={15} aria-hidden="true" />
-                  )}
-                </button>
+        {/* Centered Auth Column */}
+        <div className="my-auto py-6 w-full max-w-[400px] mx-auto">
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <div className="flex items-center gap-2.5">
+              <ShiftlyIceNavyMark size="lg" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-bold text-[15px] tracking-tight text-ink-primary leading-none">
+                  Shiftly
+                </span>
+                <span className="text-[11px] font-medium text-ink-muted mt-0.5 truncate">
+                  {isArabic ? 'بوابة الإدارة' : 'Admin Console'}
+                </span>
               </div>
             </div>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              loading={submitting}
-              className="w-full mt-1"
-            >
-              {submitting
-                ? isArabic
-                  ? mode === 'register'
-                    ? 'جاري الإنشاء…'
-                    : 'جاري الدخول…'
-                  : mode === 'register'
-                    ? 'Creating workspace…'
-                    : 'Signing in…'
-                : isArabic
-                  ? mode === 'register'
-                    ? 'إنشاء مساحة العمل'
-                    : 'تسجيل الدخول'
-                  : mode === 'register'
-                    ? 'Create workspace'
-                    : 'Sign in'}
-            </Button>
-          </form>
-        </section>
+            {(mode === 'login' || mode === 'register') && (
+              <div
+                role="tablist"
+                aria-label={isArabic ? 'نوع الحساب' : 'Authentication mode'}
+                className="relative grid grid-cols-2 rounded-lg p-0.5 border border-line bg-surface-subtle text-xs min-w-[208px]"
+              >
+                <span
+                  aria-hidden="true"
+                  data-testid="auth-mode-indicator"
+                  className="absolute top-0.5 bottom-0.5 start-0.5 w-[calc(50%-2px)] rounded-md bg-surface-card shadow-sm auth-tab-thumb"
+                  style={{
+                    transform:
+                      mode === 'register'
+                        ? isArabic
+                          ? 'translate3d(-100%, 0, 0)'
+                          : 'translate3d(100%, 0, 0)'
+                        : 'translate3d(0, 0, 0)',
+                  }}
+                />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  onClick={() => switchAuthMode('login')}
+                  className={cn(
+                    'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
+                    mode === 'login'
+                      ? 'text-ink-primary font-semibold'
+                      : 'text-ink-muted hover:text-ink-primary font-medium',
+                  )}
+                >
+                  {isArabic ? 'دخول' : 'Sign in'}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  onClick={() => switchAuthMode('register')}
+                  className={cn(
+                    'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
+                    mode === 'register'
+                      ? 'text-ink-primary font-semibold'
+                      : 'text-ink-muted hover:text-ink-primary font-medium',
+                  )}
+                >
+                  {isArabic ? 'إنشاء مساحة' : 'Create workspace'}
+                </button>
+              </div>
+            )}
+          </div>
 
-        <p className="mt-5 text-center text-xs text-ink-muted">
-          {mode === 'login'
-            ? isArabic
-              ? 'تحتاج مساحة عمل جديدة؟ '
-              : 'Need a new workspace? '
-            : isArabic
-              ? 'لديك حساب بالفعل؟ '
-              : 'Already have an account? '}
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setDiscovery(null);
-              setMode((m) => (m === 'login' ? 'register' : 'login'));
-            }}
-            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
-          >
+          <div key={`heading-${mode}`} className={cn('mb-5', panelSlideClass)}>
+            <h1 className="text-xl font-semibold tracking-tight text-ink-primary">
+              {mode === 'register'
+                ? isArabic
+                  ? 'إنشاء مساحة عمل Shiftly'
+                  : 'Create your Shiftly workspace'
+                : mode === 'forgot'
+                  ? isArabic
+                    ? 'استعادة كلمة المرور'
+                    : 'Reset your password'
+                  : mode === 'reset'
+                    ? isArabic
+                      ? 'تعيين كلمة مرور جديدة'
+                      : 'Set a new password'
+                    : isArabic
+                      ? 'تسجيل الدخول إلى Shiftly'
+                      : 'Sign in to Shiftly'}
+            </h1>
+            <p className="mt-1 text-xs text-ink-muted">
+              {mode === 'register'
+                ? isArabic
+                  ? 'ابدأ بإعداد حساب المالك ومساحة عمل شركتك.'
+                  : 'Set up an owner account for your HR & attendance team.'
+                : mode === 'forgot'
+                  ? isArabic
+                    ? 'أدخل بريد العمل وسنرسل رابط إعادة التعيين.'
+                    : 'Enter your work email to receive a password reset link.'
+                  : mode === 'reset'
+                    ? isArabic
+                      ? 'أدخل كلمة مرور قوية لحساب الإدارة.'
+                      : 'Choose a strong password for your admin account.'
+                    : isArabic
+                      ? 'أدخل بريد العمل للمتابعة إلى لوحة التحكم.'
+                      : 'Enter your work credentials to access the admin console.'}
+            </p>
+          </div>
+
+          <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7 overflow-hidden">
+            <form onSubmit={handleSubmit} autoComplete="off">
+              <div key={`fields-${mode}`} className={cn('space-y-4', panelSlideClass)}>
+              {sessionExpiredNotice && (
+                <StateNotice
+                  tone="warning"
+                  role="alert"
+                  title={isArabic ? 'انتهت صلاحية الجلسة' : 'Session Expired'}
+                >
+                  {sessionExpiredNotice}
+                </StateNotice>
+              )}
+
+              {error && <StateNotice tone="error">{error}</StateNotice>}
+              {infoNotice && (
+                <StateNotice tone="success">
+                  <div className="space-y-1.5">
+                    <div>{infoNotice}</div>
+                    {mode === 'forgot' && devResetUrl && (
+                      <a
+                        href={devResetUrl}
+                        className="inline-block font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2"
+                      >
+                        {isArabic
+                          ? 'فتح رابط إعادة التعيين (معاينة محلية مع رمز JWT في الرابط) ←'
+                          : 'Open email reset URL (?resetToken=<JWT>) →'}
+                      </a>
+                    )}
+                  </div>
+                </StateNotice>
+              )}
+
+              {mode === 'register' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className={labelClassName}>
+                      {isArabic ? 'الاسم الأول' : 'First name'}
+                    </span>
+                    <input
+                      required
+                      type="text"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder={isArabic ? 'مثال: سارة' : 'e.g. Sarah'}
+                      autoComplete="given-name"
+                      className={authInputClassName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClassName}>
+                      {isArabic ? 'اسم العائلة' : 'Last name'}
+                    </span>
+                    <input
+                      required
+                      type="text"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      placeholder={isArabic ? 'مثال: القحطاني' : 'e.g. Al-Qahtani'}
+                      autoComplete="family-name"
+                      className={authInputClassName}
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className={labelClassName}>
+                      {isArabic ? 'اسم الشركة / مساحة العمل' : 'Company / Workspace'}
+                    </span>
+                    <input
+                      required
+                      minLength={2}
+                      type="text"
+                      value={workspaceName}
+                      onChange={(e) => setWorkspaceName(e.target.value)}
+                      placeholder={isArabic ? 'شركة النخبة للعمليات' : 'Acme Operations'}
+                      autoComplete="organization"
+                      className={authInputClassName}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {mode !== 'reset' && (
+                <label className="block">
+                  <span className={labelClassName}>
+                    {isArabic ? 'البريد الإلكتروني' : 'Work email'}
+                  </span>
+                  <input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (discovery) setDiscovery(null);
+                    }}
+                    onBlur={() => void handleEmailBlur()}
+                    placeholder="name@company.com"
+                    className={authInputClassName}
+                    autoComplete="username"
+                  />
+                </label>
+              )}
+
+              {mode === 'reset' && (
+                <>
+                  {verifiedResetEmail && (
+                    <StateNotice tone="success">
+                      {isArabic
+                        ? `تم التحقق من صلاحية رابط إعادة التعيين لحساب ${verifiedResetEmail}.`
+                        : `Verified JWT reset link for ${verifiedResetEmail}.`}
+                    </StateNotice>
+                  )}
+                  {!tokenFromUrl && (
+                    <label className="block">
+                      <span className={labelClassName}>
+                        {isArabic ? 'رمز إعادة التعيين' : 'Reset token'}
+                      </span>
+                      <input
+                        required
+                        type="text"
+                        value={resetToken}
+                        onChange={(e) => setResetToken(e.target.value)}
+                        placeholder={isArabic ? 'الصق رمز إعادة التعيين من البريد' : 'Paste token from reset email'}
+                        className={authInputClassName}
+                        autoComplete="off"
+                      />
+                    </label>
+                  )}
+                  <label className="block">
+                    <span className={labelClassName}>
+                      {isArabic ? 'كلمة المرور الجديدة' : 'New password'}
+                    </span>
+                    <input
+                      required
+                      minLength={8}
+                      type={showPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className={authInputClassName}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                </>
+              )}
+
+              {discovery && !discovery.passwordAllowed && mode === 'login' && (
+                <StateNotice
+                  tone="warning"
+                  title={isArabic ? 'تسجيل الدخول الموحد (SSO) إلزامي' : 'Enterprise SSO Enforced'}
+                >
+                  {isArabic
+                    ? `تم تفعيل الدخول الموحد الإلزامي (${ssoProvider})${ssoWorkspaces ? ` لمساحة العمل (${ssoWorkspaces})` : ''}. يرجى المتابعة عبر مزود الهوية المؤسسي.`
+                    : `${ssoProvider} SSO is enforced${ssoWorkspaces ? ` for ${ssoWorkspaces}` : ''}; password sign-in is disabled by workspace policy.`}
+                </StateNotice>
+              )}
+
+              {(mode === 'login' || mode === 'register') && (
+                <div className="block">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor={passwordId} className="text-xs font-medium text-ink-secondary">
+                      {isArabic ? 'كلمة المرور' : 'Password'}
+                    </label>
+                    {mode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setInfoNotice(null);
+                          setSlideDirection('forward');
+                          setMode('forgot');
+                        }}
+                        className="text-xs font-semibold text-sky-700 hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300 cursor-pointer"
+                      >
+                        {isArabic ? 'نسيت كلمة المرور؟' : 'Forgot password?'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      id={passwordId}
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="••••••••••••"
+                      className={`${authInputClassName} pe-10`}
+                      autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? isArabic
+                            ? 'إخفاء كلمة المرور'
+                            : 'Hide password'
+                          : isArabic
+                            ? 'إظهار كلمة المرور'
+                            : 'Show password'
+                      }
+                      className="absolute inset-y-0 end-0 px-3 inline-flex items-center text-ink-muted hover:text-ink-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 rounded-e-lg"
+                    >
+                      {showPassword ? (
+                        <EyeOff size={15} aria-hidden="true" />
+                      ) : (
+                        <Eye size={15} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={submitting}
+                className="w-full mt-1 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+              >
+                {submitting
+                  ? isArabic
+                    ? 'جاري المعالجة…'
+                    : 'Processing…'
+                  : mode === 'forgot'
+                    ? isArabic
+                      ? 'إرسال رابط إعادة التعيين'
+                      : 'Send reset link'
+                    : mode === 'reset'
+                      ? isArabic
+                        ? 'تعيين كلمة المرور الجديدة'
+                        : 'Set new password'
+                      : isArabic
+                        ? mode === 'register'
+                          ? 'إنشاء مساحة العمل'
+                          : 'تسجيل الدخول'
+                        : mode === 'register'
+                          ? 'Create workspace'
+                          : 'Sign in'}
+              </Button>
+
+              {(mode === 'forgot' || mode === 'reset') && (
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setInfoNotice(null);
+                      setSlideDirection('backward');
+                      setMode('login');
+                    }}
+                    className="text-xs font-semibold text-ink-secondary hover:text-ink-primary cursor-pointer"
+                  >
+                    {isArabic ? '← العودة لتسجيل الدخول' : '← Back to sign in'}
+                  </button>
+                </div>
+              )}
+              </div>
+            </form>
+
+            {mode === 'login' && (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2 border border-line bg-surface-subtle text-xs text-ink-secondary">
+                <Shield size={14} className="text-sky-700 dark:text-sky-400 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  {isArabic
+                    ? 'يدعم الدخول الموحد للمؤسسات Azure AD و Okta'
+                    : 'Azure AD & Okta Enterprise SSO supported'}
+                </span>
+              </div>
+            )}
+          </section>
+
+          <p className="mt-5 text-center text-xs text-ink-muted">
             {mode === 'login'
               ? isArabic
-                ? 'إنشاء مساحة عمل'
-                : 'Create one'
+                ? 'تحتاج مساحة عمل جديدة؟ '
+                : 'Need a new workspace? '
               : isArabic
-                ? 'تسجيل الدخول'
-                : 'Sign in'}
-          </button>
-        </p>
-      </div>
+                ? 'لديك حساب بالفعل؟ '
+                : 'Already have an account? '}
+            <button
+              type="button"
+              onClick={() => switchAuthMode(mode === 'login' ? 'register' : 'login')}
+              className="font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+            >
+              {mode === 'login'
+                ? isArabic
+                  ? 'إنشاء مساحة عمل'
+                  : 'Create one'
+                : isArabic
+                  ? 'تسجيل الدخول'
+                  : 'Sign in'}
+            </button>
+          </p>
+        </div>
 
-      {/* Quiet Footer */}
-      <footer className="w-full max-w-5xl mx-auto text-center text-[11px] text-ink-muted">
-        {isArabic
-          ? 'Shiftly · جميع جلسات الإدارة محمية ومُسجلة'
-          : 'Shiftly · Audited HR & Attendance Console'}
-      </footer>
+        {/* Quiet Footer */}
+        <footer className="w-full max-w-md mx-auto text-center text-[11px] text-ink-muted">
+          {isArabic
+            ? 'Shiftly · جميع جلسات الإدارة محمية ومُسجلة'
+            : 'Shiftly · Audited HR & Attendance Console'}
+        </footer>
+      </div>
     </main>
   );
 };

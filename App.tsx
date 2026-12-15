@@ -59,6 +59,8 @@ import {
   decideLeaveToBackend,
   loadMobileApiData,
   markAllNotificationsAsRead,
+  MobileBranchSummary,
+  submitClaimToBackend,
   submitLeaveToBackend,
   submitPunchToBackend,
   syncOfflinePunches,
@@ -98,6 +100,7 @@ import {
   ActionModuleId,
   ApprovalItem,
   AttendanceRecord,
+  CompanyDocument,
   FinancialTransaction,
   LeaveBalance,
   LeaveType,
@@ -177,13 +180,12 @@ function MacqHRApp() {
   );
   const [directory, setDirectory] = useState(INITIAL_DIRECTORY);
   const [salarySlips, setSalarySlips] = useState(INITIAL_SALARY_SLIPS);
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>(
-    INITIAL_TRANSACTIONS
-  );
+  const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
+  const [documents, setDocuments] = useState<CompanyDocument[]>([]);
+  const [branches, setBranches] = useState<MobileBranchSummary[]>([]);
+  const [myLeaveRequests, setMyLeaveRequests] = useState<ApprovalItem[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   // Clock-in state (Clean initial state; counts up only after clocking in)
   const [isClockedIn, setIsClockedIn] = useState(false);
@@ -218,16 +220,18 @@ function MacqHRApp() {
 
   const applyMobileApiData = useCallback((data: Awaited<ReturnType<typeof loadMobileApiData>>) => {
     setLeaveBalances(data.leaveBalances);
+    setMyLeaveRequests(data.myLeaveRequests);
     setApprovals(data.approvals);
     setMyAttendance(data.myAttendance);
     setSubordinatesAttendance(data.subordinatesAttendance);
     setWhosOff(data.whosOff);
     setDirectory(data.directory);
     setSalarySlips(data.salarySlips);
+    setTransactions(data.transactions);
+    setDocuments(data.documents);
+    setBranches(data.branches);
     setTasks(data.checklist);
-    if (data.notifications && data.notifications.length > 0) {
-      setNotifications(data.notifications);
-    }
+    setNotifications(data.notifications ?? []);
   }, []);
 
   const refreshMobileApiData = useCallback(async (token: string, role: UserRole) => {
@@ -237,7 +241,7 @@ function MacqHRApp() {
   }, [applyMobileApiData]);
 
   useEffect(() => {
-    if (!authToken) return;
+    if (!authToken || authSession?.mustChangePassword) return;
     let mounted = true;
     void loadMobileApiData(authToken, userRole)
       .then((data) => {
@@ -299,7 +303,7 @@ function MacqHRApp() {
   // Restore the queue written during a previous outage, then keep it in sync with
   // state. Entries are re-checked by the server on sync rather than dropped here.
   useEffect(() => {
-    if (!authToken) return;
+    if (!authToken || authSession?.mustChangePassword) return;
     let cancelled = false;
     void loadOfflinePunchQueue(employeeProfile.id).then((stored) => {
       if (cancelled || stored.length === 0) return;
@@ -311,7 +315,7 @@ function MacqHRApp() {
   }, [authToken, employeeProfile.id]);
 
   useEffect(() => {
-    if (!authToken) return;
+    if (!authToken || authSession?.mustChangePassword) return;
     void saveOfflinePunchQueue(employeeProfile.id, offlinePunches);
   }, [authToken, employeeProfile.id, offlinePunches]);
 
@@ -323,6 +327,13 @@ function MacqHRApp() {
   const colors = darkMode ? darkColors : lightColors;
   const t = TRANSLATIONS[lang] ?? TRANSLATIONS.en;
   const isRTL = lang === 'ar';
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.setAttribute('dir', isRTL ? 'rtl' : 'ltr');
+      document.documentElement.setAttribute('lang', isRTL ? 'ar' : 'en');
+    }
+  }, [isRTL]);
   const unreadNotificationsCount = (notifications ?? []).filter((n) => Boolean(n && !n.read)).length;
 
   // Consistent Hardware Back Navigation handler across all screens & modals
@@ -783,17 +794,48 @@ function MacqHRApp() {
   };
 
   const handleAddFinancialTransaction = (title: string, amountSar: number) => {
-    const newTx: FinancialTransaction = {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const optimisticTx: FinancialTransaction = {
       id: `tx-${Date.now()}`,
       title,
       type: 'Expense Claim',
-      dateIso: new Date().toISOString().slice(0, 10),
-      dateFormatted: '17 Oct 2026',
+      dateIso: todayIso,
+      dateFormatted: new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
       amountSar,
       status: 'Pending',
-      referenceCode: `FIN-2026-${Math.floor(100 + Math.random() * 900)}`,
+      referenceCode: `CLM-${Math.floor(100 + Math.random() * 900)}`,
     };
-    setTransactions((prev) => [newTx, ...prev]);
+    setTransactions((prev) => [optimisticTx, ...prev]);
+
+    if (authToken) {
+      const lower = title.toLowerCase();
+      const category = lower.includes('med')
+        ? 'MEDICAL'
+        : lower.includes('insur')
+          ? 'INSURANCE'
+          : lower.includes('wifi') || lower.includes('wi-fi') || lower.includes('internet')
+            ? 'WIFI'
+            : 'PETROL';
+      void submitClaimToBackend(authToken, {
+        category,
+        amountSar,
+        description: title,
+        receiptUrl: `https://shiftly.app/receipts/${todayIso}`,
+      })
+        .then(() => {
+          showSuccess(lang === 'ar' ? 'تم إرسال المطالبة المالية.' : 'Expense claim submitted.');
+          return refreshMobileApiData(authToken, userRole);
+        })
+        .catch((err) => {
+          const message =
+            err instanceof BackendApiError ? err.message : 'Could not submit claim.';
+          showError(message);
+        });
+    }
   };
 
   const handleMarkAllNotificationsRead = () => {
@@ -1159,8 +1201,9 @@ function MacqHRApp() {
                 leaveBalances={leaveBalances}
                 actions={actions}
                 whosOff={whosOff}
-                birthdays={INITIAL_BIRTHDAYS}
-                events={INITIAL_EVENTS}
+                birthdays={[]}
+                events={[]}
+                myLeaveRequests={myLeaveRequests}
                 unreadNotificationsCount={unreadNotificationsCount}
                 onOpenModule={handleOpenModule}
                 onOpenProfile={() => setActiveSubModal('profile')}
@@ -1229,7 +1272,7 @@ function MacqHRApp() {
             transactions={transactions}
              salarySlips={salarySlips}
              directory={directory}
-            documents={INITIAL_DOCUMENTS}
+            documents={documents}
             schedule={INITIAL_SCHEDULE}
             tasks={tasks}
             notifications={notifications}
@@ -1258,6 +1301,8 @@ function MacqHRApp() {
             lang={lang}
             activeRole={userRole}
             approvals={approvals}
+            directory={directory}
+            branches={branches}
             onClose={() => setAdminPanelVisible(false)}
             onDecideApproval={handleDecideApproval}
           />

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Req } from '@nestjs/common';
+import { Controller, Post, Body, Get, Query, Req, BadRequestException } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -147,6 +147,17 @@ export class AuthController {
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
+  }
+
+  @Public()
+  @Get('verify-reset-token')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Validate a signed JWT password reset token from a reset link URL' })
+  async verifyResetToken(@Query('token') token?: string) {
+    if (!token) {
+      throw new BadRequestException('Reset token is required.');
+    }
+    return this.authService.verifyResetToken(token);
   }
 
   @Public()

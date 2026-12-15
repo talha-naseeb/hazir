@@ -802,14 +802,19 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
 
               {createdResult.accountCreated && createdResult.temporaryPassword ? (
                 <div className="space-y-3">
+                  <StateNotice tone="success">
+                    {isArabic
+                      ? 'تم وضع رسالة ترحيب تلقائية تحتوي على بيانات الدخول في قائمة الإرسال لمسؤول العميل.'
+                      : 'An automated welcome email with temporary credentials has been queued for the client admin.'}
+                  </StateNotice>
                   <p className="text-xs font-semibold text-ink-primary">
                     {isArabic
-                      ? 'كلمة المرور المؤقتة لمسؤول العميل'
-                      : "Client admin's temporary password"}
+                      ? 'نسخة احتياطية للتجربة المحلية (في حال عدم تفعيل مزود البريد)'
+                      : 'Local dev fallback credential (if email provider is not yet configured)'}
                   </p>
                   <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
-                    <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-primary tabular-nums">
-                      {createdResult.temporaryPassword}
+                    <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-muted tabular-nums">
+                      ••••••••••••••••
                     </code>
                     <Button
                       type="button"

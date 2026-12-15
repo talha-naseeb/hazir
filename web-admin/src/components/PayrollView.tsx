@@ -151,7 +151,10 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
       ? activeRun.payslips.map((slip) => ({
           id: slip.id,
           employeeId: slip.employee.employeeId,
-          nationalOrIqamaId: slip.employee.nationalOrIqamaId || '—',
+          nationalOrIqamaId:
+            slip.employee.nationalOrIqamaId ||
+            employees.find((e) => e.employeeId === slip.employee.employeeId)?.nationalOrIqamaId ||
+            '—',
           name: slip.employee.name,
           basicSalarySar: slip.earnings.basicSalarySar,
           housingAllowanceSar: slip.earnings.housingAllowanceSar,

@@ -18,6 +18,7 @@ interface EmployeeFormDrawerProps {
   isArabic: boolean;
   onClose: () => void;
   onSaved: (temporaryPassword?: string, employeeName?: string) => Promise<void> | void;
+  onOpenEmploymentChange?: () => void;
 }
 
 // `validateEmployeeDraft` returns English copy (pinned by its tests); translate at render.
@@ -75,6 +76,7 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
   isArabic,
   onClose,
   onSaved,
+  onOpenEmploymentChange,
 }) => {
   const formId = useId();
   const toast = useToast();
@@ -443,11 +445,22 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
             <span>{isArabic ? 'مؤهل للعمل عن بُعد' : 'Remote work eligible'}</span>
           </label>
           {isEdit && (
-            <p className="text-xs text-ink-muted">
-              {isArabic
-                ? 'الراتب والفرع والمدير تُعدّل من خلال تغيير التوظيف.'
-                : 'Salary, branch, and reporting manager are changed from Employment change.'}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-ink-muted">
+                {isArabic
+                  ? 'الراتب والفرع والصلاحية والمدير تُعدّل من خلال تغيير التوظيف.'
+                  : 'Role, salary, branch, and manager are updated via Employment change.'}
+              </p>
+              {onOpenEmploymentChange && (
+                <button
+                  type="button"
+                  onClick={onOpenEmploymentChange}
+                  className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 underline underline-offset-2 cursor-pointer"
+                >
+                  {isArabic ? 'فتح تغيير التوظيف والراتب ←' : 'Open Employment & Salary Change →'}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </form>

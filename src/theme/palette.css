@@ -1,30 +1,30 @@
 /**
  * Shiftly — Official Centralized Theme Palette CSS
- * Mirrors web-admin/src/index.css and src/theme/colors.ts
+ * Mirrors web-admin/src/index.css and src/theme/colors.ts (Arctic Ice & Midnight Navy)
  */
 :root {
   /* Shiftly Brand Swatches */
-  --brand-50: #F0FDFA;
-  --brand-100: #CCFBF1;
-  --brand-400: #2DD4BF;
-  --brand-500: #0D9488;
-  --brand-600: #0F766E;
-  --brand-700: #115E59;
-  --brand-800: #134E4A;
-  --brand-navy: #0B1F24;
-  --brand-navy-dark: #071418;
-  --brand-teal: #10D98E;
+  --brand-50: #F0F9FF;
+  --brand-100: #E0F2FE;
+  --brand-400: #38BDF8;
+  --brand-500: #0284C7;
+  --brand-600: #0F3460;
+  --brand-700: #092242;
+  --brand-800: #061830;
+  --brand-navy: #07162B;
+  --brand-navy-dark: #040C18;
+  --brand-teal: #38BDF8;
   --brand-coral: #E11D48;
 
   /* Semantic Light Theme Tokens (identical to web-admin) */
-  --surface-canvas: 248 250 252;
+  --surface-canvas: 240 246 252;
   --surface-card: 255 255 255;
-  --surface-subtle: 241 245 249;
-  --border-default: 226 232 240;
-  --ink-primary: 15 23 42;
-  --ink-secondary: 71 85 105;
-  --ink-muted: 100 116 139;
-  --focus-ring: #0F766E;
+  --surface-subtle: 226 238 249;
+  --border-default: 201 220 240;
+  --ink-primary: 10 22 40;
+  --ink-secondary: 51 78 104;
+  --ink-muted: 85 111 140;
+  --focus-ring: #0284C7;
 
   --color-primary: var(--brand-600);
   --color-secondary: var(--brand-navy);
@@ -40,14 +40,14 @@
 
 [data-theme='dark'],
 .dark {
-  --surface-canvas: 9 13 16;
-  --surface-card: 17 22 27;
-  --surface-subtle: 24 32 38;
-  --border-default: 31 41 51;
-  --ink-primary: 248 250 252;
-  --ink-secondary: 203 213 225;
-  --ink-muted: 148 163 184;
-  --focus-ring: #2DD4BF;
+  --surface-canvas: 5 13 26;
+  --surface-card: 10 25 47;
+  --surface-subtle: 16 36 66;
+  --border-default: 29 56 94;
+  --ink-primary: 240 247 255;
+  --ink-secondary: 189 212 238;
+  --ink-muted: 134 167 204;
+  --focus-ring: #38BDF8;
 
   --color-primary: var(--brand-500);
   --color-secondary: var(--brand-teal);

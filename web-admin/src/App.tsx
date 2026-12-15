@@ -234,7 +234,7 @@ export const App: React.FC = () => {
 
   const loadRouteData = useCallback(
     async (tab: AdminTab, force = false) => {
-      if (!session) return;
+      if (!session || session.user.mustChangePassword) return;
 
       const epoch = sessionEpochRef.current;
       const seq = ++routeLoadSeqRef.current;

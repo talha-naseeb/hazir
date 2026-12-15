@@ -21,6 +21,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { generateTemporaryPassword } from '../employees/credentials.util';
+import { buildClientAdminWelcomeEmail } from '../../common/templates/email-templates';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import {
   getEntitlementsForPlan,
@@ -742,6 +743,13 @@ export class WorkspaceLifecycleService {
     });
 
     if (result.temporaryPassword) {
+      const rendered = buildClientAdminWelcomeEmail({
+        fullName: result.owner.fullName,
+        email: result.owner.email,
+        workspaceName: result.workspace.name,
+        workspaceSlug: result.workspace.slug,
+        temporaryPassword: result.temporaryPassword,
+      });
       try {
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:CLIENT_ADMIN_WELCOME:${result.owner.id}`,
@@ -755,7 +763,9 @@ export class WorkspaceLifecycleService {
             role: result.owner.role,
             workspaceId: result.workspace.id,
             workspaceSlug: result.workspace.slug,
-            subject: 'Welcome to Shiftly — Your Business Workspace & Temporary Password',
+            subject: rendered.subject,
+            message: rendered.message,
+            html: rendered.html,
             mustChangePassword: true,
           },
         });

@@ -18,7 +18,9 @@ import {
 import {
   ApprovalItem,
   AttendanceRecord,
+  CompanyDocument,
   DirectoryEmployee,
+  FinancialTransaction,
   LeaveBalance,
   LeaveType,
   NotificationItem,
@@ -261,12 +263,16 @@ interface RawPayslip {
 
 export interface MobileApiData {
   leaveBalances: LeaveBalance[];
+  myLeaveRequests: ApprovalItem[];
   approvals: ApprovalItem[];
   myAttendance: AttendanceRecord[];
   subordinatesAttendance: AttendanceRecord[];
   whosOff: WhosOffEntry[];
   directory: DirectoryEmployee[];
   salarySlips: SalarySlip[];
+  transactions: FinancialTransaction[];
+  documents: CompanyDocument[];
+  branches: MobileBranchSummary[];
   notifications?: NotificationItem[];
   unreadNotificationsCount?: number;
   checklist: TaskItem[];
@@ -528,15 +534,22 @@ export function normalizeNotificationsResponse(res: unknown): {
   return { notifications, unreadCount };
 }
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
 ): Promise<T> {
   const send = async (bearer?: string): Promise<Response> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      : null;
     try {
       return await fetch(`${API_BASE_URL}${path}`, {
         ...options,
+        signal: options.signal ?? controller?.signal,
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -549,6 +562,8 @@ async function request<T>(
         'Unable to reach the Shiftly server. Check your API address and connection.',
         { offline: true },
       );
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
     }
   };
 
@@ -653,12 +668,137 @@ export async function decideLeaveToBackend(
   }, token);
 }
 
+export interface MobileBranchSummary {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+  code?: string | null;
+  city?: string | null;
+  geofenceRadiusMeters?: number;
+  employeeCount?: number;
+}
+
+interface RawClaimItem {
+  id: string;
+  title?: string | null;
+  description?: string | null;
+  category?: string | null;
+  amountSar?: number | string | null;
+  expenseDate?: string | null;
+  createdAt?: string | null;
+  status?: string | null;
+}
+
+interface RawDocumentItem {
+  id: string;
+  title?: string | null;
+  documentType?: string | null;
+  documentNumber?: string | null;
+  status?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+  expiryDate?: string | null;
+}
+
+interface RawBranchItem {
+  id: string;
+  name: string;
+  nameAr?: string | null;
+  code?: string | null;
+  city?: string | null;
+  geofenceRadiusMeters?: number;
+  _count?: { users?: number };
+}
+
+function mapClaimsToTransactions(items: unknown): FinancialTransaction[] {
+  const list = Array.isArray(items)
+    ? (items as RawClaimItem[])
+    : Array.isArray((items as { items?: RawClaimItem[] } | null)?.items)
+      ? ((items as { items: RawClaimItem[] }).items)
+      : [];
+  return list.map((c) => {
+    const rawDate = c.expenseDate || c.createdAt || new Date().toISOString();
+    const upper = String(c.status || 'PENDING').toUpperCase();
+    const status: FinancialTransaction['status'] =
+      upper === 'PAID'
+        ? 'Paid'
+        : upper === 'APPROVED'
+          ? 'Approved'
+          : 'Pending';
+    return {
+      id: c.id,
+      title: c.description || c.title || c.category || 'Expense Claim',
+      type: 'Expense Claim',
+      dateIso: String(rawDate).slice(0, 10),
+      dateFormatted: formatDate(rawDate) || String(rawDate).slice(0, 10),
+      amountSar: Number(c.amountSar ?? 0),
+      status,
+      referenceCode: `CLM-${c.id.slice(0, 6).toUpperCase()}`,
+    };
+  });
+}
+
+function mapVaultDocuments(items: unknown): CompanyDocument[] {
+  const list = Array.isArray(items)
+    ? (items as RawDocumentItem[])
+    : Array.isArray((items as { items?: RawDocumentItem[] } | null)?.items)
+      ? ((items as { items: RawDocumentItem[] }).items)
+      : [];
+  return list.map((d) => {
+    const upper = String(d.status || '').toUpperCase();
+    const docType = String(d.documentType || 'OTHER').toUpperCase();
+    const category: CompanyDocument['category'] =
+      docType === 'CONTRACT' || docType === 'OFFER_LETTER'
+        ? 'Letters'
+        : 'Personal';
+    const isExpiredOrExpiring =
+      upper === 'EXPIRED' ||
+      upper === 'EXPIRING_SOON' ||
+      (d.expiryDate ? new Date(d.expiryDate).getTime() < Date.now() + 30 * 86400 * 1000 : false);
+    return {
+      id: d.id,
+      title: d.title || docType.replace(/_/g, ' '),
+      category,
+      updatedAt: formatDate(d.updatedAt || d.createdAt || new Date().toISOString()),
+      sizeLabel: d.documentNumber ? `#${d.documentNumber}` : docType.replace(/_/g, ' '),
+      status: isExpiredOrExpiring ? 'Expiring Soon' : upper === 'VERIFIED' ? 'Verified' : undefined,
+    };
+  });
+}
+
+function mapBranches(items: unknown): MobileBranchSummary[] {
+  const list = Array.isArray(items) ? (items as RawBranchItem[]) : [];
+  return list.map((b) => ({
+    id: b.id,
+    name: b.name,
+    nameAr: b.nameAr ?? null,
+    code: b.code ?? null,
+    city: b.city ?? null,
+    geofenceRadiusMeters: b.geofenceRadiusMeters,
+    employeeCount: b._count?.users,
+  }));
+}
+
 export async function loadMobileApiData(
   token: string,
   role: UserRole,
 ): Promise<MobileApiData> {
   const canViewTeam = role === 'MANAGER' || role === 'HR_ADMIN' || role === 'ADMIN';
-  const [balances, myRequests, history, directory, whosOff, payslip, pending, team, notifRes, checklistRes] = await Promise.all([
+  const [
+    balances,
+    myRequests,
+    history,
+    directory,
+    whosOff,
+    payslip,
+    pending,
+    team,
+    notifRes,
+    checklistRes,
+    claimsRes,
+    docsRes,
+    branchesRes,
+  ] = await Promise.all([
     request<RawLeaveBalance[]>('/leaves/balances', {}, token),
     request<RawLeaveRequest[]>('/leaves/my-requests', {}, token),
     request<RawAttendanceRecord[]>('/attendance/my-history?limit=100', {}, token),
@@ -678,19 +818,34 @@ export async function loadMobileApiData(
     request<RawChecklistTask[]>('/employees/checklist', {}, token).catch(
       () => [] as RawChecklistTask[],
     ),
+    request<unknown>('/claims/my', {}, token).catch(() => []),
+    request<unknown>('/documents/my', {}, token).catch(() => []),
+    request<unknown>('/branches', {}, token).catch(() => []),
   ]);
 
   const { notifications, unreadCount } = normalizeNotificationsResponse(notifRes);
   const mappedSlip = mapPayslip(payslip);
+  const mappedMyRequests = mapApprovals(myRequests);
+
+  const seenApprovalIds = new Set<string>();
+  const dedupedApprovals = [...mapApprovals(pending), ...mappedMyRequests].filter((item) => {
+    if (seenApprovalIds.has(item.id)) return false;
+    seenApprovalIds.add(item.id);
+    return true;
+  });
 
   return {
     leaveBalances: mapBalances(balances),
-    approvals: [...mapApprovals(pending), ...mapApprovals(myRequests)],
+    myLeaveRequests: mappedMyRequests,
+    approvals: dedupedApprovals,
     myAttendance: mapAttendance(history),
     subordinatesAttendance: mapTeamAttendance(team),
     whosOff: mapWhosOff(whosOff),
     directory: mapDirectory(directory),
     salarySlips: mappedSlip ? [mappedSlip] : [],
+    transactions: mapClaimsToTransactions(claimsRes),
+    documents: mapVaultDocuments(docsRes),
+    branches: mapBranches(branchesRes),
     notifications,
     unreadNotificationsCount: unreadCount,
     checklist: mapChecklistTasks(checklistRes),
@@ -1158,5 +1313,24 @@ export async function submitFeedbackToBackend(
     { method: 'PUT', body: JSON.stringify(payload) },
     token,
   );
+}
+
+export async function requestForgotPasswordApi(
+  email: string,
+): Promise<{ message: string; resetToken?: string }> {
+  return request<{ message: string; resetToken?: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+
+export async function resetPasswordWithTokenApi(
+  resetToken: string,
+  newPassword: string,
+): Promise<{ message?: string }> {
+  return request<{ message?: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token: resetToken.trim(), newPassword }),
+  });
 }
 

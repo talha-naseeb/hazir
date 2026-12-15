@@ -27,6 +27,7 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { buildPasswordResetEmail } from '../../common/templates/email-templates';
 import { LoginDto, RegisterDto, SsoLoginDto } from './dto/login.dto';
 import {
   ChangePasswordDto,
@@ -600,6 +601,12 @@ export class AuthService {
       );
 
       try {
+        const rendered = buildPasswordResetEmail({
+          fullName: user.fullName,
+          email: user.email,
+          resetToken,
+          expiresInMinutes: 15,
+        });
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:PWD_RESET:${user.id}:${resetToken.slice(-12)}`,
           provider: 'EMAIL',
@@ -607,7 +614,9 @@ export class AuthService {
           resourceId: user.id,
           payloadJson: {
             to: user.email,
-            subject: 'Shiftly Password Reset Request',
+            subject: rendered.subject,
+            message: rendered.message,
+            html: rendered.html,
             expiresInMinutes: 15,
           },
         });
@@ -647,6 +656,26 @@ export class AuthService {
       message:
         'If an active account matches that email, password reset instructions have been sent.',
     };
+  }
+
+  async verifyResetToken(token: string) {
+    let decoded: { sub?: string; email?: string; purpose?: string; pwdFp?: string };
+    try {
+      decoded = this.jwtService.verify(token);
+    } catch {
+      throw new UnauthorizedException('Password reset link is invalid or has expired.');
+    }
+    if (decoded.purpose !== 'PASSWORD_RESET' || !decoded.sub) {
+      throw new UnauthorizedException('Invalid password reset link.');
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Invalid password reset link.');
+    }
+    if (decoded.pwdFp && user.passwordHash.slice(-12) !== decoded.pwdFp) {
+      throw new UnauthorizedException('This password reset link has already been used.');
+    }
+    return { valid: true, email: user.email };
   }
 
   async resetPasswordWithToken(dto: ResetPasswordDto, meta: RequestMeta = {}) {

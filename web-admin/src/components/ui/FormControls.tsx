@@ -8,7 +8,7 @@ export const inputClassName =
   'w-full min-h-[38px] rounded-lg border border-line bg-surface-card px-3 py-2 text-xs sm:text-[13px] text-ink-primary placeholder:text-ink-muted transition-colors focus-visible:outline-none focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:focus-visible:border-brand-400 dark:focus-visible:ring-brand-400/25 disabled:opacity-60 disabled:cursor-not-allowed';
 
 export const selectClassName =
-  'min-h-[38px] rounded-lg border border-line bg-surface-card ps-3 py-2 text-xs sm:text-[13px] font-medium text-ink-primary transition-colors focus-visible:outline-none focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:focus-visible:border-brand-400 dark:focus-visible:ring-brand-400/25 disabled:opacity-60 disabled:cursor-not-allowed';
+  'min-h-[38px] rounded-lg border border-line bg-surface-card px-3 py-2 text-xs sm:text-[13px] font-medium text-ink-primary transition-colors focus-visible:outline-none focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:focus-visible:border-brand-400 dark:focus-visible:ring-brand-400/25 disabled:opacity-60 disabled:cursor-not-allowed';
 
 export const textareaClassName =
   'w-full rounded-lg border border-line bg-surface-card px-3 py-2 text-xs sm:text-[13px] text-ink-primary placeholder:text-ink-muted transition-colors focus-visible:outline-none focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:focus-visible:border-brand-400 dark:focus-visible:ring-brand-400/25 disabled:opacity-60 disabled:cursor-not-allowed';

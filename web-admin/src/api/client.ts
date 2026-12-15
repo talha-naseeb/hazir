@@ -294,7 +294,13 @@ interface RawAttendance {
   attestationStatus?: string | null;
   attestationReason?: string | null;
   attestationProvider?: string | null;
-  user: { employeeId: string; firstName: string; lastName: string; jobTitle: string };
+  user: {
+    employeeId: string;
+    fullName?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
+    jobTitle: string;
+  };
   branch: { name: string } | null;
 }
 
@@ -401,6 +407,19 @@ export function toLocalIsoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+function resolveUserDisplayName(user?: {
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  employeeId?: string | null;
+}): string {
+  if (!user) return 'Unknown employee';
+  const combined = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+  if (combined) return combined;
+  if (user.fullName && user.fullName.trim()) return user.fullName.trim();
+  return user.employeeId || 'Unknown employee';
+}
+
 function mapAttendance(record: RawAttendance): LivePunchLog {
   const status =
     record.status === 'VERIFIED'
@@ -410,7 +429,7 @@ function mapAttendance(record: RawAttendance): LivePunchLog {
         : 'FLAGGED';
   return {
     id: record.id,
-    employeeName: `${record.user.firstName} ${record.user.lastName}`,
+    employeeName: resolveUserDisplayName(record.user),
     employeeId: record.user.employeeId,
     jobTitle: record.user.jobTitle,
     branchName: record.branch?.name || 'Unknown branch',
@@ -1030,6 +1049,49 @@ export async function sendDocumentExpiryReminders(
   try {
     const { data } = await apiClient.post('/documents/reminders/expiring', {
       withinDays,
+    });
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function requestPasswordResetApi(
+  email: string,
+): Promise<{ message: string; resetToken?: string }> {
+  try {
+    const { data } = await apiClient.post<{ message: string; resetToken?: string }>(
+      '/auth/forgot-password',
+      { email: email.trim().toLowerCase() },
+    );
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function verifyPasswordResetTokenApi(
+  token: string,
+): Promise<{ valid: boolean; email: string }> {
+  try {
+    const { data } = await apiClient.get<{ valid: boolean; email: string }>(
+      '/auth/verify-reset-token',
+      { params: { token: token.trim() } },
+    );
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function confirmPasswordResetApi(
+  token: string,
+  newPassword: string,
+): Promise<{ message?: string }> {
+  try {
+    const { data } = await apiClient.post<{ message?: string }>('/auth/reset-password', {
+      token: token.trim(),
+      newPassword,
     });
     return data;
   } catch (error) {
