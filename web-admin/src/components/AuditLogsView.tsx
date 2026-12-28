@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   Check,
   ChevronLeft,
@@ -23,7 +24,8 @@ import {
 import { Badge, BadgeTone } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
-import { inputClassName, selectClassName } from './ui/FormControls';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { inputClassName, Select } from './ui/FormControls';
 import { ModalShell } from './ui/ModalShell';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
@@ -189,6 +191,230 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
 
   const systemActorLabel = isArabic ? 'النظام / غير مصادق' : 'System / Unauthenticated';
 
+  const auditColumns = useMemo<ColumnDef<AuditLogItem>[]>(
+    () => [
+      {
+        accessorKey: 'createdAt',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'التوقيت' : 'Timestamp'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'التوقيت' : 'Timestamp',
+          cellClassName:
+            'whitespace-nowrap text-ink-secondary font-mono tabular-nums text-xs',
+        },
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1.5">
+            <Clock size={12} className="text-ink-muted" aria-hidden="true" />
+            {new Date(row.original.createdAt).toLocaleString(
+              isArabic ? 'ar-SA' : 'en-SA',
+              {
+                dateStyle: 'short',
+                timeStyle: 'medium',
+              },
+            )}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'action',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'العملية' : 'Action'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'العملية' : 'Action',
+          cellClassName: 'whitespace-nowrap',
+        },
+        cell: ({ row }) => (
+          <Badge tone={actionTone(row.original.action)}>{row.original.action}</Badge>
+        ),
+      },
+      {
+        accessorKey: 'resource',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المورد' : 'Resource'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'المورد' : 'Resource',
+          cellClassName: 'whitespace-nowrap font-semibold text-ink-primary',
+        },
+        cell: ({ row }) => row.original.resource,
+      },
+      {
+        id: 'actor',
+        accessorFn: (row) => row.actor?.name ?? systemActorLabel,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'المنفذ' : 'Actor'} />
+        ),
+        meta: { label: isArabic ? 'المنفذ' : 'Actor' },
+        cell: ({ row }) => {
+          const item = row.original;
+          return item.actor ? (
+            <div className="flex flex-col">
+              <span className="font-semibold text-ink-primary inline-flex items-center gap-1">
+                <UserCheck
+                  size={12}
+                  className="text-brand-teal flex-shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{item.actor.name}</span>
+                <span className="text-xs font-mono text-ink-muted tabular-nums">
+                  ({item.actor.employeeId})
+                </span>
+              </span>
+              <span className="text-xs text-ink-secondary">
+                {item.actor.email} · {item.actor.role}
+              </span>
+            </div>
+          ) : (
+            <span className="text-ink-muted italic text-xs">{systemActorLabel}</span>
+          );
+        },
+      },
+      {
+        accessorKey: 'ipAddress',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'عنوان IP' : 'IP Address'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'عنوان IP' : 'IP Address',
+          cellClassName:
+            'whitespace-nowrap font-mono tabular-nums text-xs text-ink-secondary',
+        },
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-1">
+            <Globe size={12} className="text-ink-muted" aria-hidden="true" />
+            {row.original.ipAddress || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'details',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'التفاصيل' : 'Details'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'التفاصيل' : 'Details',
+        },
+        cell: ({ row }) => (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setCopiedJson(false);
+              setSelectedLog(row.original);
+            }}
+          >
+            <FileCode2
+              size={13}
+              className="text-brand-600 dark:text-brand-400"
+              aria-hidden="true"
+            />
+            <span>{isArabic ? 'عرض البيانات' : 'Inspect JSON'}</span>
+          </Button>
+        ),
+      },
+    ],
+    [isArabic, systemActorLabel],
+  );
+
+  const httpColumns = useMemo<ColumnDef<HttpRequestLogItem>[]>(
+    () => [
+      {
+        accessorKey: 'timestamp',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الوقت' : 'Time'} />
+        ),
+        meta: {
+          label: isArabic ? 'الوقت' : 'Time',
+          cellClassName: 'text-ink-secondary whitespace-nowrap font-mono tabular-nums text-xs',
+        },
+        cell: ({ row }) => new Date(row.original.timestamp).toLocaleTimeString(),
+      },
+      {
+        accessorKey: 'method',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الطريقة' : 'Method'}
+          />
+        ),
+        meta: { label: isArabic ? 'الطريقة' : 'Method' },
+        cell: ({ row }) => (
+          <Badge tone={methodTone(row.original.method)}>{row.original.method}</Badge>
+        ),
+      },
+      {
+        accessorKey: 'path',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'المسار' : 'Path'} />
+        ),
+        meta: {
+          label: isArabic ? 'المسار' : 'Path',
+          cellClassName: 'text-ink-primary font-mono text-xs',
+        },
+        cell: ({ row }) => row.original.path,
+      },
+      {
+        accessorKey: 'statusCode',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <Badge tone={row.original.statusCode >= 400 ? 'danger' : 'success'}>
+            {row.original.statusCode}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'durationMs',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الزمن' : 'Latency'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الزمن' : 'Latency',
+          cellClassName: 'text-ink-secondary font-mono tabular-nums text-xs',
+        },
+        cell: ({ row }) => `${row.original.durationMs}ms`,
+      },
+      {
+        accessorKey: 'requestId',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            align="end"
+            title={isArabic ? 'معرف الطلب' : 'Request ID'}
+          />
+        ),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-ink-muted text-end font-mono tabular-nums text-xs',
+          label: isArabic ? 'معرف الطلب' : 'Request ID',
+        },
+        cell: ({ row }) => row.original.requestId.slice(0, 8),
+      },
+    ],
+    [isArabic],
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -249,37 +475,37 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
             </Button>
           </div>
 
-          <select
+          <Select
             aria-label={isArabic ? 'تصفية حسب المورد' : 'Filter by resource'}
             value={resource}
             onChange={(e) => {
               setPage(1);
               setResource(e.target.value);
             }}
-            className={cn(selectClassName, 'w-full')}
+            className="w-full"
           >
             {RESOURCE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {isArabic ? opt.labelAr : opt.labelEn}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             aria-label={isArabic ? 'تصفية حسب العملية' : 'Filter by action'}
             value={action}
             onChange={(e) => {
               setPage(1);
               setAction(e.target.value);
             }}
-            className={cn(selectClassName, 'w-full')}
+            className="w-full"
           >
             {ACTION_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {isArabic ? opt.labelAr : opt.labelEn}
               </option>
             ))}
-          </select>
+          </Select>
         </form>
       </Card>
 
@@ -374,109 +600,31 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         </div>
 
         {/* Structured Desktop Table (>= md) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full min-w-[920px] text-start border-collapse">
-            <thead>
-              <tr className="border-b border-line bg-surface-subtle text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                <th className="py-3 px-4 text-start">{isArabic ? 'التوقيت' : 'Timestamp'}</th>
-                <th className="py-3 px-4 text-start">{isArabic ? 'العملية' : 'Action'}</th>
-                <th className="py-3 px-4 text-start">{isArabic ? 'المورد' : 'Resource'}</th>
-                <th className="py-3 px-4 text-start">{isArabic ? 'المنفذ' : 'Actor'}</th>
-                <th className="py-3 px-4 text-start">{isArabic ? 'عنوان IP' : 'IP Address'}</th>
-                <th className="py-3 px-4 text-end">{isArabic ? 'التفاصيل' : 'Details'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-xs">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted font-semibold">
-                    {isArabic
-                      ? `جاري تحميل الصفحة ${page} (50 سجلاً)...`
-                      : `Loading page ${page} (up to 50 audit logs)...`}
-                  </td>
-                </tr>
-              ) : !data || data.items.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-6">
-                    <EmptyState
-                      icon={<ShieldAlert size={20} />}
-                      title={
-                        isArabic
-                          ? 'لا توجد سجلات مطابقة لمعايير البحث.'
-                          : 'No audit log entries match the current filters.'
-                      }
-                    />
-                  </td>
-                </tr>
-              ) : (
-                data.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-surface-subtle/60 transition-colors">
-                    <td className="py-3 px-4 whitespace-nowrap text-ink-secondary font-mono tabular-nums text-xs">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock size={12} className="text-ink-muted" aria-hidden="true" />
-                        {new Date(item.createdAt).toLocaleString(isArabic ? 'ar-SA' : 'en-SA', {
-                          dateStyle: 'short',
-                          timeStyle: 'medium',
-                        })}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <Badge tone={actionTone(item.action)}>{item.action}</Badge>
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap font-semibold text-ink-primary">
-                      {item.resource}
-                    </td>
-                    <td className="py-3 px-4">
-                      {item.actor ? (
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-ink-primary inline-flex items-center gap-1">
-                            <UserCheck
-                              size={12}
-                              className="text-brand-teal flex-shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{item.actor.name}</span>
-                            <span className="text-xs font-mono text-ink-muted tabular-nums">
-                              ({item.actor.employeeId})
-                            </span>
-                          </span>
-                          <span className="text-xs text-ink-secondary">
-                            {item.actor.email} · {item.actor.role}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-ink-muted italic text-xs">{systemActorLabel}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-xs text-ink-secondary">
-                      <span className="inline-flex items-center gap-1">
-                        <Globe size={12} className="text-ink-muted" aria-hidden="true" />
-                        {item.ipAddress || '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-end">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setCopiedJson(false);
-                          setSelectedLog(item);
-                        }}
-                      >
-                        <FileCode2
-                          size={13}
-                          className="text-brand-600 dark:text-brand-400"
-                          aria-hidden="true"
-                        />
-                        <span>{isArabic ? 'عرض البيانات' : 'Inspect JSON'}</span>
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={auditColumns}
+          data={data?.items ?? []}
+          getRowId={(item) => item.id}
+          loading={loading}
+          loadingMessage={
+            isArabic
+              ? `جاري تحميل الصفحة ${page} (50 سجلاً)...`
+              : `Loading page ${page} (up to 50 audit logs)...`
+          }
+          emptyState={
+            <EmptyState
+              icon={<ShieldAlert size={20} />}
+              title={
+                isArabic
+                  ? 'لا توجد سجلات مطابقة لمعايير البحث.'
+                  : 'No audit log entries match the current filters.'
+              }
+            />
+          }
+          enableColumnVisibility
+          isArabic={isArabic}
+          containerClassName="hidden md:block p-3"
+          tableClassName="min-w-[920px] text-xs"
+        />
 
         {/* Windowed Ellipsis Paginator Footer */}
         <div className="px-4 py-3 border-t border-line bg-surface-subtle/60 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -512,7 +660,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                   className={cn(
                     'min-h-[36px] min-w-[36px] px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed',
                     token === page
-                      ? 'bg-brand-600 text-white shadow-sm'
+                      ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                       : 'bg-surface-card border border-line text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
                   )}
                 >
@@ -587,45 +735,15 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
             </div>
 
             {/* Desktop HTTP Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[820px] text-start text-xs font-mono tabular-nums border-collapse">
-                <thead>
-                  <tr className="border-b border-line text-[11px] text-ink-muted uppercase tracking-wider bg-surface-subtle">
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الوقت' : 'Time'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الطريقة' : 'Method'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'المسار' : 'Path'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الحالة' : 'Status'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الزمن' : 'Latency'}</th>
-                    <th className="py-2.5 px-3 text-end">{isArabic ? 'معرف الطلب' : 'Request ID'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {httpLogs.slice(0, 20).map((item) => (
-                    <tr
-                      key={`${item.requestId}-${item.timestamp}`}
-                      className="hover:bg-surface-subtle/60 transition-colors"
-                    >
-                      <td className="py-2 px-3 text-ink-secondary whitespace-nowrap">
-                        {new Date(item.timestamp).toLocaleTimeString()}
-                      </td>
-                      <td className="py-2 px-3">
-                        <Badge tone={methodTone(item.method)}>{item.method}</Badge>
-                      </td>
-                      <td className="py-2 px-3 text-ink-primary">{item.path}</td>
-                      <td className="py-2 px-3">
-                        <Badge tone={item.statusCode >= 400 ? 'danger' : 'success'}>
-                          {item.statusCode}
-                        </Badge>
-                      </td>
-                      <td className="py-2 px-3 text-ink-secondary">{item.durationMs}ms</td>
-                      <td className="py-2 px-3 text-ink-muted text-end">
-                        {item.requestId.slice(0, 8)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={httpColumns}
+              data={httpLogs}
+              getRowId={(item, idx) => `${item.requestId}-${item.timestamp}-${idx}`}
+              pageSize={20}
+              isArabic={isArabic}
+              containerClassName="hidden md:block"
+              tableClassName="min-w-[820px] text-xs font-mono tabular-nums"
+            />
           </CardContent>
         </Card>
       )}

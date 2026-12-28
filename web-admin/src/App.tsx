@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
 import { ChangePasswordScreen } from './components/ChangePasswordScreen';
 import { StateNotice } from './components/ui/StateNotice';
+import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { Button } from './components/ui/Button';
 import {
   clearAdminSession,
@@ -98,6 +99,7 @@ export const App: React.FC = () => {
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const [accessKeySeen, setAccessKeySeen] = useState<string | null>(null);
+  const hasMountedThemeRef = useRef(false);
 
   // Route-scoped cached slices (loaded lazily only when the active route needs them)
   const [employees, setEmployees] = useState<AdminEmployee[] | null>(null);
@@ -177,13 +179,32 @@ export const App: React.FC = () => {
   }, [session, workspaceSlug]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
+    const rootEl = document.documentElement;
+    let timer: number | undefined;
+
+    if (!hasMountedThemeRef.current) {
+      hasMountedThemeRef.current = true;
+    } else {
+      rootEl.classList.add('theme-transitioning');
+      timer = window.setTimeout(() => {
+        rootEl.classList.remove('theme-transitioning');
+      }, 240);
+    }
+
+    rootEl.classList.toggle('dark', isDark);
     document.body.classList.toggle('dark', isDark);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light');
     } catch {
       // ignore storage errors
     }
+
+    return () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+      rootEl.classList.remove('theme-transitioning');
+    };
   }, [isDark]);
 
   useEffect(() => {
@@ -625,7 +646,8 @@ export const App: React.FC = () => {
             </StateNotice>
           )}
 
-          <Suspense fallback={routeFallback}>
+          <RouteErrorBoundary resetKey={currentTab} isArabic={isArabic}>
+            <Suspense fallback={routeFallback}>
             {currentTab === 'overview' &&
               (employees && branches && leaves && attendance && payroll ? (
                 <OverviewView
@@ -767,7 +789,8 @@ export const App: React.FC = () => {
             {currentTab === 'logs' && isPlatformAdmin && (
               <AuditLogsView isArabic={isArabic} />
             )}
-          </Suspense>
+            </Suspense>
+          </RouteErrorBoundary>
           {routeLoading && currentTab !== 'logs' && (
             <span className="sr-only">Loading route data</span>
           )}

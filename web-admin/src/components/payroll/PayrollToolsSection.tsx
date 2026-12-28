@@ -6,7 +6,7 @@ import { PayrollRunRecord } from '../../api/client';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
-import { FormField, inputClassName, selectClassName } from '../ui/FormControls';
+import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
 
 /**
@@ -332,27 +332,27 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <FormField label={isArabic ? 'الدولة' : 'Country'} htmlFor={countryId}>
-                <select
+                <Select
                   id={countryId}
                   value={eosbCountry}
                   onChange={(e) => setEosbCountry(e.target.value as 'SA' | 'AE')}
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   <option value="SA">{isArabic ? 'السعودية (SAR)' : 'KSA (SAR)'}</option>
                   <option value="AE">{isArabic ? 'الإمارات (AED)' : 'UAE (AED)'}</option>
-                </select>
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'سبب الانتهاء' : 'Termination Type'} htmlFor={termTypeId}>
-                <select
+                <Select
                   id={termTypeId}
                   value={eosbTermType}
                   onChange={(e) => setEosbTermType(e.target.value as 'TERMINATION' | 'RESIGNATION')}
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   <option value="TERMINATION">{isArabic ? 'إنهاء خدمات' : 'Termination'}</option>
                   <option value="RESIGNATION">{isArabic ? 'استقالة' : 'Resignation'}</option>
-                </select>
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'الراتب الأساسي' : 'Basic Salary'} htmlFor={basicId}>

@@ -289,7 +289,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     'w-full min-h-[38px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-colors duration-150 group relative cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300',
                     isActive
                       ? 'bg-white/10 text-white font-semibold'
-                      : 'text-sky-100/70 font-medium hover:text-white hover:bg-white/5',
+                      : 'text-sky-100/80 font-medium hover:text-white hover:bg-white/5',
                     collapsed && 'justify-center px-0',
                   )}
                 >
@@ -307,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       'flex-shrink-0 transition-colors',
                       isActive
                         ? 'text-sky-300'
-                        : 'text-sky-100/50 group-hover:text-white',
+                        : 'text-sky-200/70 group-hover:text-white',
                     )}
                   />
 

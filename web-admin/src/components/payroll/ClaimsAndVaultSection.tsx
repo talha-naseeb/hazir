@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { FileCheck2, Receipt } from 'lucide-react';
 import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
 import { Badge, BadgeTone } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { DataTable, DataTableColumnHeader } from '../ui/DataTable';
 import { EmptyState } from '../ui/StateNotice';
 
 interface ClaimsAndVaultSectionProps {
@@ -30,6 +32,269 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
   onSendExpiryReminders,
   onVerifyDocument,
 }) => {
+  const claimColumns = useMemo<ColumnDef<AdminClaimRecord>[]>(
+    () => [
+      {
+        id: 'employee',
+        accessorFn: (row) => row.employee?.fullName || row.userId,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الموظف' : 'Employee',
+          cellClassName: 'font-semibold text-ink-primary text-xs',
+        },
+        cell: ({ row }) => row.original.employee?.fullName || row.original.userId,
+      },
+      {
+        accessorKey: 'category',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الفئة' : 'Category'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الفئة' : 'Category',
+          cellClassName: 'font-bold text-brand-600 dark:text-brand-400 text-xs',
+        },
+        cell: ({ row }) => row.original.category,
+      },
+      {
+        accessorKey: 'period',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الفترة' : 'Period'} />
+        ),
+        meta: {
+          label: isArabic ? 'الفترة' : 'Period',
+          cellClassName: 'font-mono tabular-nums text-ink-secondary text-xs',
+        },
+        cell: ({ row }) => row.original.period,
+      },
+      {
+        accessorKey: 'amountSar',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'المبلغ' : 'Amount'} />
+        ),
+        meta: {
+          label: isArabic ? 'المبلغ' : 'Amount',
+          cellClassName: 'font-mono font-bold tabular-nums text-ink-primary text-xs',
+        },
+        cell: ({ row }) => `${row.original.amountSar.toFixed(2)} SAR`,
+      },
+      {
+        id: 'receipt',
+        enableSorting: false,
+        header: () => (isArabic ? 'الخصوصية / الإيصال' : 'Privacy / Receipt'),
+        meta: { label: isArabic ? 'الخصوصية / الإيصال' : 'Privacy / Receipt' },
+        cell: ({ row }) => {
+          const claim = row.original;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {claim.isPrivateMedical && (
+                <Badge tone="brand">
+                  {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
+                </Badge>
+              )}
+              <a
+                href={claim.receiptUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sky-700 dark:text-sky-300 underline font-semibold"
+              >
+                {claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt')}
+              </a>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <Badge tone={statusBadgeTone(row.original.status)}>{row.original.status}</Badge>
+        ),
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'الإجراءات' : 'Actions'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'الإجراءات' : 'Actions',
+        },
+        cell: ({ row }) => {
+          const claim = row.original;
+          const isPending =
+            claim.status === 'PENDING_MANAGER' || claim.status === 'PENDING_HR';
+          if (!isPending) return null;
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
+              >
+                {isArabic ? 'اعتماد' : 'Approve'}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
+              >
+                {isArabic ? 'رفض' : 'Reject'}
+              </Button>
+            </div>
+          );
+        },
+      },
+    ],
+    [isArabic, onDecideClaim],
+  );
+
+  const documentColumns = useMemo<ColumnDef<AdminDocumentRecord>[]>(
+    () => [
+      {
+        id: 'employee',
+        accessorFn: (row) => row.employee?.fullName || row.userId,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الموظف' : 'Employee',
+          cellClassName: 'font-semibold text-ink-primary text-xs',
+        },
+        cell: ({ row }) => row.original.employee?.fullName || row.original.userId,
+      },
+      {
+        accessorKey: 'documentType',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'نوع المستند' : 'Document Type'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'نوع المستند' : 'Document Type',
+          cellClassName: 'font-mono font-bold text-ink-secondary text-xs',
+        },
+        cell: ({ row }) => row.original.documentType,
+      },
+      {
+        accessorKey: 'title',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'العنوان / الرقم' : 'Title / Number'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'العنوان / الرقم' : 'Title / Number',
+          cellClassName: 'text-xs',
+        },
+        cell: ({ row }) => {
+          const doc = row.original;
+          return (
+            <>
+              <a
+                href={doc.fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-sky-700 dark:text-sky-300 underline"
+              >
+                {doc.title}
+              </a>
+              {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
+            </>
+          );
+        },
+      },
+      {
+        accessorKey: 'expiryDateIso',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'تاريخ الانتهاء' : 'Expiry Date'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'تاريخ الانتهاء' : 'Expiry Date',
+          cellClassName: 'font-mono tabular-nums text-ink-secondary text-xs',
+        },
+        cell: ({ row }) => {
+          const doc = row.original;
+          return (
+            <>
+              <span>{doc.expiryDateIso || '—'}</span>
+              {doc.isExpiringSoon && (
+                <Badge tone="warning" className="ms-1.5">
+                  {isArabic
+                    ? `متبقي ${doc.daysUntilExpiry} يوم`
+                    : `${doc.daysUntilExpiry}d left`}
+                </Badge>
+              )}
+            </>
+          );
+        },
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <Badge tone={statusBadgeTone(row.original.status)}>{row.original.status}</Badge>
+        ),
+      },
+      {
+        id: 'verify',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'التوثيق' : 'Verify'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'التوثيق' : 'Verify',
+        },
+        cell: ({ row }) => {
+          const doc = row.original;
+          if (doc.status !== 'PENDING_VERIFICATION') return null;
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
+              >
+                {isArabic ? 'توثيق' : 'Verify'}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
+              >
+                {isArabic ? 'رفض' : 'Reject'}
+              </Button>
+            </div>
+          );
+        },
+      },
+    ],
+    [isArabic, onVerifyDocument],
+  );
+
   return (
     <div className="space-y-6">
       {/* Reimbursement Claims & Allowances Approval Queue */}
@@ -131,83 +396,14 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               </div>
 
               {/* Desktop Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-start border-collapse">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-subtle text-[11px] font-bold text-ink-muted uppercase tracking-wider">
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الموظف' : 'Employee'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الفئة' : 'Category'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الفترة' : 'Period'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'المبلغ' : 'Amount'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الخصوصية / الإيصال' : 'Privacy / Receipt'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الحالة' : 'Status'}</th>
-                      <th className="py-2.5 px-3 text-end">{isArabic ? 'الإجراءات' : 'Actions'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line text-xs">
-                    {claims.map((claim) => {
-                      const isPending =
-                        claim.status === 'PENDING_MANAGER' || claim.status === 'PENDING_HR';
-                      return (
-                        <tr key={claim.id} className="hover:bg-surface-subtle/60 transition-colors">
-                          <td className="py-3 px-3 font-semibold text-ink-primary">
-                            {claim.employee?.fullName || claim.userId}
-                          </td>
-                          <td className="py-3 px-3 font-bold text-brand-600 dark:text-brand-400">
-                            {claim.category}
-                          </td>
-                          <td className="py-3 px-3 font-mono tabular-nums text-ink-secondary">
-                            {claim.period}
-                          </td>
-                          <td className="py-3 px-3 font-mono font-bold tabular-nums text-ink-primary">
-                            {claim.amountSar.toFixed(2)} SAR
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {claim.isPrivateMedical && (
-                                <Badge tone="brand">
-                                  {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
-                                </Badge>
-                              )}
-                              <a
-                                href={claim.receiptUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-sky-700 dark:text-sky-300 underline font-semibold"
-                              >
-                                {claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt')}
-                              </a>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge tone={statusBadgeTone(claim.status)}>{claim.status}</Badge>
-                          </td>
-                          <td className="py-3 px-3 text-end">
-                            {isPending && (
-                              <div className="inline-flex items-center justify-end gap-1.5">
-                                <Button
-                                  size="sm"
-                                  className="bg-emerald-700 hover:bg-emerald-800 text-white"
-                                  onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
-                                >
-                                  {isArabic ? 'اعتماد' : 'Approve'}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="danger"
-                                  onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
-                                >
-                                  {isArabic ? 'رفض' : 'Reject'}
-                                </Button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={claimColumns}
+                data={claims}
+                getRowId={(claim) => claim.id}
+                bordered
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+              />
             </>
           )}
         </CardContent>
@@ -309,74 +505,14 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               </div>
 
               {/* Desktop Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-start border-collapse">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-subtle text-[11px] font-bold text-ink-muted uppercase tracking-wider">
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الموظف' : 'Employee'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'نوع المستند' : 'Document Type'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'العنوان / الرقم' : 'Title / Number'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'تاريخ الانتهاء' : 'Expiry Date'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الحالة' : 'Status'}</th>
-                      <th className="py-2.5 px-3 text-end">{isArabic ? 'التوثيق' : 'Verify'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line text-xs">
-                    {documents.map((doc) => (
-                      <tr key={doc.id} className="hover:bg-surface-subtle/60 transition-colors">
-                        <td className="py-3 px-3 font-semibold text-ink-primary">
-                          {doc.employee?.fullName || doc.userId}
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-ink-secondary">
-                          {doc.documentType}
-                        </td>
-                        <td className="py-3 px-3">
-                          <a
-                            href={doc.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-sky-700 dark:text-sky-300 underline"
-                          >
-                            {doc.title}
-                          </a>
-                          {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
-                        </td>
-                        <td className="py-3 px-3 font-mono tabular-nums text-ink-secondary">
-                          <span>{doc.expiryDateIso || '—'}</span>
-                          {doc.isExpiringSoon && (
-                            <Badge tone="warning" className="ms-1.5">
-                              {isArabic ? `متبقي ${doc.daysUntilExpiry} يوم` : `${doc.daysUntilExpiry}d left`}
-                            </Badge>
-                          )}
-                        </td>
-                        <td className="py-3 px-3">
-                          <Badge tone={statusBadgeTone(doc.status)}>{doc.status}</Badge>
-                        </td>
-                        <td className="py-3 px-3 text-end">
-                          {doc.status === 'PENDING_VERIFICATION' && (
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <Button
-                                size="sm"
-                                className="bg-emerald-700 hover:bg-emerald-800 text-white"
-                                onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
-                              >
-                                {isArabic ? 'توثيق' : 'Verify'}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
-                              >
-                                {isArabic ? 'رفض' : 'Reject'}
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={documentColumns}
+                data={documents}
+                getRowId={(doc) => doc.id}
+                bordered
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+              />
             </>
           )}
         </CardContent>

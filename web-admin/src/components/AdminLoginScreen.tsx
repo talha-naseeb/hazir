@@ -279,7 +279,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                 <span
                   aria-hidden="true"
                   data-testid="auth-mode-indicator"
-                  className="absolute top-0.5 bottom-0.5 start-0.5 w-[calc(50%-2px)] rounded-md bg-surface-card shadow-sm auth-tab-thumb"
+                  className="absolute top-0.5 bottom-0.5 start-0.5 w-[calc(50%-2px)] rounded-md bg-brand-600 dark:bg-brand-400 shadow-sm auth-tab-thumb"
                   style={{
                     transform:
                       mode === 'register'
@@ -297,8 +297,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                   className={cn(
                     'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
                     mode === 'login'
-                      ? 'text-ink-primary font-semibold'
-                      : 'text-ink-muted hover:text-ink-primary font-medium',
+                      ? 'text-white dark:text-[#041122] font-semibold'
+                      : 'text-ink-secondary hover:text-ink-primary font-medium',
                   )}
                 >
                   {isArabic ? 'دخول' : 'Sign in'}
@@ -311,8 +311,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                   className={cn(
                     'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
                     mode === 'register'
-                      ? 'text-ink-primary font-semibold'
-                      : 'text-ink-muted hover:text-ink-primary font-medium',
+                      ? 'text-white dark:text-[#041122] font-semibold'
+                      : 'text-ink-secondary hover:text-ink-primary font-medium',
                   )}
                 >
                   {isArabic ? 'إنشاء مساحة' : 'Create workspace'}

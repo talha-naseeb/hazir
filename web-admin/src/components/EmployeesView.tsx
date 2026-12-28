@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
+  ArrowDown,
   ArrowRightLeft,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -38,7 +42,8 @@ import { Badge, type BadgeTone } from './ui/Badge';
 import { ModalShell } from './ui/ModalShell';
 import { DrawerShell } from './ui/DrawerShell';
 import { EmptyState, StateNotice } from './ui/StateNotice';
-import { inputClassName, selectClassName } from './ui/FormControls';
+import { DataTable } from './ui/DataTable';
+import { inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 
 interface EmployeesViewProps {
@@ -97,6 +102,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     employee: AdminEmployee;
     top: number;
     left: number;
+    openUp: boolean;
   } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const toast = useToast();
@@ -124,26 +130,24 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     };
   }, [openMenu]);
 
-  const toggleRowMenu = (
-    event: React.MouseEvent<HTMLButtonElement>,
-    employee: AdminEmployee,
-  ) => {
-    event.stopPropagation();
-    if (openMenu?.employee.id === employee.id) {
-      setOpenMenu(null);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const menuWidth = 224;
-    const menuHeight = 276;
-    const openUp = rect.bottom + menuHeight + 12 > window.innerHeight;
-    const top = openUp
-      ? Math.max(8, rect.top - menuHeight - 6)
-      : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 6);
-    const rawLeft = isArabic ? rect.left : rect.right - menuWidth;
-    const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rawLeft));
-    setOpenMenu({ employee, top, left });
-  };
+  const toggleRowMenu = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>, employee: AdminEmployee) => {
+      event.stopPropagation();
+      const rect = event.currentTarget.getBoundingClientRect();
+      const menuWidth = 224;
+      const menuHeight = 308;
+      const openUp = rect.bottom + menuHeight + 12 > window.innerHeight;
+      const top = openUp
+        ? Math.max(8, rect.top - menuHeight - 6)
+        : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 6);
+      const rawLeft = isArabic ? rect.left : rect.right - menuWidth;
+      const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rawLeft));
+      setOpenMenu((prev) =>
+        prev?.employee.id === employee.id ? null : { employee, top, left, openUp },
+      );
+    },
+    [isArabic],
+  );
   const [temporaryPassword, setTemporaryPassword] = useState<TemporaryCredential>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [checklistTarget, setChecklistTarget] = useState<AdminEmployee | null>(null);
@@ -349,6 +353,172 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         ? 'info'
         : 'danger';
 
+  const renderServerSortHeader = useCallback(
+    (field: QueryState['sort'], label: string) => {
+      const active = query.sort === field;
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            setQuery((current) => ({
+              ...current,
+              sort: field,
+              direction:
+                current.sort === field && current.direction === 'asc' ? 'desc' : 'asc',
+              page: 1,
+            }))
+          }
+          className={cn(
+            'inline-flex items-center gap-1.5 -ms-2 px-2 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wider text-ink-muted hover:bg-surface-card/70 hover:text-ink-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400',
+            active && 'text-ink-primary',
+          )}
+        >
+          <span>{label}</span>
+          {active ? (
+            query.direction === 'asc' ? (
+              <ArrowUp
+                size={13}
+                className="shrink-0 text-brand-600 dark:text-brand-400"
+                aria-hidden="true"
+              />
+            ) : (
+              <ArrowDown
+                size={13}
+                className="shrink-0 text-brand-600 dark:text-brand-400"
+                aria-hidden="true"
+              />
+            )
+          ) : (
+            <ArrowUpDown size={13} className="shrink-0 opacity-60" aria-hidden="true" />
+          )}
+        </button>
+      );
+    },
+    [query.sort, query.direction],
+  );
+
+  const employeeColumns = useMemo<ColumnDef<AdminEmployee>[]>(
+    () => [
+      {
+        id: 'employee',
+        enableSorting: false,
+        header: () => renderServerSortHeader('name', isArabic ? 'الموظف' : 'Employee'),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => {
+          const employee = row.original;
+          return (
+            <div className="flex flex-col">
+              <span className="font-semibold text-ink-primary">{employee.name}</span>
+              <span className="text-xs text-ink-secondary tabular-nums">
+                {employee.employeeId} • {employee.email}
+              </span>
+              <span className="text-xs text-ink-muted">{employee.jobTitle}</span>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'department',
+        enableSorting: false,
+        header: () => renderServerSortHeader('department', isArabic ? 'القسم' : 'Department'),
+        meta: {
+          label: isArabic ? 'القسم' : 'Department',
+          cellClassName: 'font-medium text-ink-secondary',
+        },
+        cell: ({ row }) => row.original.department,
+      },
+      {
+        id: 'branchName',
+        enableSorting: false,
+        header: () => (isArabic ? 'الفرع' : 'Branch'),
+        meta: {
+          label: isArabic ? 'الفرع' : 'Branch',
+          cellClassName: 'text-ink-secondary',
+        },
+        cell: ({ row }) => row.original.branchName,
+      },
+      {
+        id: 'role',
+        enableSorting: false,
+        header: () => (isArabic ? 'الصلاحية' : 'Role'),
+        meta: { label: isArabic ? 'الصلاحية' : 'Role' },
+        cell: ({ row }) => (
+          <Badge tone={roleBadgeTone(row.original.role)}>{row.original.role}</Badge>
+        ),
+      },
+      {
+        id: 'status',
+        enableSorting: false,
+        header: () => renderServerSortHeader('status', isArabic ? 'الحالة' : 'Status'),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <Badge tone={statusBadgeTone(row.original)}>
+            {employeeStatusLabel(row.original, isArabic)}
+          </Badge>
+        ),
+      },
+      {
+        id: 'isRemoteAllowed',
+        enableSorting: false,
+        header: () => (isArabic ? 'عن بُعد' : 'Remote'),
+        meta: { label: isArabic ? 'عن بُعد' : 'Remote' },
+        cell: ({ row }) => (
+          <Badge tone={row.original.isRemoteAllowed ? 'info' : 'neutral'}>
+            {row.original.isRemoteAllowed
+              ? isArabic
+                ? 'مسموح'
+                : 'Allowed'
+              : isArabic
+                ? 'غير مسموح'
+                : 'Not allowed'}
+          </Badge>
+        ),
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'إجراءات' : 'Actions'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'إجراءات' : 'Actions',
+        },
+        cell: ({ row, table }) => {
+          const employee = row.original;
+          const openMenuEmployeeId = (
+            table.options.meta as { openMenuEmployeeId?: string } | undefined
+          )?.openMenuEmployeeId;
+          const isOpen = openMenuEmployeeId === employee.id;
+          return (
+            <div
+              className="inline-flex items-center justify-end"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={(event) => toggleRowMenu(event, employee)}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-label={
+                  isArabic ? `إجراءات ${employee.name}` : `Actions for ${employee.name}`
+                }
+                title={isArabic ? 'الإجراءات' : 'Actions'}
+                className={cn(
+                  ROW_ACTION_CLASS,
+                  isOpen && 'bg-surface-subtle text-ink-primary',
+                )}
+              >
+                <MoreVertical size={16} aria-hidden="true" />
+              </button>
+            </div>
+          );
+        },
+      },
+    ],
+    [isArabic, renderServerSortHeader, toggleRowMenu],
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -394,11 +564,11 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 flex-1">
-            <select
+            <Select
               value={query.department}
               onChange={(event) => updateQuery({ department: event.target.value })}
               aria-label={isArabic ? 'تصفية حسب القسم' : 'Filter by department'}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="">{isArabic ? 'جميع الأقسام' : 'All departments'}</option>
               {departments.map((department) => (
@@ -406,13 +576,13 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   {department}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={query.branchId}
               onChange={(event) => updateQuery({ branchId: event.target.value })}
               aria-label={isArabic ? 'تصفية حسب الفرع' : 'Filter by branch'}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="">{isArabic ? 'جميع الفروع' : 'All branches'}</option>
               {branches.map((branch) => (
@@ -420,59 +590,60 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   {isArabic ? branch.nameAr : branch.name}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={query.status}
               onChange={(event) =>
                 updateQuery({ status: event.target.value as QueryState['status'] })
               }
               aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="ACTIVE">{isArabic ? 'النشطون' : 'Active'}</option>
               <option value="INACTIVE">{isArabic ? 'غير النشطين' : 'Inactive'}</option>
               <option value="ALL">{isArabic ? 'جميع الحالات' : 'All statuses'}</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={query.sort}
               onChange={(event) =>
                 updateQuery({ sort: event.target.value as QueryState['sort'] })
               }
               aria-label={isArabic ? 'ترتيب حسب' : 'Sort by'}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="employeeId">{isArabic ? 'الرقم الوظيفي' : 'Employee ID'}</option>
               <option value="name">{isArabic ? 'الاسم' : 'Name'}</option>
               <option value="department">{isArabic ? 'القسم' : 'Department'}</option>
               <option value="status">{isArabic ? 'الحالة' : 'Status'}</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={query.direction}
               onChange={(event) =>
                 updateQuery({ direction: event.target.value as QueryState['direction'] })
               }
               aria-label={isArabic ? 'اتجاه الترتيب' : 'Sort direction'}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="asc">{isArabic ? 'تصاعدي' : 'Ascending'}</option>
               <option value="desc">{isArabic ? 'تنازلي' : 'Descending'}</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={query.pageSize}
               onChange={(event) => updateQuery({ pageSize: Number(event.target.value) })}
               aria-label={isArabic ? 'عدد الصفوف لكل صفحة' : 'Rows per page'}
-              className={cn(selectClassName, 'w-full tabular-nums')}
+              className="w-full"
+              triggerClassName="tabular-nums"
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
                   {size} / {isArabic ? 'صفحة' : 'page'}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       </Card>
@@ -631,139 +802,50 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         </div>
 
         {/* Desktop Structured Table (md+) */}
-        <div
-          className={cn(
-            'hidden md:block overflow-x-auto transition-opacity',
-            loading && rows.length > 0 && 'opacity-60',
-          )}
-        >
-          <table className="w-full min-w-[680px] border-collapse text-start text-xs sm:text-[13px]">
-            <thead>
-              <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                <th className="px-3 py-3.5">{isArabic ? 'الموظف' : 'Employee'}</th>
-                <th className="px-3 py-3.5">{isArabic ? 'القسم' : 'Department'}</th>
-                <th className="px-3 py-3.5">{isArabic ? 'الفرع' : 'Branch'}</th>
-                <th className="px-3 py-3.5">{isArabic ? 'الصلاحية' : 'Role'}</th>
-                <th className="px-3 py-3.5">{isArabic ? 'الحالة' : 'Status'}</th>
-                <th className="px-3 py-3.5">{isArabic ? 'عن بُعد' : 'Remote'}</th>
-                <th className="px-3 py-3.5 text-end">
-                  {isArabic ? 'إجراءات' : 'Actions'}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-ink-primary">
-              {loading && rows.length === 0 &&
-                Array.from({ length: 5 }).map((_, index) => (
-                  <tr key={`skeleton-${index}`} className="motion-safe:animate-pulse">
-                    <td className="px-4 py-4" colSpan={8}>
-                      <div className="h-3 w-full rounded bg-surface-subtle" />
-                    </td>
-                  </tr>
-                ))}
-
-              {!loading && !error && rows.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10">
-                    <EmptyState
-                      icon={<Users size={20} aria-hidden="true" />}
-                      title={isArabic ? 'لا يوجد موظفون مطابقون' : 'No employees match these filters'}
-                      description={
-                        isArabic
-                          ? 'جرّب مسح البحث أو تغيير الحالة.'
-                          : 'Try clearing the search or changing the status filter.'
-                      }
-                    />
-                  </td>
-                </tr>
-              )}
-
-              {rows.map((employee) => (
-                <tr
-                  key={employee.id}
-                  onClick={() => {
-                    setSelected(employee);
-                    setDrawer('profile');
-                  }}
-                  className="cursor-pointer transition-colors hover:bg-surface-subtle/60"
-                >
-                  <td className="px-4 py-3.5">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-ink-primary">
-                        {employee.name}
-                      </span>
-                      <span className="text-xs text-ink-secondary tabular-nums">
-                        {employee.employeeId} • {employee.email}
-                      </span>
-                      <span className="text-xs text-ink-muted">
-                        {employee.jobTitle}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 font-medium text-ink-secondary">
-                    {employee.department}
-                  </td>
-                  <td className="px-4 py-3.5 text-ink-secondary">
-                    {employee.branchName}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <Badge tone={roleBadgeTone(employee.role)}>{employee.role}</Badge>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <Badge tone={statusBadgeTone(employee)}>
-                      {employeeStatusLabel(employee, isArabic)}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <Badge tone={employee.isRemoteAllowed ? 'info' : 'neutral'}>
-                      {employee.isRemoteAllowed
-                        ? isArabic
-                          ? 'مسموح'
-                          : 'Allowed'
-                        : isArabic
-                          ? 'غير مسموح'
-                          : 'Not allowed'}
-                    </Badge>
-                  </td>
-                  <td
-                    className="px-3 py-3.5 text-end"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <div className="inline-flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={(event) => toggleRowMenu(event, employee)}
-                        aria-haspopup="menu"
-                        aria-expanded={openMenu?.employee.id === employee.id}
-                        aria-label={
-                          isArabic
-                            ? `إجراءات ${employee.name}`
-                            : `Actions for ${employee.name}`
-                        }
-                        title={isArabic ? 'الإجراءات' : 'Actions'}
-                        className={cn(
-                          ROW_ACTION_CLASS,
-                          openMenu?.employee.id === employee.id &&
-                            'bg-surface-subtle text-ink-primary',
-                        )}
-                      >
-                        <MoreVertical size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={employeeColumns}
+          data={rows}
+          getRowId={(employee) => employee.id}
+          loading={loading}
+          skeletonRows={5}
+          enableColumnVisibility
+          isArabic={isArabic}
+          tableMeta={{ openMenuEmployeeId: openMenu?.employee.id }}
+          containerClassName="hidden md:block"
+          tableClassName="min-w-[680px]"
+          onRowClick={(employee) => {
+            setSelected(employee);
+            setDrawer('profile');
+          }}
+          emptyState={
+            !error ? (
+              <EmptyState
+                icon={<Users size={20} aria-hidden="true" />}
+                title={isArabic ? 'لا يوجد موظفون مطابقون' : 'No employees match these filters'}
+                description={
+                  isArabic
+                    ? 'جرّب مسح البحث أو تغيير الحالة.'
+                    : 'Try clearing the search or changing the status filter.'
+                }
+              />
+            ) : undefined
+          }
+        />
 
         {openMenu && (
           <div
             ref={menuRef}
             role="menu"
             style={{ top: openMenu.top, left: openMenu.left }}
-            className="fixed z-50 w-56 rounded-xl border border-line bg-surface-card p-1.5 shadow-xl"
+            className={cn(
+              'fixed z-50 w-56 rounded-xl border border-line bg-surface-card p-1.5 shadow-elevated ring-1 ring-brand-navy/5 dark:ring-sky-400/10',
+              openMenu.openUp ? 'dropdown-menu-enter-up' : 'dropdown-menu-enter',
+            )}
             onClick={(event) => event.stopPropagation()}
           >
+            <div className="mb-1 border-b border-line px-3 py-1.5 text-[11px] font-semibold text-ink-muted truncate">
+              {openMenu.employee.name}
+            </div>
             <button
               type="button"
               role="menuitem"
@@ -773,7 +855,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 setSelected(target);
                 setDrawer('profile');
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
             >
               <Eye size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{isArabic ? 'عرض الملف' : 'View profile'}</span>
@@ -787,7 +869,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 setSelected(target);
                 setDrawer('edit');
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
             >
               <Pencil size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{isArabic ? 'تعديل الملف' : 'Edit profile'}</span>
@@ -801,7 +883,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 setSelected(target);
                 setDrawer('change');
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
             >
               <ArrowRightLeft size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{isArabic ? 'تغيير التوظيف' : 'Employment change'}</span>
@@ -816,7 +898,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 setOpenMenu(null);
                 void handleResetPassword(target);
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <KeyRound size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}</span>
@@ -830,7 +912,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 setOpenMenu(null);
                 void openChecklist(target);
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
             >
               <ClipboardCheck size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
               <span>{isArabic ? 'قائمة المهام' : 'Onboarding / Offboarding'}</span>
@@ -845,7 +927,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 void openStatusDialog(target);
               }}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold transition-colors',
+                'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400',
                 openMenu.employee.status === 'INACTIVE'
                   ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
                   : 'text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10',
@@ -1149,15 +1231,14 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 aria-label={isArabic ? 'عنوان المهمة الجديدة' : 'New task title'}
                 className={cn(inputClassName, 'flex-1 min-w-[140px]')}
               />
-              <select
+              <Select
                 value={newTaskFlow}
                 onChange={(e) => setNewTaskFlow(e.target.value as 'ONBOARDING' | 'OFFBOARDING')}
                 aria-label={isArabic ? 'نوع المسار' : 'Checklist flow'}
-                className={selectClassName}
               >
                 <option value="ONBOARDING">ONBOARDING</option>
                 <option value="OFFBOARDING">OFFBOARDING</option>
-              </select>
+              </Select>
               <Button
                 type="submit"
                 variant="primary"

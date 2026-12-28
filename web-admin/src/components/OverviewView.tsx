@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   Users,
   Radio,
@@ -23,6 +24,7 @@ import { PageHeader } from './ui/PageHeader';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
 import { EmptyState } from './ui/StateNotice';
 
 interface OverviewViewProps {
@@ -71,6 +73,136 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const verifiedPunchesCount = attendance.filter((a) => a.status === 'VERIFIED').length;
   const flaggedPunchesCount = attendance.length - verifiedPunchesCount;
+
+  const recentAttendance = useMemo(() => attendance.slice(0, 5), [attendance]);
+
+  const recentColumns = useMemo<ColumnDef<LivePunchLog>[]>(
+    () => [
+      {
+        accessorKey: 'employeeName',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => {
+          const log = row.original;
+          return (
+            <div className="flex flex-col">
+              <span className="font-semibold text-ink-primary">{log.employeeName}</span>
+              <span className="text-xs text-ink-muted tabular-nums">
+                {log.employeeId} • {log.jobTitle}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'branchName',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الفرع' : 'Branch'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الفرع' : 'Branch',
+          cellClassName: 'text-ink-secondary',
+        },
+        cell: ({ row }) => row.original.branchName,
+      },
+      {
+        accessorKey: 'timestamp',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الوقت والنوع' : 'Time / Type'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الوقت والنوع' : 'Time / Type',
+          cellClassName: 'tabular-nums',
+        },
+        cell: ({ row }) => {
+          const log = row.original;
+          return (
+            <>
+              <span className="font-semibold text-ink-primary">{log.timestamp}</span>
+              <span className="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                {log.type === 'CHECK_IN'
+                  ? isArabic
+                    ? 'تسجيل حضور'
+                    : 'PUNCH IN'
+                  : isArabic
+                    ? 'تسجيل انصراف'
+                    : 'PUNCH OUT'}
+              </span>
+            </>
+          );
+        },
+      },
+      {
+        accessorKey: 'distanceMeters',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المسافة والدقة' : 'Distance & GPS'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'المسافة والدقة' : 'Distance & GPS',
+          cellClassName: 'tabular-nums',
+        },
+        cell: ({ row }) => {
+          const log = row.original;
+          return (
+            <>
+              <span className="font-semibold text-ink-primary">
+                {log.distanceMeters}m {isArabic ? 'عن الفرع' : 'from HQ'}
+              </span>
+              <span className="block text-xs text-ink-muted">
+                {isArabic ? 'دقة' : 'Acc'} ±{log.accuracyMeters}m
+              </span>
+            </>
+          );
+        },
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الحالة الأمنية' : 'Security Status'}
+          />
+        ),
+        meta: { label: isArabic ? 'الحالة الأمنية' : 'Security Status' },
+        cell: ({ row }) => renderPunchStatusBadge(row.original),
+      },
+      {
+        id: 'action',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'التفاصيل' : 'Action'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'التفاصيل' : 'Action',
+        },
+        cell: ({ row }) => (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onSelectPunch(row.original)}
+          >
+            {isArabic ? 'فحص' : 'Inspect'}
+          </Button>
+        ),
+      },
+    ],
+    [isArabic, onSelectPunch],
+  );
 
   // Workforce composition metrics
   const saudiCount = employees.filter((e) => e.isSaudi).length;
@@ -1089,75 +1221,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               ))}
             </div>
 
-            {/* Structured HTML Table (md+) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-start text-xs sm:text-[13px] border-collapse min-w-[620px]">
-                <thead>
-                  <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-wider text-ink-muted bg-surface-subtle">
-                    <th className="py-3 px-3">{isArabic ? 'الموظف' : 'Employee'}</th>
-                    <th className="py-3 px-3">{isArabic ? 'الفرع' : 'Branch'}</th>
-                    <th className="py-3 px-3">{isArabic ? 'الوقت والنوع' : 'Time / Type'}</th>
-                    <th className="py-3 px-3">{isArabic ? 'المسافة والدقة' : 'Distance & GPS'}</th>
-                    <th className="py-3 px-3">{isArabic ? 'الحالة الأمنية' : 'Security Status'}</th>
-                    <th className="py-3 px-3 text-end">
-                      {isArabic ? 'التفاصيل' : 'Action'}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line text-ink-primary">
-                  {attendance.slice(0, 5).map((log) => (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-surface-subtle/60 transition-colors"
-                    >
-                      <td className="py-3 px-3">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-ink-primary">
-                            {log.employeeName}
-                          </span>
-                          <span className="text-xs text-ink-muted tabular-nums">
-                            {log.employeeId} • {log.jobTitle}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-ink-secondary">
-                        {log.branchName}
-                      </td>
-                      <td className="py-3 px-3 tabular-nums">
-                        <span className="font-semibold text-ink-primary">
-                          {log.timestamp}
-                        </span>
-                        <span className="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                          {log.type === 'CHECK_IN'
-                            ? isArabic
-                              ? 'تسجيل حضور'
-                              : 'PUNCH IN'
-                            : isArabic
-                              ? 'تسجيل انصراف'
-                              : 'PUNCH OUT'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 tabular-nums">
-                        <span className="font-semibold text-ink-primary">
-                          {log.distanceMeters}m {isArabic ? 'عن الفرع' : 'from HQ'}
-                        </span>
-                        <span className="block text-xs text-ink-muted">
-                          {isArabic ? 'دقة' : 'Acc'} ±{log.accuracyMeters}m
-                        </span>
-                      </td>
-                      <td className="py-3 px-3">
-                        {renderPunchStatusBadge(log)}
-                      </td>
-                      <td className="py-3 px-3 text-end">
-                        <Button variant="outline" size="sm" onClick={() => onSelectPunch(log)}>
-                          {isArabic ? 'فحص' : 'Inspect'}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {/* Structured Table (md+) */}
+            <DataTable
+              columns={recentColumns}
+              data={recentAttendance}
+              getRowId={(log) => log.id}
+              isArabic={isArabic}
+              containerClassName="hidden md:block"
+              tableClassName="min-w-[620px]"
+            />
           </>
         )}
       </Card>

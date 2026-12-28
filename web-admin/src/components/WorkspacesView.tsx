@@ -633,7 +633,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
               className={cn(
                 'min-h-[38px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
                 active
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                   : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
               )}
             >

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { ClipboardList, Plus, Target } from 'lucide-react';
 import type { UserSession } from '../api/client';
 import { fetchEmployees, type EmployeeApiRecord } from '../api/employeesApi';
@@ -20,7 +21,16 @@ import {
 import { Badge, type BadgeTone } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
-import { inputClassName, selectClassName } from './ui/FormControls';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { inputClassName, Select } from './ui/FormControls';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/Table';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
@@ -74,6 +84,90 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
   const [calibrationDrafts, setCalibrationDrafts] = useState<
     Record<string, { rating: string; comments: string }>
   >({});
+
+  const cycleColumns = useMemo<ColumnDef<PerformanceCycle>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Cycle', 'الدورة')} />
+        ),
+        meta: {
+          label: t('Cycle', 'الدورة'),
+          cellClassName: 'font-medium text-ink-primary',
+        },
+        cell: ({ row }) => row.original.name,
+      },
+      {
+        accessorKey: 'periodStart',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Period', 'الفترة')} />
+        ),
+        meta: {
+          label: t('Period', 'الفترة'),
+          cellClassName: 'text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) =>
+          `${row.original.periodStart.slice(0, 10)} → ${row.original.periodEnd.slice(0, 10)}`,
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Status', 'الحالة')} />
+        ),
+        meta: { label: t('Status', 'الحالة') },
+        cell: ({ row }) => (
+          <Badge tone={STATUS_TONES[row.original.status]}>{row.original.status}</Badge>
+        ),
+      },
+      {
+        accessorKey: 'participantCount',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('Participants', 'المشاركون')}
+          />
+        ),
+        meta: {
+          label: t('Participants', 'المشاركون'),
+          cellClassName: 'text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) => row.original.participantCount ?? '—',
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => t('Actions', 'الإجراءات'),
+        meta: { label: t('Actions', 'الإجراءات') },
+        cell: ({ row }) => {
+          const cycle = row.original;
+          const nextLabel = NEXT_STAGE_LABEL[cycle.status];
+          return (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void loadEvaluations(cycle)}
+              >
+                {t('Evaluations', 'التقييمات')}
+              </Button>
+              {nextLabel && (
+                <Button
+                  size="sm"
+                  onClick={() => void handleAdvance(cycle)}
+                  loading={busyKey === `advance-${cycle.id}`}
+                >
+                  {t(nextLabel.en, nextLabel.ar)}
+                </Button>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [busyKey, t],
+  );
 
   const [goalLevel, setGoalLevel] = useState<PerformanceGoalLevel>('COMPANY');
   const [goalTitle, setGoalTitle] = useState('');
@@ -304,58 +398,13 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               description={t('Create the first cycle above; it starts as a DRAFT.', 'أنشئ أول دورة أعلاه؛ تبدأ كمسودة.')}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line text-start text-xs text-ink-muted">
-                    <th className="py-2 pe-3 font-medium text-start">{t('Cycle', 'الدورة')}</th>
-                    <th className="py-2 pe-3 font-medium text-start">{t('Period', 'الفترة')}</th>
-                    <th className="py-2 pe-3 font-medium text-start">{t('Status', 'الحالة')}</th>
-                    <th className="py-2 pe-3 font-medium text-start">{t('Participants', 'المشاركون')}</th>
-                    <th className="py-2 font-medium text-start">{t('Actions', 'الإجراءات')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cycles.map((cycle) => {
-                    const nextLabel = NEXT_STAGE_LABEL[cycle.status];
-                    return (
-                      <tr key={cycle.id} className="border-b border-line/60 last:border-0">
-                        <td className="py-2.5 pe-3 font-medium text-ink-primary">{cycle.name}</td>
-                        <td className="py-2.5 pe-3 text-ink-secondary">
-                          {cycle.periodStart.slice(0, 10)} → {cycle.periodEnd.slice(0, 10)}
-                        </td>
-                        <td className="py-2.5 pe-3">
-                          <Badge tone={STATUS_TONES[cycle.status]}>{cycle.status}</Badge>
-                        </td>
-                        <td className="py-2.5 pe-3 text-ink-secondary">
-                          {cycle.participantCount ?? '—'}
-                        </td>
-                        <td className="py-2.5">
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void loadEvaluations(cycle)}
-                            >
-                              {t('Evaluations', 'التقييمات')}
-                            </Button>
-                            {nextLabel && (
-                              <Button
-                                size="sm"
-                                onClick={() => void handleAdvance(cycle)}
-                                loading={busyKey === `advance-${cycle.id}`}
-                              >
-                                {t(nextLabel.en, nextLabel.ar)}
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={cycleColumns}
+              data={cycles}
+              getRowId={(cycle) => cycle.id}
+              bordered
+              isArabic={isArabic}
+            />
           )}
         </CardContent>
       </Card>
@@ -379,46 +428,45 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 description={t('Participants are added when the cycle opens for self-review.', 'يُضاف المشاركون عند فتح الدورة للتقييم الذاتي.')}
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-line text-xs text-ink-muted">
-                      <th className="py-2 pe-3 font-medium text-start">{t('Employee', 'الموظف')}</th>
-                      <th className="py-2 pe-3 font-medium text-start">{t('Self', 'الذاتي')}</th>
-                      <th className="py-2 pe-3 font-medium text-start">{t('Manager', 'المدير')}</th>
-                      <th className="py-2 pe-3 font-medium text-start">{t('Final', 'النهائي')}</th>
+              <div className="rounded-xl border border-line bg-surface-card overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent border-line">
+                      <TableHead>{t('Employee', 'الموظف')}</TableHead>
+                      <TableHead>{t('Self', 'الذاتي')}</TableHead>
+                      <TableHead>{t('Manager', 'المدير')}</TableHead>
+                      <TableHead>{t('Final', 'النهائي')}</TableHead>
                       {selectedCycle.status === 'CALIBRATION' && (
-                        <th className="py-2 font-medium text-start">{t('Calibrate', 'معايرة')}</th>
+                        <TableHead>{t('Calibrate', 'معايرة')}</TableHead>
                       )}
-                    </tr>
-                  </thead>
-                  <tbody>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {evaluations.map((row) => {
                       const draft = calibrationDrafts[row.userId] ?? { rating: '', comments: '' };
                       return (
-                        <tr key={row.id} className="border-b border-line/60 last:border-0 align-top">
-                          <td className="py-2.5 pe-3">
+                        <TableRow key={row.id} className="align-top">
+                          <TableCell>
                             <div className="font-medium text-ink-primary">
                               {row.employee?.fullName ?? row.userId}
                             </div>
                             <div className="text-xs text-ink-muted">
                               {row.employee?.department ?? ''}
                             </div>
-                          </td>
-                          <td className="py-2.5 pe-3 text-ink-secondary">
+                          </TableCell>
+                          <TableCell className="text-ink-secondary">
                             {ratingText(row.selfRating)}
-                          </td>
-                          <td className="py-2.5 pe-3 text-ink-secondary">
+                          </TableCell>
+                          <TableCell className="text-ink-secondary">
                             {ratingText(row.managerRating)}
-                          </td>
-                          <td className="py-2.5 pe-3 text-ink-secondary">
+                          </TableCell>
+                          <TableCell className="text-ink-secondary">
                             {ratingText(row.finalRating)}
-                          </td>
+                          </TableCell>
                           {selectedCycle.status === 'CALIBRATION' && (
-                            <td className="py-2.5">
+                            <TableCell>
                               <div className="flex items-center gap-2">
-                                <select
-                                  className={selectClassName}
+                                <Select
                                   value={draft.rating}
                                   onChange={(e) =>
                                     setCalibrationDrafts((prev) => ({
@@ -434,7 +482,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                                       {n}
                                     </option>
                                   ))}
-                                </select>
+                                </Select>
                                 <Button
                                   size="sm"
                                   onClick={() => void handleCalibrate(row)}
@@ -443,13 +491,13 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                                   {t('Save', 'حفظ')}
                                 </Button>
                               </div>
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </CardContent>
@@ -467,15 +515,15 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               <span className="mb-1 block text-xs font-medium text-ink-secondary">
                 {t('Level', 'المستوى')}
               </span>
-              <select
-                className={selectClassName}
+              <Select
+                className="w-full"
                 value={goalLevel}
                 onChange={(e) => setGoalLevel(e.target.value as PerformanceGoalLevel)}
               >
                 <option value="COMPANY">{t('Company', 'الشركة')}</option>
                 <option value="TEAM">{t('Team', 'الفريق')}</option>
                 <option value="INDIVIDUAL">{t('Individual', 'فردي')}</option>
-              </select>
+              </Select>
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">
@@ -504,8 +552,8 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 <span className="mb-1 block text-xs font-medium text-ink-secondary">
                   {t('Owner', 'المالك')}
                 </span>
-                <select
-                  className={selectClassName}
+                <Select
+                  className="w-full"
                   value={goalOwnerId}
                   onChange={(e) => setGoalOwnerId(e.target.value)}
                 >
@@ -515,7 +563,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                       {emp.firstName} {emp.lastName} ({emp.employeeId})
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             <label className="block">

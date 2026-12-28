@@ -6,7 +6,7 @@ import { createEmployee, updateEmployee } from '../api/employeesApi';
 import { getStoredAdminSession } from '../api/adminSession';
 import { DrawerShell } from './ui/DrawerShell';
 import { Button } from './ui/Button';
-import { FormField, inputClassName, selectClassName } from './ui/FormControls';
+import { FormField, inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 
@@ -318,12 +318,12 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
                 : undefined
             }
           >
-            <select
+            <Select
               id="emp-role"
               value={draft.role}
               disabled={isEdit}
               onChange={(event) => setField('role', event.target.value as EmployeeDraft['role'])}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               {!roleOptions.includes(draft.role) && (
                 <option value={draft.role} disabled>
@@ -335,16 +335,16 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
                   {role}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <FormField label={isArabic ? 'الفرع' : 'Branch'} htmlFor="emp-branch">
-            <select
+            <Select
               id="emp-branch"
               value={draft.branchId}
               disabled={isEdit}
               onChange={(event) => setField('branchId', event.target.value)}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="">{isArabic ? 'بدون فرع' : 'Unassigned'}</option>
               {branches.map((branch) => (
@@ -352,16 +352,16 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
                   {isArabic ? branch.nameAr : branch.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <FormField label={isArabic ? 'المدير المباشر' : 'Reporting manager'} htmlFor="emp-manager">
-            <select
+            <Select
               id="emp-manager"
               value={draft.managerId}
               disabled={isEdit}
               onChange={(event) => setField('managerId', event.target.value)}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="">{isArabic ? 'بدون مدير' : 'No manager'}</option>
               {managers.map((manager) => (
@@ -369,7 +369,7 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
                   {manager.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
 
           <FormField

@@ -8,7 +8,7 @@ import {
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { FormField, inputClassName, selectClassName } from '../ui/FormControls';
+import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
 import {
   APPROVAL_POLICIES,
@@ -141,7 +141,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 className={cn(
                   'min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
                   isPartActive
-                    ? 'bg-brand-navy text-white shadow-sm dark:bg-white/15'
+                    ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                     : 'text-ink-secondary hover:bg-surface-card hover:text-ink-primary',
                 )}
               >
@@ -362,7 +362,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 label={isArabic ? 'سياسة اعتماد الإجازات' : 'Leave Approval Policy'}
                 htmlFor={wsPolicyId}
               >
-                <select
+                <Select
                   id={wsPolicyId}
                   value={wsPolicy}
                   onChange={(e) =>
@@ -370,14 +370,14 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                       e.target.value as NonNullable<AdminWorkspaceSummary['leaveApprovalPolicy']>,
                     )
                   }
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   {APPROVAL_POLICIES.map((p) => (
                     <option key={p} value={p}>
                       {isArabic ? POLICY_LABELS[p]?.ar || p : POLICY_LABELS[p]?.en || p}
                     </option>
                   ))}
-                </select>
+                </Select>
               </FormField>
 
               {isPlatformAdmin && (
@@ -386,21 +386,21 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                     label={isArabic ? 'الخطة (تُدار من المنصة)' : 'Plan Tier (Platform Managed)'}
                     htmlFor={wsPlanId}
                   >
-                    <select
+                    <Select
                       id={wsPlanId}
                       value={wsPlan}
                       disabled={!isOwner}
                       onChange={(e) =>
                         setWsPlan(e.target.value as AdminWorkspaceSummary['planCode'])
                       }
-                      className={cn(selectClassName, 'w-full')}
+                      className="w-full"
                     >
                       {PLANS.map((plan) => (
                         <option key={plan} value={plan}>
                           {PLAN_LABELS[plan] || plan}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </FormField>
 
                   <FormField
@@ -450,11 +450,11 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField label={isArabic ? 'نوع مساحة العمل' : 'Workspace Type'} htmlFor={newWsTypeId}>
-                <select
+                <Select
                   id={newWsTypeId}
                   value={newWsType}
                   onChange={(e) => setNewWsType(e.target.value as 'BUSINESS' | 'PERSONAL')}
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   <option value="BUSINESS">
                     {isArabic ? 'أعمال / شركة (Business)' : 'Business / Company'}
@@ -462,7 +462,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                   <option value="PERSONAL">
                     {isArabic ? 'شخصي (Personal)' : 'Personal Workspace'}
                   </option>
-                </select>
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'اسم مساحة العمل' : 'Workspace Name'} htmlFor={newWsNameId}>
@@ -479,18 +479,18 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
             {newWsType === 'BUSINESS' && (
               <FormField label={isArabic ? 'خطة الاشتراك' : 'Subscription Plan'} htmlFor={newWsPlanId}>
-                <select
+                <Select
                   id={newWsPlanId}
                   value={newWsPlan}
                   onChange={(e) =>
                     setNewWsPlan(e.target.value as AdminWorkspaceSummary['planCode'])
                   }
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   <option value="BUSINESS_STARTER">Business Starter</option>
                   <option value="BUSINESS_GROWTH">Business Growth</option>
                   <option value="ENTERPRISE">Enterprise</option>
-                </select>
+                </Select>
               </FormField>
             )}
 

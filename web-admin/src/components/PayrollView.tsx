@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   CheckCircle2,
   Download,
@@ -42,6 +43,7 @@ import {
 import { Badge, BadgeTone } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
 import { inputClassName } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, NoticeTone } from './ui/StateNotice';
@@ -296,6 +298,123 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
     }
   };
 
+  type WpsLedgerRow = (typeof ledgerRows)[number];
+
+  const ledgerColumns = useMemo<ColumnDef<WpsLedgerRow>[]>(
+    () => [
+      {
+        id: 'record',
+        enableSorting: false,
+        header: () => (isArabic ? 'النوع' : 'Record'),
+        meta: {
+          label: isArabic ? 'النوع' : 'Record',
+          cellClassName: 'font-mono text-xs font-bold text-brand-600 dark:text-brand-400',
+        },
+        cell: () => 'WPS',
+      },
+      {
+        accessorKey: 'employeeId',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الرقم الوظيفي' : 'Employee ID'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الرقم الوظيفي' : 'Employee ID',
+          cellClassName: 'font-mono text-xs font-semibold text-ink-primary tabular-nums',
+        },
+        cell: ({ row }) => row.original.employeeId,
+      },
+      {
+        accessorKey: 'nationalOrIqamaId',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama',
+          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) => row.original.nationalOrIqamaId,
+      },
+      {
+        accessorKey: 'name',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الاسم' : 'Name'} />
+        ),
+        meta: {
+          label: isArabic ? 'الاسم' : 'Name',
+          cellClassName: 'font-sans font-semibold text-ink-primary',
+        },
+        cell: ({ row }) => row.original.name,
+      },
+      {
+        accessorKey: 'basicSalarySar',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الأساسي' : 'Basic Salary'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الأساسي' : 'Basic Salary',
+          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) => row.original.basicSalarySar.toFixed(2),
+      },
+      {
+        accessorKey: 'housingAllowanceSar',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'السكن' : 'Housing'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'السكن' : 'Housing',
+          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) => row.original.housingAllowanceSar.toFixed(2),
+      },
+      {
+        accessorKey: 'gosiEmployeeDeductionSar',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'التأمينات' : 'GOSI Deduction'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'التأمينات' : 'GOSI Deduction',
+          cellClassName:
+            'font-mono text-xs text-rose-700 dark:text-rose-400 tabular-nums',
+        },
+        cell: ({ row }) => `-${row.original.gosiEmployeeDeductionSar.toFixed(2)}`,
+      },
+      {
+        accessorKey: 'netSalarySar',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            align="end"
+            title={isArabic ? 'الصافي المودع' : 'Net Disbursed'}
+          />
+        ),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName:
+            'font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 text-end tabular-nums',
+          label: isArabic ? 'الصافي المودع' : 'Net Disbursed',
+        },
+        cell: ({ row }) => `${row.original.netSalarySar.toFixed(2)} SAR`,
+      },
+    ],
+    [isArabic],
+  );
+
   const handleDrainQueue = async () => {
     setDrainingQueue(true);
     try {
@@ -499,8 +618,8 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 className={cn(
                   'min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                   active
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white',
+                    ? 'bg-sky-400 text-[#041122] shadow-sm'
+                    : 'text-sky-100/80 hover:bg-white/10 hover:text-white',
                 )}
               >
                 {isArabic ? sec.ar : sec.en}
@@ -712,44 +831,16 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   </div>
 
                   {/* Desktop Structured Table (md+) */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-start text-xs border-collapse min-w-[700px]">
-                      <thead>
-                        <tr className="border-b border-line text-ink-muted font-bold text-[11px] uppercase tracking-wider bg-surface-subtle">
-                          <th className="py-3 px-3 text-start">{isArabic ? 'النوع' : 'Record'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'الرقم الوظيفي' : 'Employee ID'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'الاسم' : 'Name'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'الأساسي' : 'Basic Salary'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'السكن' : 'Housing'}</th>
-                          <th className="py-3 px-3 text-start">{isArabic ? 'التأمينات' : 'GOSI Deduction'}</th>
-                          <th className="py-3 px-3 text-end">{isArabic ? 'الصافي المودع' : 'Net Disbursed'}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line font-mono text-xs text-ink-secondary tabular-nums">
-                        {ledgerRows.map((emp) => (
-                          <tr key={emp.id} className="hover:bg-surface-subtle/60 transition-colors">
-                            <td className="py-3 px-3 font-bold text-brand-600 dark:text-brand-400">
-                              WPS
-                            </td>
-                            <td className="py-3 px-3 font-semibold text-ink-primary">{emp.employeeId}</td>
-                            <td className="py-3 px-3">{emp.nationalOrIqamaId}</td>
-                            <td className="py-3 px-3 font-sans font-semibold text-ink-primary">
-                              {emp.name}
-                            </td>
-                            <td className="py-3 px-3">{emp.basicSalarySar.toFixed(2)}</td>
-                            <td className="py-3 px-3">{emp.housingAllowanceSar.toFixed(2)}</td>
-                            <td className="py-3 px-3 text-rose-700 dark:text-rose-400">
-                              -{emp.gosiEmployeeDeductionSar.toFixed(2)}
-                            </td>
-                            <td className="py-3 px-3 font-bold text-emerald-700 dark:text-emerald-400 text-end">
-                              {emp.netSalarySar.toFixed(2)} SAR
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    columns={ledgerColumns}
+                    data={ledgerRows}
+                    getRowId={(emp) => emp.id}
+                    enableColumnVisibility
+                    pageSize={20}
+                    isArabic={isArabic}
+                    containerClassName="hidden md:block"
+                    tableClassName="min-w-[700px] text-xs"
+                  />
                 </>
               )}
             </CardContent>

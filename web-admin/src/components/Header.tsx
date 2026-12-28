@@ -218,7 +218,9 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={notifOpen}
             aria-haspopup="true"
             title={isArabic ? 'الإشعارات' : 'Notifications'}
-            className="relative min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+            className={`relative min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+              notifOpen ? 'bg-surface-subtle text-ink-primary' : ''
+            }`}
           >
             <Bell size={16} aria-hidden="true" />
             {pendingLeavesCount > 0 && (
@@ -230,12 +232,12 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {notifOpen && (
-            <div className="absolute end-0 mt-2 w-72 rounded-xl bg-surface-card border border-line shadow-elevated p-3 z-50 space-y-2">
+            <div className="dropdown-menu-enter absolute end-0 mt-2 w-72 rounded-xl bg-surface-card border border-line ring-1 ring-brand-navy/5 dark:ring-sky-400/10 shadow-elevated p-3 z-50 space-y-2">
               <div className="flex items-center justify-between pb-2 border-b border-line">
                 <span className="text-xs font-semibold text-ink-primary">
                   {isArabic ? 'الإشعارات' : 'Notifications'}
                 </span>
-                <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+                <span className="inline-flex items-center rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-secondary tabular-nums">
                   {pendingLeavesCount} {isArabic ? 'معلق' : 'pending'}
                 </span>
               </div>
@@ -281,7 +283,9 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={profileOpen}
             aria-haspopup="true"
             title={session.user.name}
-            className="inline-flex items-center gap-2 min-h-[34px] ps-1 pe-2 py-1 rounded-lg hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+            className={`inline-flex items-center gap-2 min-h-[34px] ps-1 pe-2 py-1 rounded-lg hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+              profileOpen ? 'bg-surface-subtle' : ''
+            }`}
           >
             <div className="w-7 h-7 rounded-full bg-brand-navy text-white dark:bg-brand-500/20 dark:text-brand-400 flex items-center justify-center text-[11px] font-semibold">
               {getInitials(session.user.name)}
@@ -289,11 +293,21 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="hidden md:inline text-xs font-medium text-ink-primary max-w-[120px] truncate">
               {session.user.name}
             </span>
-            <ChevronDown size={13} className="text-ink-muted" aria-hidden="true" />
+            <ChevronDown
+              size={13}
+              className={`text-ink-muted transition-transform duration-200 ${
+                profileOpen ? 'rotate-180 text-brand-500 dark:text-brand-400' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
 
           {profileOpen && (
-            <div className="absolute end-0 mt-2 w-60 rounded-xl bg-surface-card border border-line shadow-elevated p-2 z-50 space-y-1">
+            <div
+              role="menu"
+              aria-label={isArabic ? 'قائمة الحساب' : 'Account menu'}
+              className="dropdown-menu-enter absolute end-0 mt-2 w-60 rounded-xl bg-surface-card border border-line ring-1 ring-brand-navy/5 dark:ring-sky-400/10 shadow-elevated p-2 z-50 space-y-1"
+            >
               <div className="px-2.5 py-2 border-b border-line">
                 <p className="text-xs font-semibold text-ink-primary truncate">
                   {session.user.name}
@@ -301,15 +315,22 @@ export const Header: React.FC<HeaderProps> = ({
                 <p className="text-[11px] text-ink-muted truncate mt-0.5">
                   {session.user.email}
                 </p>
-                <p className="text-[11px] text-ink-secondary mt-1 truncate">
-                  {session.user.role}
-                  {session.workspace ? ` · ${session.workspace.name}` : ''}
-                </p>
+                <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
+                  <span className="inline-flex shrink-0 items-center rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-600 dark:bg-brand-400/15 dark:text-brand-400">
+                    {session.user.role}
+                  </span>
+                  {session.workspace && (
+                    <span className="text-[11px] text-ink-secondary truncate">
+                      {session.workspace.name}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {session.workspace && (
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     setProfileOpen(false);
                     onSelectTab('workspaces');
@@ -323,6 +344,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onLogout();

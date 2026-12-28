@@ -118,17 +118,28 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
     const indicator = () =>
       container.querySelector('[data-testid="auth-mode-indicator"]') as HTMLElement | null;
     expect(indicator()?.style.transform).toBe('translate3d(0, 0, 0)');
+    expect(indicator()?.className).toContain('bg-brand-600');
+    expect(indicator()?.className).toContain('dark:bg-brand-400');
 
+    const signInTab = container.querySelector(
+      'button[role="tab"]:nth-of-type(1)',
+    ) as HTMLButtonElement;
     const createTab = container.querySelector(
       'button[role="tab"]:nth-of-type(2)',
     ) as HTMLButtonElement;
     expect(createTab).toBeTruthy();
+    expect(signInTab.className).toContain('text-white');
+    expect(signInTab.className).toContain('dark:text-[#041122]');
+    expect(createTab.className).toContain('text-ink-secondary');
 
     await act(async () => {
       createTab.click();
     });
 
     expect(indicator()?.style.transform).toBe('translate3d(100%, 0, 0)');
+    expect(createTab.className).toContain('text-white');
+    expect(createTab.className).toContain('dark:text-[#041122]');
+    expect(signInTab.className).toContain('text-ink-secondary');
     expect(container.textContent).toContain('Create your Shiftly workspace');
     expect(container.textContent).toContain('Company / Workspace');
     expect(container.querySelector('input[placeholder="e.g. Sarah"]')).toBeTruthy();

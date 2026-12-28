@@ -13,9 +13,17 @@ import {
 import { Badge, BadgeTone } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent } from './ui/Card';
-import { FormField, inputClassName, selectClassName } from './ui/FormControls';
+import { FormField, inputClassName, Select } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/Table';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 import { PLAN_LABELS, PLANS } from './workspaces/planLabels';
@@ -398,7 +406,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                         className={cn(
                           'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
                           state === 'done' && 'bg-emerald-600 text-white dark:bg-emerald-500',
-                          state === 'current' && 'bg-brand-600 text-white dark:bg-brand-500',
+                          state === 'current' && 'bg-brand-600 text-white dark:bg-brand-400 dark:text-[#041122]',
                           state === 'upcoming' &&
                             'border border-line bg-surface-subtle text-ink-muted',
                         )}
@@ -913,11 +921,11 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                 className={cn(inputClassName, 'ps-9 pe-3')}
               />
             </div>
-            <select
+            <Select
               aria-label={isArabic ? 'تصفية حسب الحالة' : 'Filter by status'}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as PlatformWorkspaceStatus | '')}
-              className={cn(selectClassName, 'w-full sm:w-44')}
+              className="w-full sm:w-44"
             >
               <option value="">{isArabic ? 'كل الحالات' : 'All Statuses'}</option>
               {STATUSES.map((s) => (
@@ -925,7 +933,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   {s}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {loading ? (
@@ -979,7 +987,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                           <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                             {isArabic ? 'الخطة' : 'Plan'}
                           </label>
-                          <select
+                          <Select
                             aria-label={
                               isArabic ? `خطة ${tenant.name}` : `Plan for ${tenant.name}`
                             }
@@ -993,14 +1001,14 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                                 },
                               }))
                             }
-                            className={cn(selectClassName, 'w-full')}
+                            className="w-full"
                           >
                             {PLANS.map((p) => (
                               <option key={p} value={p}>
                                 {PLAN_LABELS[p] || p}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-ink-muted mb-1">
@@ -1064,137 +1072,134 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
               </div>
 
               {/* Desktop Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-xs text-start border-collapse">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-subtle text-[11px] font-bold text-ink-muted uppercase tracking-wider">
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'مساحة العمل' : 'Workspace'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'المالك' : 'Owner'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الخطة' : 'Plan'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'المقاعد' : 'Seats'}</th>
-                      <th className="py-2.5 px-3 text-start">{isArabic ? 'الحالة' : 'Status'}</th>
-                      <th className="py-2.5 px-3 text-end">{isArabic ? 'إجراء' : 'Actions'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {tenants.map((tenant) => {
-                      const draft = drafts[tenant.id] ?? {
-                        planCode: tenant.planCode,
-                        seatsPurchased: String(tenant.seats.seatsPurchased),
-                      };
-                      const isCurrentSessionWs = session.workspace?.id === tenant.id;
-                      return (
-                        <tr key={tenant.id} className="align-middle hover:bg-surface-subtle/50 transition-colors">
-                          <td className="py-3 pe-3 ps-3">
-                            <div className="font-semibold text-ink-primary flex items-center gap-1.5">
-                              <span>{tenant.name}</span>
-                              {isCurrentSessionWs && (
-                                <Badge tone="brand">{isArabic ? 'الحالي' : 'CURRENT'}</Badge>
-                              )}
-                            </div>
-                            <div className="text-xs text-ink-secondary">
-                              {tenant.slug} · {tenant.type}
-                            </div>
-                          </td>
-                          <td className="py-3 pe-3 ps-3">
-                            <div className="font-semibold text-ink-primary">
-                              {tenant.owner?.fullName ?? '—'}
-                            </div>
-                            <div className="text-xs text-ink-secondary">
-                              {tenant.owner?.email ?? '—'}
-                            </div>
-                          </td>
-                          <td className="py-3 pe-3 ps-3">
-                            <select
+              <Table wrapperClassName="hidden md:block" className="text-xs">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent border-line">
+                    <TableHead>{isArabic ? 'مساحة العمل' : 'Workspace'}</TableHead>
+                    <TableHead>{isArabic ? 'المالك' : 'Owner'}</TableHead>
+                    <TableHead>{isArabic ? 'الخطة' : 'Plan'}</TableHead>
+                    <TableHead>{isArabic ? 'المقاعد' : 'Seats'}</TableHead>
+                    <TableHead>{isArabic ? 'الحالة' : 'Status'}</TableHead>
+                    <TableHead className="text-end">{isArabic ? 'إجراء' : 'Actions'}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tenants.map((tenant) => {
+                    const draft = drafts[tenant.id] ?? {
+                      planCode: tenant.planCode,
+                      seatsPurchased: String(tenant.seats.seatsPurchased),
+                    };
+                    const isCurrentSessionWs = session.workspace?.id === tenant.id;
+                    return (
+                      <TableRow key={tenant.id}>
+                        <TableCell>
+                          <div className="font-semibold text-ink-primary flex items-center gap-1.5">
+                            <span>{tenant.name}</span>
+                            {isCurrentSessionWs && (
+                              <Badge tone="brand">{isArabic ? 'الحالي' : 'CURRENT'}</Badge>
+                            )}
+                          </div>
+                          <div className="text-xs text-ink-secondary">
+                            {tenant.slug} · {tenant.type}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-ink-primary">
+                            {tenant.owner?.fullName ?? '—'}
+                          </div>
+                          <div className="text-xs text-ink-secondary">
+                            {tenant.owner?.email ?? '—'}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Select
+                            aria-label={
+                              isArabic ? `خطة ${tenant.name}` : `Plan for ${tenant.name}`
+                            }
+                            value={draft.planCode}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [tenant.id]: {
+                                  ...draft,
+                                  planCode: e.target.value as AdminWorkspaceSummary['planCode'],
+                                },
+                              }))
+                            }
+                          >
+                            {PLANS.map((p) => (
+                              <option key={p} value={p}>
+                                {PLAN_LABELS[p] || p}
+                              </option>
+                            ))}
+                          </Select>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-ink-secondary whitespace-nowrap tabular-nums">
+                              {tenant.seats.usedSeats} /
+                            </span>
+                            <input
+                              type="number"
                               aria-label={
-                                isArabic ? `خطة ${tenant.name}` : `Plan for ${tenant.name}`
+                                isArabic ? `مقاعد ${tenant.name}` : `Seats for ${tenant.name}`
                               }
-                              value={draft.planCode}
+                              min={Math.max(1, tenant.seats.usedSeats)}
+                              value={draft.seatsPurchased}
                               onChange={(e) =>
                                 setDrafts((prev) => ({
                                   ...prev,
-                                  [tenant.id]: {
-                                    ...draft,
-                                    planCode: e.target.value as AdminWorkspaceSummary['planCode'],
-                                  },
+                                  [tenant.id]: { ...draft, seatsPurchased: e.target.value },
                                 }))
                               }
-                              className={selectClassName}
+                              className={cn(inputClassName, 'w-20 tabular-nums')}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge tone={tenantStatusTone(tenant.status)}>{tenant.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-end">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={busyId === tenant.id}
+                              onClick={() => void handleSave(tenant)}
                             >
-                              {PLANS.map((p) => (
-                                <option key={p} value={p}>
-                                  {PLAN_LABELS[p] || p}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="py-3 pe-3 ps-3">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-ink-secondary whitespace-nowrap tabular-nums">
-                                {tenant.seats.usedSeats} /
-                              </span>
-                              <input
-                                type="number"
-                                aria-label={
-                                  isArabic ? `مقاعد ${tenant.name}` : `Seats for ${tenant.name}`
-                                }
-                                min={Math.max(1, tenant.seats.usedSeats)}
-                                value={draft.seatsPurchased}
-                                onChange={(e) =>
-                                  setDrafts((prev) => ({
-                                    ...prev,
-                                    [tenant.id]: { ...draft, seatsPurchased: e.target.value },
-                                  }))
-                                }
-                                className={cn(inputClassName, 'w-20 tabular-nums')}
-                              />
-                            </div>
-                          </td>
-                          <td className="py-3 pe-3 ps-3">
-                            <Badge tone={tenantStatusTone(tenant.status)}>{tenant.status}</Badge>
-                          </td>
-                          <td className="py-3 px-3 text-end">
-                            <div className="inline-flex items-center justify-end gap-2">
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                disabled={busyId === tenant.id}
-                                onClick={() => void handleSave(tenant)}
-                              >
-                                {isArabic ? 'حفظ' : 'Save'}
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={busyId === tenant.id || isCurrentSessionWs}
-                                onClick={() => void handleToggleStatus(tenant)}
-                                title={
-                                  isCurrentSessionWs
-                                    ? 'Switch workspaces before suspending your active workspace'
-                                    : undefined
-                                }
-                                className={
-                                  tenant.status === 'ACTIVE'
-                                    ? 'border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10'
-                                    : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/10'
-                                }
-                              >
-                                {tenant.status === 'ACTIVE'
-                                  ? isArabic
-                                    ? 'إيقاف'
-                                    : 'Suspend'
-                                  : isArabic
-                                    ? 'تفعيل'
-                                    : 'Activate'}
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                              {isArabic ? 'حفظ' : 'Save'}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busyId === tenant.id || isCurrentSessionWs}
+                              onClick={() => void handleToggleStatus(tenant)}
+                              title={
+                                isCurrentSessionWs
+                                  ? 'Switch workspaces before suspending your active workspace'
+                                  : undefined
+                              }
+                              className={
+                                tenant.status === 'ACTIVE'
+                                  ? 'border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10'
+                                  : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/10'
+                              }
+                            >
+                              {tenant.status === 'ACTIVE'
+                                ? isArabic
+                                  ? 'إيقاف'
+                                  : 'Suspend'
+                                : isArabic
+                                  ? 'تفعيل'
+                                  : 'Activate'}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </>
           )}
         </CardContent>

@@ -8,8 +8,16 @@ import {
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
-import { selectClassName } from '../ui/FormControls';
+import { Select } from '../ui/FormControls';
 import { EmptyState } from '../ui/StateNotice';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../ui/Table';
 import { cn } from '../ui/cn';
 
 export type MemberDraftMap = Record<
@@ -77,7 +85,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
             className={cn(
               'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
               memberStep === tab.id
-                ? 'bg-brand-900 dark:bg-brand-600 text-white shadow-sm'
+                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
             )}
           >
@@ -148,7 +156,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                         <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                           {isArabic ? 'الدور' : 'Role'}
                         </label>
-                        <select
+                        <Select
                           aria-label={isArabic ? `الدور لـ ${memberName}` : `Role for ${memberName}`}
                           disabled={rowLockedForNonOwner}
                           value={draft.role}
@@ -158,7 +166,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                               [m.id]: { ...draft, role: e.target.value as WorkspaceMemberRole },
                             }))
                           }
-                          className={cn(selectClassName, 'w-full')}
+                          className="w-full"
                         >
                           {(isOwner || m.role === 'OWNER') && <option value="OWNER">OWNER</option>}
                           {(isOwner || m.role === 'HR_ADMIN') && (
@@ -166,14 +174,14 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                           )}
                           <option value="MANAGER">MANAGER</option>
                           <option value="EMPLOYEE">EMPLOYEE</option>
-                        </select>
+                        </Select>
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                           {isArabic ? 'الحالة' : 'Status'}
                         </label>
-                        <select
+                        <Select
                           aria-label={
                             isArabic ? `الحالة لـ ${memberName}` : `Status for ${memberName}`
                           }
@@ -185,11 +193,11 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                               [m.id]: { ...draft, status: e.target.value as WorkspaceMemberStatus },
                             }))
                           }
-                          className={cn(selectClassName, 'w-full')}
+                          className="w-full"
                         >
                           <option value="ACTIVE">ACTIVE</option>
                           <option value="SUSPENDED">SUSPENDED</option>
-                        </select>
+                        </Select>
                       </div>
                     </div>
 
@@ -197,7 +205,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                       <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                         {isArabic ? 'يرفع تقاريره إلى' : 'Reports To'}
                       </label>
-                      <select
+                      <Select
                         aria-label={
                           isArabic
                             ? `المدير المباشر لـ ${memberName}`
@@ -211,7 +219,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                             [m.id]: { ...draft, reportsToMembershipId: e.target.value },
                           }))
                         }
-                        className={cn(selectClassName, 'w-full')}
+                        className="w-full"
                       >
                         <option value="">{isArabic ? 'بدون مدير' : 'None'}</option>
                         {members
@@ -221,7 +229,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                               {other.user.firstName} {other.user.lastName} ({other.role})
                             </option>
                           ))}
-                      </select>
+                      </Select>
                     </div>
 
                     <div className="flex justify-end pt-1">
@@ -240,126 +248,120 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
             </div>
 
             {/* Desktop Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[860px] text-xs text-start border-collapse">
-                <thead>
-                  <tr className="border-b border-line bg-surface-subtle text-[11px] font-bold text-ink-muted uppercase tracking-wider">
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'العضو' : 'Member'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الدور' : 'Role'}</th>
-                    <th className="py-2.5 px-3 text-start">{isArabic ? 'الحالة' : 'Status'}</th>
-                    <th className="py-2.5 px-3 text-start">
-                      {isArabic ? 'يرفع تقاريره إلى' : 'Reports To'}
-                    </th>
-                    <th className="py-2.5 px-3 text-end">{isArabic ? 'حفظ' : 'Action'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {visibleMembers.map((m) => {
-                    const draft = memberDrafts[m.id] ?? {
-                      role: m.role,
-                      status: m.status,
-                      reportsToMembershipId: m.reportsToMembershipId || '',
-                    };
-                    const rowLockedForNonOwner =
-                      !isOwner && (m.role === 'OWNER' || m.role === 'HR_ADMIN');
-                    const memberName =
-                      m.user.fullName || `${m.user.firstName} ${m.user.lastName}`;
-                    return (
-                      <tr key={m.id} className="hover:bg-surface-subtle/50 transition-colors">
-                        <td className="py-3 pe-3 ps-3">
-                          <div className="font-semibold text-ink-primary">{memberName}</div>
-                          <div className="text-xs text-ink-secondary">{m.user.email}</div>
-                        </td>
-                        <td className="py-3 pe-3 ps-3">
-                          <select
-                            aria-label={
-                              isArabic ? `الدور لـ ${memberName}` : `Role for ${memberName}`
-                            }
-                            disabled={rowLockedForNonOwner}
-                            value={draft.role}
-                            onChange={(e) =>
-                              setMemberDrafts((prev) => ({
-                                ...prev,
-                                [m.id]: { ...draft, role: e.target.value as WorkspaceMemberRole },
-                              }))
-                            }
-                            className={selectClassName}
-                          >
-                            {(isOwner || m.role === 'OWNER') && (
-                              <option value="OWNER">OWNER</option>
-                            )}
-                            {(isOwner || m.role === 'HR_ADMIN') && (
-                              <option value="HR_ADMIN">HR_ADMIN</option>
-                            )}
-                            <option value="MANAGER">MANAGER</option>
-                            <option value="EMPLOYEE">EMPLOYEE</option>
-                          </select>
-                        </td>
-                        <td className="py-3 pe-3 ps-3">
-                          <select
-                            aria-label={
-                              isArabic ? `الحالة لـ ${memberName}` : `Status for ${memberName}`
-                            }
-                            disabled={rowLockedForNonOwner}
-                            value={draft.status}
-                            onChange={(e) =>
-                              setMemberDrafts((prev) => ({
-                                ...prev,
-                                [m.id]: {
-                                  ...draft,
-                                  status: e.target.value as WorkspaceMemberStatus,
-                                },
-                              }))
-                            }
-                            className={selectClassName}
-                          >
-                            <option value="ACTIVE">ACTIVE</option>
-                            <option value="SUSPENDED">SUSPENDED</option>
-                          </select>
-                        </td>
-                        <td className="py-3 pe-3 ps-3">
-                          <select
-                            aria-label={
-                              isArabic
-                                ? `المدير المباشر لـ ${memberName}`
-                                : `Reports to for ${memberName}`
-                            }
-                            disabled={rowLockedForNonOwner}
-                            value={draft.reportsToMembershipId}
-                            onChange={(e) =>
-                              setMemberDrafts((prev) => ({
-                                ...prev,
-                                [m.id]: { ...draft, reportsToMembershipId: e.target.value },
-                              }))
-                            }
-                            className={cn(selectClassName, 'max-w-[190px] w-full')}
-                          >
-                            <option value="">{isArabic ? 'بدون مدير' : 'None'}</option>
-                            {members
-                              .filter((other) => other.id !== m.id)
-                              .map((other) => (
-                                <option key={other.id} value={other.id}>
-                                  {other.user.firstName} {other.user.lastName} ({other.role})
-                                </option>
-                              ))}
-                          </select>
-                        </td>
-                        <td className="py-3 px-3 text-end">
-                          <Button
-                            variant="navy"
-                            size="sm"
-                            disabled={busy || rowLockedForNonOwner}
-                            onClick={() => void onSaveMember(m.id)}
-                          >
-                            {isArabic ? 'حفظ' : 'Save'}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Table wrapperClassName="hidden md:block" className="min-w-[860px] text-xs">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent border-line">
+                  <TableHead>{isArabic ? 'العضو' : 'Member'}</TableHead>
+                  <TableHead>{isArabic ? 'الدور' : 'Role'}</TableHead>
+                  <TableHead>{isArabic ? 'الحالة' : 'Status'}</TableHead>
+                  <TableHead>{isArabic ? 'يرفع تقاريره إلى' : 'Reports To'}</TableHead>
+                  <TableHead className="text-end">{isArabic ? 'حفظ' : 'Action'}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visibleMembers.map((m) => {
+                  const draft = memberDrafts[m.id] ?? {
+                    role: m.role,
+                    status: m.status,
+                    reportsToMembershipId: m.reportsToMembershipId || '',
+                  };
+                  const rowLockedForNonOwner =
+                    !isOwner && (m.role === 'OWNER' || m.role === 'HR_ADMIN');
+                  const memberName =
+                    m.user.fullName || `${m.user.firstName} ${m.user.lastName}`;
+                  return (
+                    <TableRow key={m.id}>
+                      <TableCell>
+                        <div className="font-semibold text-ink-primary">{memberName}</div>
+                        <div className="text-xs text-ink-secondary">{m.user.email}</div>
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          aria-label={
+                            isArabic ? `الدور لـ ${memberName}` : `Role for ${memberName}`
+                          }
+                          disabled={rowLockedForNonOwner}
+                          value={draft.role}
+                          onChange={(e) =>
+                            setMemberDrafts((prev) => ({
+                              ...prev,
+                              [m.id]: { ...draft, role: e.target.value as WorkspaceMemberRole },
+                            }))
+                          }
+                        >
+                          {(isOwner || m.role === 'OWNER') && (
+                            <option value="OWNER">OWNER</option>
+                          )}
+                          {(isOwner || m.role === 'HR_ADMIN') && (
+                            <option value="HR_ADMIN">HR_ADMIN</option>
+                          )}
+                          <option value="MANAGER">MANAGER</option>
+                          <option value="EMPLOYEE">EMPLOYEE</option>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          aria-label={
+                            isArabic ? `الحالة لـ ${memberName}` : `Status for ${memberName}`
+                          }
+                          disabled={rowLockedForNonOwner}
+                          value={draft.status}
+                          onChange={(e) =>
+                            setMemberDrafts((prev) => ({
+                              ...prev,
+                              [m.id]: {
+                                ...draft,
+                                status: e.target.value as WorkspaceMemberStatus,
+                              },
+                            }))
+                          }
+                        >
+                          <option value="ACTIVE">ACTIVE</option>
+                          <option value="SUSPENDED">SUSPENDED</option>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          aria-label={
+                            isArabic
+                              ? `المدير المباشر لـ ${memberName}`
+                              : `Reports to for ${memberName}`
+                          }
+                          disabled={rowLockedForNonOwner}
+                          value={draft.reportsToMembershipId}
+                          onChange={(e) =>
+                            setMemberDrafts((prev) => ({
+                              ...prev,
+                              [m.id]: { ...draft, reportsToMembershipId: e.target.value },
+                            }))
+                          }
+                          className="max-w-[190px] w-full"
+                        >
+                          <option value="">{isArabic ? 'بدون مدير' : 'None'}</option>
+                          {members
+                            .filter((other) => other.id !== m.id)
+                            .map((other) => (
+                              <option key={other.id} value={other.id}>
+                                {other.user.firstName} {other.user.lastName} ({other.role})
+                              </option>
+                            ))}
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Button
+                          variant="navy"
+                          size="sm"
+                          disabled={busy || rowLockedForNonOwner}
+                          onClick={() => void onSaveMember(m.id)}
+                        >
+                          {isArabic ? 'حفظ' : 'Save'}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </>
         )}
       </CardContent>

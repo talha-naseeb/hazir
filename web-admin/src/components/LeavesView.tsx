@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   CheckCircle2,
   XCircle,
@@ -18,6 +19,7 @@ import { ModalShell } from './ui/ModalShell';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { fetchCurrentWorkspace } from '../api/workspacesApi';
 import { useToast } from './ui/ToastProvider';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
 import { FormField, textareaClassName } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -201,6 +203,174 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
     setRejectionComments('');
   };
 
+  const leaveColumns = useMemo<ColumnDef<AdminLeaveItem>[]>(
+    () => [
+      {
+        accessorKey: 'employeeName',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => {
+          const req = row.original;
+          return (
+            <div className="flex flex-col">
+              <span className="font-semibold text-ink-primary">{req.employeeName}</span>
+              <span className="text-xs text-ink-muted tabular-nums">
+                {req.employeeId} • {req.department}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'type',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'نوع الإجازة' : 'Leave Type'}
+          />
+        ),
+        meta: { label: isArabic ? 'نوع الإجازة' : 'Leave Type' },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Badge tone="warning">{row.original.type}</Badge>
+            {row.original.isHalfDay && <Badge tone="info">0.5</Badge>}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'startDate',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الفترة' : 'Date Range'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الفترة' : 'Date Range',
+          cellClassName: 'font-semibold text-ink-primary whitespace-nowrap tabular-nums',
+        },
+        cell: ({ row }) => `${row.original.startDate} → ${row.original.endDate}`,
+      },
+      {
+        accessorKey: 'daysCount',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'المدة' : 'Days'} />
+        ),
+        meta: { label: isArabic ? 'المدة' : 'Days' },
+        cell: ({ row }) => (
+          <span className="font-semibold text-ink-primary tabular-nums">
+            {row.original.daysCount} {isArabic ? 'أيام' : 'days'}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'مرحلة الاعتماد' : 'Approval Stage'}
+          />
+        ),
+        meta: { label: isArabic ? 'مرحلة الاعتماد' : 'Approval Stage' },
+        cell: ({ row }) => renderStatusBadge(row.original),
+      },
+      {
+        id: 'details',
+        enableSorting: false,
+        header: () => (isArabic ? 'المرفقات والسبب' : 'Details & Proof'),
+        meta: {
+          label: isArabic ? 'المرفقات والسبب' : 'Details & Proof',
+          cellClassName: 'max-w-xs',
+        },
+        cell: ({ row }) => {
+          const req = row.original;
+          return (
+            <>
+              <p className="text-ink-secondary font-medium">{req.reason}</p>
+              {renderDecisionNotes(req)}
+              {req.attachmentUrl && (
+                <a
+                  href={req.attachmentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline mt-1"
+                >
+                  <Paperclip size={12} aria-hidden="true" />
+                  <span>{isArabic ? 'مرفق داعم' : 'Attachment'}</span>
+                </a>
+              )}
+            </>
+          );
+        },
+      },
+      {
+        id: 'action',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (isArabic ? 'القرار' : 'Action'),
+        meta: {
+          headerClassName: 'text-end',
+          cellClassName: 'text-end',
+          label: isArabic ? 'القرار' : 'Action',
+        },
+        cell: ({ row }) => {
+          const req = row.original;
+          if (!isPendingStatus(req.status)) {
+            return (
+              <span className="text-xs font-semibold text-ink-muted">
+                {req.status === 'APPROVED' ? '✓' : '—'}
+              </span>
+            );
+          }
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              {req.status === 'PENDING_MANAGER' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
+                  disabled={pendingId === req.id}
+                  onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
+                  title={
+                    isArabic
+                      ? 'تجاوز مدير الخط والاعتماد كمسؤول موارد بشرية'
+                      : 'Approve directly as HR Admin'
+                  }
+                >
+                  {isArabic ? 'تجاوز واعتماد' : 'HR Override'}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
+                  disabled={pendingId === req.id}
+                  onClick={() => void handleDecision(req.id, 'APPROVED')}
+                >
+                  {isArabic ? 'اعتماد' : 'Approve'}
+                </Button>
+              )}
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={pendingId === req.id}
+                onClick={() => setRejectingItem(req)}
+              >
+                {isArabic ? 'رفض' : 'Reject'}
+              </Button>
+            </div>
+          );
+        },
+      },
+    ],
+    [isArabic, pendingId],
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -257,7 +427,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             className={cn(
               'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
               activeTab === 'PENDING'
-                ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-600'
+                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
             )}
           >
@@ -269,7 +439,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             className={cn(
               'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
               activeTab === 'HISTORY'
-                ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-600'
+                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
             )}
           >
@@ -391,114 +561,16 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             </div>
 
             {/* Desktop Structured Table (md+) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-start text-xs sm:text-[13px] border-collapse min-w-[760px]">
-                <thead>
-                  <tr className="border-b border-line text-[11px] font-semibold uppercase tracking-wider text-ink-muted bg-surface-subtle">
-                    <th className="py-3.5 px-4">{isArabic ? 'الموظف' : 'Employee'}</th>
-                    <th className="py-3.5 px-4">{isArabic ? 'نوع الإجازة' : 'Leave Type'}</th>
-                    <th className="py-3.5 px-4">{isArabic ? 'الفترة' : 'Date Range'}</th>
-                    <th className="py-3.5 px-4">{isArabic ? 'المدة' : 'Days'}</th>
-                    <th className="py-3.5 px-4">{isArabic ? 'مرحلة الاعتماد' : 'Approval Stage'}</th>
-                    <th className="py-3.5 px-4">{isArabic ? 'المرفقات والسبب' : 'Details & Proof'}</th>
-                    <th className="py-3.5 px-4 text-end">{isArabic ? 'القرار' : 'Action'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line text-ink-primary">
-                  {displayedRequests.map((req) => (
-                    <tr
-                      key={req.id}
-                      className="hover:bg-surface-subtle/60 transition-colors"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-ink-primary">
-                            {req.employeeName}
-                          </span>
-                          <span className="text-xs text-ink-muted tabular-nums">
-                            {req.employeeId} • {req.department}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge tone="warning">{req.type}</Badge>
-                          {req.isHalfDay && <Badge tone="info">0.5</Badge>}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-ink-primary whitespace-nowrap tabular-nums">
-                        {req.startDate} → {req.endDate}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-ink-primary tabular-nums">
-                          {req.daysCount} {isArabic ? 'أيام' : 'days'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {renderStatusBadge(req)}
-                      </td>
-                      <td className="py-3.5 px-4 max-w-xs">
-                        <p className="text-ink-secondary font-medium">
-                          {req.reason}
-                        </p>
-                        {renderDecisionNotes(req)}
-                        {req.attachmentUrl && (
-                          <a
-                            href={req.attachmentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline mt-1"
-                          >
-                            <Paperclip size={12} aria-hidden="true" />
-                            <span>{isArabic ? 'مرفق داعم' : 'Attachment'}</span>
-                          </a>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-end">
-                        {isPendingStatus(req.status) ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            {req.status === 'PENDING_MANAGER' ? (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
-                                disabled={pendingId === req.id}
-                                onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
-                                title={isArabic ? 'تجاوز مدير الخط والاعتماد كمسؤول موارد بشرية' : 'Approve directly as HR Admin'}
-                              >
-                                {isArabic ? 'تجاوز واعتماد' : 'HR Override'}
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
-                                disabled={pendingId === req.id}
-                                onClick={() => void handleDecision(req.id, 'APPROVED')}
-                              >
-                                {isArabic ? 'اعتماد' : 'Approve'}
-                              </Button>
-                            )}
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              disabled={pendingId === req.id}
-                              onClick={() => setRejectingItem(req)}
-                            >
-                              {isArabic ? 'رفض' : 'Reject'}
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-xs font-semibold text-ink-muted">
-                            {req.status === 'APPROVED' ? '✓' : '—'}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={leaveColumns}
+              data={displayedRequests}
+              getRowId={(req) => req.id}
+              enableColumnVisibility
+              pageSize={15}
+              isArabic={isArabic}
+              containerClassName="hidden md:block"
+              tableClassName="min-w-[760px]"
+            />
           </>
         )}
       </Card>

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -33,7 +34,8 @@ import { Badge } from './ui/Badge';
 import { ModalShell } from './ui/ModalShell';
 import { EmptyState } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
-import { FormField, inputClassName, selectClassName } from './ui/FormControls';
+import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { FormField, inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 
 interface AttendanceViewProps {
@@ -318,9 +320,125 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     cn(
       'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
       active
-        ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-600'
+        ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
         : 'bg-surface-card border border-line text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
     );
+
+  const attendanceColumns = useMemo<ColumnDef<LivePunchLog>[]>(
+    () => [
+      {
+        accessorKey: 'employeeName',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الموظف' : 'Employee',
+          cellClassName: 'pe-4',
+        },
+        cell: ({ row }) => {
+          const log = row.original;
+          return (
+            <>
+              <span className="font-semibold text-ink-primary block">
+                {log.employeeName}
+              </span>
+              <span className="text-xs text-ink-muted block font-mono tabular-nums">
+                {log.employeeId} · {log.jobTitle}
+              </span>
+            </>
+          );
+        },
+      },
+      {
+        accessorKey: 'type',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'النوع' : 'Type'} />
+        ),
+        meta: { label: isArabic ? 'النوع' : 'Type' },
+        cell: ({ row }) => (
+          <Badge tone={row.original.type === 'CHECK_IN' ? 'info' : 'brand'}>
+            {row.original.type}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'timestamp',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الوقت والتاريخ' : 'Time'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الوقت والتاريخ' : 'Time',
+          cellClassName: 'font-mono text-ink-secondary tabular-nums whitespace-nowrap',
+        },
+        cell: ({ row }) => row.original.timestamp,
+      },
+      {
+        accessorKey: 'branchName',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الفرع' : 'Branch'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'الفرع' : 'Branch',
+          cellClassName: 'text-ink-secondary',
+        },
+        cell: ({ row }) => row.original.branchName,
+      },
+      {
+        accessorKey: 'distanceMeters',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المسافة' : 'Distance'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'المسافة' : 'Distance',
+          cellClassName: 'font-mono font-semibold text-ink-primary tabular-nums',
+        },
+        cell: ({ row }) => `${row.original.distanceMeters}m`,
+      },
+      {
+        accessorKey: 'accuracyMeters',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'دقة GPS' : 'Accuracy'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'دقة GPS' : 'Accuracy',
+          cellClassName: 'font-mono text-ink-secondary tabular-nums',
+        },
+        cell: ({ row }) => `±${row.original.accuracyMeters.toFixed(1)}m`,
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الحالة' : 'Status'}
+          />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <div className="flex flex-col items-start gap-1">
+            {renderPunchStatusBadge(row.original)}
+            {renderAttestationBadge(row.original)}
+          </div>
+        ),
+      },
+    ],
+    [isArabic],
+  );
 
   return (
     <div className="space-y-6">
@@ -451,7 +569,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   className={cn(
                     'min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
                     statusFilter === filter
-                      ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-600'
+                      ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                       : 'bg-surface-subtle hover:bg-line/60 text-ink-secondary hover:text-ink-primary',
                   )}
                 >
@@ -558,69 +676,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   ))}
                 </div>
 
-                {/* Desktop Structured HTML Table (hidden on mobile) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-start text-xs sm:text-[13px] border-collapse">
-                    <thead>
-                      <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                        <th className="py-3 px-3">{isArabic ? 'الموظف' : 'Employee'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'النوع' : 'Type'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'الوقت والتاريخ' : 'Time'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'الفرع' : 'Branch'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'المسافة' : 'Distance'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'دقة GPS' : 'Accuracy'}</th>
-                        <th className="py-3 px-3">{isArabic ? 'الحالة' : 'Status'}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line text-ink-primary">
-                      {filteredLogs.map((log) => (
-                        <tr
-                          key={log.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => onSelectPunch(log)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              onSelectPunch(log);
-                            }
-                          }}
-                          className="hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 transition-colors cursor-pointer"
-                        >
-                          <td className="py-3 px-3 pe-4">
-                            <span className="font-semibold text-ink-primary block">
-                              {log.employeeName}
-                            </span>
-                            <span className="text-xs text-ink-muted block font-mono tabular-nums">
-                              {log.employeeId} · {log.jobTitle}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3">
-                            <Badge tone={log.type === 'CHECK_IN' ? 'info' : 'brand'}>
-                              {log.type}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-3 font-mono text-ink-secondary tabular-nums whitespace-nowrap">
-                            {log.timestamp}
-                          </td>
-                          <td className="py-3 px-3 text-ink-secondary">{log.branchName}</td>
-                          <td className="py-3 px-3 font-mono font-semibold text-ink-primary tabular-nums">
-                            {log.distanceMeters}m
-                          </td>
-                          <td className="py-3 px-3 font-mono text-ink-secondary tabular-nums">
-                            ±{log.accuracyMeters.toFixed(1)}m
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex flex-col items-start gap-1">
-                              {renderPunchStatusBadge(log)}
-                              {renderAttestationBadge(log)}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                {/* Desktop Structured Table (hidden on mobile) */}
+                <DataTable
+                  columns={attendanceColumns}
+                  data={filteredLogs}
+                  getRowId={(log) => log.id}
+                  onRowClick={onSelectPunch}
+                  enableColumnVisibility
+                  pageSize={15}
+                  isArabic={isArabic}
+                  containerClassName="hidden md:block"
+                />
               </>
             )}
           </Card>
@@ -1128,11 +1194,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               {isArabic ? 'تعيين وردية لموظف' : 'Assign Shift to Employee'}
             </h3>
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
+              <Select
                 value={assignUserId}
                 onChange={(e) => setAssignUserId(e.target.value)}
                 aria-label={isArabic ? 'اختر الموظف' : 'Select employee'}
-                className={cn(selectClassName, 'min-w-[200px]')}
+                className="min-w-[200px]"
               >
                 <option value="">{isArabic ? 'اختر الموظف...' : 'Select employee...'}</option>
                 {shiftEmployees.map((emp) => (
@@ -1140,12 +1206,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     {emp.firstName} {emp.lastName} ({emp.employeeId})
                   </option>
                 ))}
-              </select>
-              <select
+              </Select>
+              <Select
                 value={assignShiftId}
                 onChange={(e) => setAssignShiftId(e.target.value)}
                 aria-label={isArabic ? 'اختر الوردية' : 'Select shift'}
-                className={cn(selectClassName, 'min-w-[180px]')}
+                className="min-w-[180px]"
               >
                 <option value="">{isArabic ? 'اختر الوردية...' : 'Select shift...'}</option>
                 {shifts.map((s) => (
@@ -1153,7 +1219,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     {s.name} ({s.startTime}–{s.endTime})
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button
                 type="button"
                 variant="navy"

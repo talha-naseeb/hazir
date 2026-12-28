@@ -4,7 +4,7 @@ import { applyEmploymentChange } from '../api/employeesApi';
 import { getStoredAdminSession } from '../api/adminSession';
 import { DrawerShell } from './ui/DrawerShell';
 import { Button } from './ui/Button';
-import { FormField, inputClassName, selectClassName, textareaClassName } from './ui/FormControls';
+import { FormField, inputClassName, Select, textareaClassName } from './ui/FormControls';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 
@@ -363,7 +363,7 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
         ) : (
           <>
         <FormField label={isArabic ? 'نوع التغيير' : 'Change type'} htmlFor="change-type">
-          <select
+          <Select
             id="change-type"
             value={type}
             onChange={(event) => {
@@ -372,14 +372,14 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
               setType(nextType);
               setFieldErrors({});
             }}
-            className={cn(selectClassName, 'w-full')}
+            className="w-full"
           >
             {changeTypes.map((option) => (
               <option key={option} value={option}>
                 {typeLabel(option, isArabic)}
               </option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -429,12 +429,12 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
             htmlFor="change-branch"
             error={fieldErrors.branchId}
           >
-            <select
+            <Select
               id="change-branch"
               value={branchId}
               aria-invalid={Boolean(fieldErrors.branchId) || undefined}
               onChange={(event) => setBranchId(event.target.value)}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="">{isArabic ? 'اختر الفرع' : 'Select a branch'}</option>
               {branches.map((branch) => (
@@ -442,7 +442,7 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
                   {isArabic ? branch.nameAr : branch.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
         )}
 
@@ -515,11 +515,11 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
 
         {type === 'ROLE' && (
           <FormField label={isArabic ? 'الصلاحية الجديدة' : 'New role'} htmlFor="change-role">
-            <select
+            <Select
               id="change-role"
               value={role}
               onChange={(event) => setRole(event.target.value as AdminEmployee['role'])}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               {!roleOptions.includes(role) && (
                 <option value={role} disabled>
@@ -531,7 +531,7 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
                   {option}
                 </option>
               ))}
-            </select>
+            </Select>
           </FormField>
         )}
 
@@ -540,11 +540,11 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
             label={isArabic ? 'المدير المباشر' : 'Reporting manager'}
             htmlFor="change-manager"
           >
-            <select
+            <Select
               id="change-manager"
               value={managerId}
               onChange={(event) => setManagerId(event.target.value)}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value={NO_MANAGER}>{isArabic ? 'بدون مدير' : 'No manager'}</option>
               {managers
@@ -554,7 +554,7 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
                     {manager.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </FormField>
         )}
 

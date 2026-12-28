@@ -4,7 +4,7 @@ import { WorkspaceMemberRole, WorkspaceSsoConfigResponse } from '../../api/works
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { FormField, inputClassName, selectClassName } from '../ui/FormControls';
+import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
 
 export interface SsoGroupRow {
@@ -180,7 +180,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             className={cn(
               'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
               ssoStep === tab.id
-                ? 'bg-brand-900 dark:bg-brand-600 text-white shadow-sm'
+                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
             )}
           >
@@ -221,7 +221,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                     className={cn(
                       'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold',
                       idx === firstIncompleteStep
-                        ? 'bg-brand-600 text-white dark:bg-brand-500'
+                        ? 'bg-brand-600 text-white dark:bg-brand-400 dark:text-[#041122]'
                         : 'border border-line bg-surface-subtle text-ink-muted',
                     )}
                     aria-hidden="true"
@@ -296,16 +296,16 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             )}
           >
           <FormField label="Provider" htmlFor={providerId}>
-            <select
+            <Select
               id={providerId}
               value={ssoProvider}
               disabled={!isOwner}
               onChange={(e) => setSsoProvider(e.target.value as 'MICROSOFT' | 'GOOGLE')}
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="MICROSOFT">MICROSOFT</option>
               <option value="GOOGLE">GOOGLE</option>
-            </select>
+            </Select>
           </FormField>
 
           <FormField label="Domain" htmlFor={domainId}>
@@ -321,7 +321,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
           </FormField>
 
           <FormField label="Status" htmlFor={statusId}>
-            <select
+            <Select
               id={statusId}
               value={ssoStatus}
               disabled={!isOwner}
@@ -330,13 +330,13 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                   e.target.value as 'NOT_CONFIGURED' | 'DRAFT' | 'VERIFIED' | 'ERROR',
                 )
               }
-              className={cn(selectClassName, 'w-full')}
+              className="w-full"
             >
               <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
               <option value="DRAFT">DRAFT</option>
               <option value="VERIFIED">VERIFIED</option>
               <option value="ERROR">ERROR</option>
-            </select>
+            </Select>
           </FormField>
 
           <FormField label="Tenant ID" htmlFor={tenantId}>
@@ -414,16 +414,15 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             <label htmlFor={defaultRoleId} className="font-semibold text-ink-secondary">
               Default Role:
             </label>
-            <select
+            <Select
               id={defaultRoleId}
               value={ssoDefaultRole}
               disabled={!isOwner}
               onChange={(e) => setSsoDefaultRole(e.target.value as WorkspaceMemberRole)}
-              className={selectClassName}
             >
               <option value="EMPLOYEE">EMPLOYEE</option>
               <option value="MANAGER">MANAGER</option>
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -486,7 +485,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                 placeholder="Group Name"
                 className={inputClassName}
               />
-              <select
+              <Select
                 aria-label={`Group Role ${idx + 1}`}
                 disabled={!isOwner}
                 value={row.role}
@@ -497,12 +496,12 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                     ),
                   )
                 }
-                className={cn(selectClassName, 'w-full')}
+                className="w-full"
               >
                 <option value="EMPLOYEE">EMPLOYEE</option>
                 <option value="MANAGER">MANAGER</option>
                 {ssoAllowHrMapping && <option value="HR_ADMIN">HR_ADMIN</option>}
-              </select>
+              </Select>
               {isOwner && (
                 <Button
                   variant="danger"

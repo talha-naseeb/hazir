@@ -239,7 +239,10 @@ export const RequestTimeOffModal: React.FC<RequestTimeOffModalProps> = ({
               style={[
                 styles.inputBox,
                 rtlRow(isRTL),
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: typeDropdownOpen ? colors.accent : colors.border,
+                },
               ]}
               onPress={() => setTypeDropdownOpen((prev) => !prev)}
             >
@@ -249,7 +252,7 @@ export const RequestTimeOffModal: React.FC<RequestTimeOffModalProps> = ({
               <Feather
                 name={typeDropdownOpen ? 'chevron-up' : 'chevron-down'}
                 size={18}
-                color={colors.textPrimary}
+                color={typeDropdownOpen ? colors.accent : colors.textPrimary}
               />
             </TouchableOpacity>
 
@@ -260,35 +263,39 @@ export const RequestTimeOffModal: React.FC<RequestTimeOffModalProps> = ({
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                {LEAVE_TYPES.map((lt) => (
-                  <TouchableOpacity
-                    key={lt}
-                    style={[
-                      styles.dropdownOption,
-                      lt === selectedLeaveType && {
-                        backgroundColor: colors.surfaceSubtle,
-                      },
-                    ]}
-                    onPress={() => {
-                      setSelectedLeaveType(lt);
-                      setTypeDropdownOpen(false);
-                    }}
-                  >
-                    <Text
+                {LEAVE_TYPES.map((lt) => {
+                  const isSelected = lt === selectedLeaveType;
+                  return (
+                    <TouchableOpacity
+                      key={lt}
                       style={[
-                        styles.dropdownOptionText,
-                        {
-                          color:
-                            lt === selectedLeaveType
-                              ? colors.accent
-                              : colors.textPrimary,
+                        styles.dropdownOption,
+                        rtlRow(isRTL),
+                        isSelected && {
+                          backgroundColor: colors.surfaceSubtle,
                         },
                       ]}
+                      onPress={() => {
+                        setSelectedLeaveType(lt);
+                        setTypeDropdownOpen(false);
+                      }}
                     >
-                      {tr(lt)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        style={[
+                          styles.dropdownOptionText,
+                          {
+                            color: isSelected ? colors.accent : colors.textPrimary,
+                          },
+                        ]}
+                      >
+                        {tr(lt)}
+                      </Text>
+                      {isSelected && (
+                        <Feather name="check" size={16} color={colors.accent} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
 
@@ -769,6 +776,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   dropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 16,
   },

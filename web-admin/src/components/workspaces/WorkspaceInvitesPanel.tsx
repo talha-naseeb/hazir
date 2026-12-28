@@ -4,7 +4,7 @@ import { WorkspaceInviteRecord, WorkspaceMemberRole } from '../../api/workspaces
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { FormField, inputClassName, selectClassName } from '../ui/FormControls';
+import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { EmptyState } from '../ui/StateNotice';
 import { cn } from '../ui/cn';
 
@@ -88,7 +88,7 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
             className={cn(
               'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
               inviteStep === tab.id
-                ? 'bg-brand-900 dark:bg-brand-600 text-white shadow-sm'
+                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
             )}
           >
@@ -120,17 +120,17 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <FormField label={isArabic ? 'الدور' : 'Role'} htmlFor={roleId}>
-                <select
+                <Select
                   id={roleId}
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as WorkspaceMemberRole)}
-                  className={cn(selectClassName, 'w-full')}
+                  className="w-full"
                 >
                   <option value="EMPLOYEE">EMPLOYEE</option>
                   <option value="MANAGER">MANAGER</option>
                   {isOwner && <option value="HR_ADMIN">HR_ADMIN</option>}
                   {isOwner && <option value="OWNER">OWNER</option>}
-                </select>
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'المسمى الوظيفي' : 'Job Title'} htmlFor={titleId}>
