@@ -13,6 +13,7 @@ import { RefreshTokenDto } from './dto/refresh.dto';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
+  ResetPasswordCodeDto,
   ResetPasswordDto,
 } from './dto/change-password.dto';
 import { Public } from '../../common/decorators/public.decorator';
@@ -167,6 +168,18 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Password reset completed' })
   async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
     return this.authService.resetPasswordWithToken(dto, {
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+  }
+
+  @Public()
+  @Post('reset-password-code')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Reset password using the 6-digit code from the reset email (mobile app)' })
+  @ApiResponse({ status: 200, description: 'Password reset completed' })
+  async resetPasswordWithCode(@Body() dto: ResetPasswordCodeDto, @Req() req: Request) {
+    return this.authService.resetPasswordWithCode(dto, {
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });

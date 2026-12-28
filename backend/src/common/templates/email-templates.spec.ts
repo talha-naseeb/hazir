@@ -1,6 +1,8 @@
 import {
   buildClientAdminWelcomeEmail,
+  buildEmployeePasswordResetEmail,
   buildEmployeeWelcomeEmail,
+  buildHrDocumentRequestEmail,
   buildPasswordResetEmail,
 } from './email-templates';
 
@@ -34,9 +36,106 @@ describe('email-templates', () => {
       fullName: 'Maha Alqahtani',
       email: 'maha@alnoor-tech.test',
       resetToken: 'reset-jwt-token',
+      resetCode: '483920',
       expiresInMinutes: 15,
     });
-    expect(reset.html).toContain('reset-jwt-token');
+    // 6-digit code shown grouped, in HTML and plain text.
+    expect(reset.html).toContain('483 920');
+    expect(reset.message).toContain('483 920');
     expect(reset.html).toContain('15 minutes');
+    // Raw token must never appear as a visible block — only inside the
+    // web reset link URL (button href / text link), once each.
+    expect(reset.html).not.toContain('Reset Token (for Mobile App)');
+    expect(reset.html).not.toContain('Paste this');
+    expect(reset.message).not.toContain('Reset Token (for Mobile App)');
+    expect(reset.html.split('reset-jwt-token')).toHaveLength(2);
+    expect(reset.message.split('reset-jwt-token')).toHaveLength(2);
+    expect(reset.html).toContain('resetToken=reset-jwt-token');
+  });
+
+  it('renders HR-initiated password reset with unchanged subject/message contract', () => {
+    const rendered = buildEmployeePasswordResetEmail({
+      fullName: 'Maha Alqahtani',
+      email: 'maha@alnoor-tech.test',
+      temporaryPassword: 'TempReset123!',
+    });
+    expect(rendered.subject).toBe('Shiftly — Your Password Has Been Reset by HR');
+    expect(rendered.message).toBe(
+      'Your Shiftly account password has been reset.\n\nTemporary password: TempReset123!\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.',
+    );
+    expect(rendered.html).toContain('Maha Alqahtani');
+    expect(rendered.html).toContain('TempReset123!');
+    expect(rendered.html).toContain('Sign In to Shiftly');
+  });
+
+  it('degrades gracefully when optional name is missing', () => {
+    const rendered = buildEmployeePasswordResetEmail({
+      email: 'maha@alnoor-tech.test',
+      temporaryPassword: 'TempReset123!',
+    });
+    expect(rendered.html).toContain('Hello,');
+    expect(rendered.html).not.toContain('undefined');
+  });
+
+  it('renders HR document request without a CTA and keeps HR message verbatim', () => {
+    const rendered = buildHrDocumentRequestEmail({
+      fullName: 'Omar Haddad',
+      documentType: 'Iqama Copy',
+      message: 'Please upload a clear copy.\nThank you.',
+      dueDateIso: '2027-01-15',
+    });
+    expect(rendered.subject).toBe('Shiftly — HR Document Request: Iqama Copy');
+    expect(rendered.message).toBe('Please upload a clear copy.\nThank you.');
+    expect(rendered.html).toContain('Iqama Copy');
+    expect(rendered.html).toContain('2027-01-15');
+    expect(rendered.html).not.toContain('<a href=');
+  });
+
+  it('omits due date row when not provided', () => {
+    const rendered = buildHrDocumentRequestEmail({
+      fullName: 'Omar Haddad',
+      documentType: 'Passport Copy',
+      message: 'Please upload.',
+    });
+    expect(rendered.html).not.toContain('Due Date');
+    expect(rendered.html).not.toContain('undefined');
+    expect(rendered.html).not.toContain('null');
+  });
+
+  it('HTML-escapes user-supplied values (no injection)', () => {
+    const evil = '<script>alert(1)</script>';
+    const welcome = buildClientAdminWelcomeEmail({
+      fullName: evil,
+      email: 'hr@evil.test',
+      workspaceName: '"><img src=x onerror=alert(2)>',
+      workspaceSlug: 'evil',
+      temporaryPassword: 'Temp123!',
+    });
+    expect(welcome.html).not.toContain('<script>');
+    expect(welcome.html).not.toContain('<img');
+    expect(welcome.html).toContain('&lt;script&gt;');
+
+    const doc = buildHrDocumentRequestEmail({
+      fullName: evil,
+      documentType: evil,
+      message: evil,
+    });
+    expect(doc.html).not.toContain('<script>');
+    expect(doc.html).toContain('&lt;script&gt;');
+  });
+
+  it('uses Arctic Ice & Midnight Navy palette, not the retired Emerald+Sand', () => {
+    const rendered = buildEmployeeWelcomeEmail({
+      fullName: 'Maha Alqahtani',
+      employeeId: 'ANH-002',
+      email: 'maha@alnoor-tech.test',
+      temporaryPassword: 'EmpPassword123!',
+    });
+    expect(rendered.html).toContain('#07162B');
+    expect(rendered.html).toContain('#0284C7');
+    expect(rendered.html).toContain('#F0F6FC');
+    expect(rendered.html).not.toContain('#06231B');
+    expect(rendered.html).not.toContain('#F7F3EA');
+    expect(rendered.html).not.toContain('#059669');
   });
 });

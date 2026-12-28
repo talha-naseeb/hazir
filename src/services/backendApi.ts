@@ -1317,10 +1317,24 @@ export async function submitFeedbackToBackend(
 
 export async function requestForgotPasswordApi(
   email: string,
-): Promise<{ message: string; resetToken?: string }> {
-  return request<{ message: string; resetToken?: string }>('/auth/forgot-password', {
+): Promise<{ message: string; resetToken?: string; resetCode?: string }> {
+  return request<{ message: string; resetToken?: string; resetCode?: string }>(
+    '/auth/forgot-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    },
+  );
+}
+
+export async function resetPasswordWithCodeApi(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<{ message?: string }> {
+  return request<{ message?: string }>('/auth/reset-password-code', {
     method: 'POST',
-    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim(), newPassword }),
   });
 }
 

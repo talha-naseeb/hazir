@@ -20,7 +20,10 @@ import {
   EmployeeStatusFilter,
 } from './dto/employee-admin.dto';
 import { generateTemporaryPassword } from './credentials.util';
-import { buildEmployeeWelcomeEmail } from '../../common/templates/email-templates';
+import {
+  buildEmployeePasswordResetEmail,
+  buildEmployeeWelcomeEmail,
+} from '../../common/templates/email-templates';
 import {
   ListQueryOptions,
   resolveListPagination,
@@ -683,7 +686,7 @@ export class EmployeesService {
     await this.assertUserInWorkspace(id, wsId);
     const target = await this.prisma.user.findUniqueOrThrow({
       where: { id },
-      select: { role: true, email: true },
+      select: { role: true, email: true, fullName: true },
     });
     if (target.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Only a Super Admin can reset a Super Admin password.');
@@ -714,6 +717,11 @@ export class EmployeesService {
       );
       // R1: reset-email outbox row + notification inside the credential
       // transaction; session revocation stays post-commit below.
+        const rendered = buildEmployeePasswordResetEmail({
+          fullName: target.fullName,
+          email: target.email,
+          temporaryPassword,
+        });
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:ADMIN_PWD_RESET:${id}:${passwordHash.slice(-12)}`,
           provider: 'EMAIL',
@@ -723,8 +731,9 @@ export class EmployeesService {
             to: target.email,
             userId: id,
             workspaceId: wsId,
-            subject: 'Shiftly — Your Password Has Been Reset by HR',
-            message: `Your Shiftly account password has been reset.\n\nTemporary password: ${temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`,
+            subject: rendered.subject,
+            message: rendered.message,
+            html: rendered.html,
             mustChangePassword: true,
           },
         }, tx);

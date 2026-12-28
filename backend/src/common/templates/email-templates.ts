@@ -1,8 +1,41 @@
+/**
+ * Shiftly transactional email templates.
+ *
+ * One shared, email-safe shell (table layout, inline CSS only, no JS, no
+ * external images/fonts) in the Arctic Ice & Midnight Navy brand palette
+ * (tokens mirrored from web-admin/src/index.css + ShiftlyLogo.tsx):
+ *   canvas #F0F6FC · card #FFFFFF · subtle #E2EEF9 · border #C9DCF0
+ *   ink #0A1628 · secondary #334E68 · muted #556F8C
+ *   header navy #07162B (gradient #0E2B4E → #040C18) · accent #38BDF8
+ *   primary action #0284C7
+ * Every builder returns { subject, message, html } — `message` is the
+ * plain-text fallback and must stay meaningful on its own. All
+ * user-supplied values are HTML-escaped before interpolation.
+ */
 export interface RenderedEmailTemplate {
   subject: string;
   message: string;
   html: string;
 }
+
+const PALETTE = {
+  canvas: '#F0F6FC',
+  card: '#FFFFFF',
+  subtle: '#E2EEF9',
+  border: '#C9DCF0',
+  ink: '#0A1628',
+  secondary: '#334E68',
+  muted: '#556F8C',
+  headerNavy: '#07162B',
+  headerNavyLight: '#0E2B4E',
+  headerNavyDeep: '#040C18',
+  accent: '#38BDF8',
+  primary: '#0284C7',
+  codeInk: '#0A192F',
+} as const;
+
+const FONT_STACK =
+  "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 function escapeHtml(value: string): string {
   return value
@@ -13,15 +46,27 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Credential/detail panel used inside template bodies. */
+function detailPanel(rowsHtml: string): string {
+  return `<div style="background:${PALETTE.subtle};border:1px solid ${PALETTE.border};border-radius:12px;padding:14px 16px;margin:14px 0;font-size:13px;color:${PALETTE.secondary};">${rowsHtml}</div>`;
+}
+
+function credentialCode(value: string): string {
+  return `<code style="font-size:14px;font-weight:700;color:${PALETTE.codeInk};">${escapeHtml(value)}</code>`;
+}
+
 function wrapShiftlyEmail(params: {
   preheader: string;
   badgeEn: string;
   titleEn: string;
   bodyHtmlEn: string;
-  ctaLabelEn: string;
-  ctaUrl: string;
+  /** Omit both to render without a call-to-action button. */
+  ctaLabelEn?: string;
+  ctaUrl?: string;
   titleAr: string;
   bodyHtmlAr: string;
+  /** Optional footer context, e.g. the workspace name. */
+  footerNote?: string;
 }): string {
   const {
     preheader,
@@ -32,7 +77,18 @@ function wrapShiftlyEmail(params: {
     ctaUrl,
     titleAr,
     bodyHtmlAr,
+    footerNote,
   } = params;
+  const ctaHtml =
+    ctaLabelEn && ctaUrl
+      ? `
+        <div style="margin:24px 0 4px;">
+          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background-color:${PALETTE.primary};color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px;">${escapeHtml(ctaLabelEn)}</a>
+        </div>`
+      : '';
+  const footerNoteHtml = footerNote
+    ? `<div style="margin-bottom:4px;">${escapeHtml(footerNote)}</div>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,36 +96,33 @@ function wrapShiftlyEmail(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(titleEn)}</title>
 </head>
-<body style="margin:0;padding:24px 12px;background-color:#F7F3EA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C2420;">
+<body style="margin:0;padding:24px 12px;background-color:${PALETTE.canvas};font-family:${FONT_STACK};color:${PALETTE.ink};">
   <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</span>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background-color:#FFFDF8;border:1px solid #E3D5B8;border-radius:16px;overflow:hidden;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background-color:${PALETTE.card};border:1px solid ${PALETTE.border};border-radius:16px;overflow:hidden;">
     <tr>
-      <td style="background-color:#06231B;padding:20px 28px;">
+      <td style="background-color:${PALETTE.headerNavy};background-image:linear-gradient(145deg,${PALETTE.headerNavyLight} 0%,${PALETTE.headerNavy} 65%,${PALETTE.headerNavyDeep} 100%);padding:20px 28px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="font-size:18px;font-weight:800;color:#ECFDF5;letter-spacing:-0.02em;">Shiftly</td>
-            <td align="right" style="font-size:11px;font-weight:700;color:#34D399;text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
+            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">S</span>&nbsp;&nbsp;Shiftly</td>
+            <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
       <td style="padding:28px;">
-        <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#1C2420;">${escapeHtml(titleEn)}</h1>
-        <div style="font-size:14px;line-height:1.6;color:#525C54;">${bodyHtmlEn}</div>
-        <div style="margin:24px 0;">
-          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background-color:#059669;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px;">${escapeHtml(ctaLabelEn)}</a>
-        </div>
-        <hr style="border:none;border-top:1px solid #EFE7D3;margin:24px 0;" />
+        <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:${PALETTE.ink};">${escapeHtml(titleEn)}</h1>
+        <div style="font-size:14px;line-height:1.6;color:${PALETTE.secondary};">${bodyHtmlEn}</div>${ctaHtml}
+        <hr style="border:none;border-top:1px solid ${PALETTE.border};margin:24px 0;" />
         <div dir="rtl" lang="ar" style="text-align:right;font-family:'Tajawal',Tahoma,Arial,sans-serif;">
-          <h2 style="margin:0 0 10px;font-size:17px;font-weight:700;color:#1C2420;">${escapeHtml(titleAr)}</h2>
-          <div style="font-size:14px;line-height:1.7;color:#525C54;">${bodyHtmlAr}</div>
+          <h2 style="margin:0 0 10px;font-size:17px;font-weight:700;color:${PALETTE.ink};">${escapeHtml(titleAr)}</h2>
+          <div style="font-size:14px;line-height:1.7;color:${PALETTE.secondary};">${bodyHtmlAr}</div>
         </div>
       </td>
     </tr>
     <tr>
-      <td style="padding:16px 28px;background-color:#EFE7D3;font-size:12px;color:#525C54;text-align:center;">
-        Shiftly HR &amp; Workforce Platform • Automated Security Notification
+      <td style="padding:16px 28px;background-color:${PALETTE.subtle};font-size:12px;color:${PALETTE.muted};text-align:center;">
+        ${footerNoteHtml}Sent by Shiftly · HR &amp; Workforce Platform · Automated notification — please do not reply
       </td>
     </tr>
   </table>
@@ -98,11 +151,11 @@ export function buildClientAdminWelcomeEmail(params: {
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">Hello <strong>${escapeHtml(params.fullName)}</strong>,</p>
     <p style="margin:0 0 14px;">Your business workspace <strong>${escapeHtml(params.workspaceName)}</strong> (<code>${escapeHtml(params.workspaceSlug)}</code>) is live on Shiftly.</p>
-    <div style="background:#F7F3EA;border:1px solid #E3D5B8;border-radius:12px;padding:14px 16px;margin:14px 0;font-size:13px;">
+    ${detailPanel(`
       <div><strong>Sign-in Email:</strong> ${escapeHtml(params.email)}</div>
-      <div style="margin-top:6px;"><strong>Temporary Password:</strong> <code style="font-size:14px;font-weight:700;color:#065F46;">${escapeHtml(params.temporaryPassword)}</code></div>
-    </div>
-    <p style="margin:0;font-size:13px;color:#788076;">For your security, Shiftly will require you to replace this temporary password on your first sign-in.</p>
+      <div style="margin-top:6px;"><strong>Temporary Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
+    `)}
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">For your security, Shiftly will require you to replace this temporary password on your first sign-in.</p>
   `;
 
   const bodyHtmlAr = `
@@ -122,6 +175,7 @@ export function buildClientAdminWelcomeEmail(params: {
       ctaUrl: loginUrl,
       titleAr: 'مرحباً بك في شفتلي — تم تجهيز حساب شركتك',
       bodyHtmlAr,
+      footerNote: params.workspaceName,
     }),
   };
 }
@@ -145,11 +199,11 @@ export function buildEmployeeWelcomeEmail(params: {
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">Hello <strong>${escapeHtml(params.fullName)}</strong>,</p>
     <p style="margin:0 0 14px;">Your organization has created a Shiftly account in your name (Employee ID: <strong>${escapeHtml(params.employeeId)}</strong>).</p>
-    <div style="background:#F7F3EA;border:1px solid #E3D5B8;border-radius:12px;padding:14px 16px;margin:14px 0;font-size:13px;">
+    ${detailPanel(`
       <div><strong>Work Email:</strong> ${escapeHtml(params.email)}</div>
-      <div style="margin-top:6px;"><strong>Auto-Generated Password:</strong> <code style="font-size:14px;font-weight:700;color:#065F46;">${escapeHtml(params.temporaryPassword)}</code></div>
-    </div>
-    <p style="margin:0;font-size:13px;color:#788076;">Open the Shiftly Mobile App to sign in — you will be prompted to set your own private password right away.</p>
+      <div style="margin-top:6px;"><strong>Auto-Generated Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
+    `)}
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Open the Shiftly Mobile App to sign in — you will be prompted to set your own private password right away.</p>
   `;
 
   const bodyHtmlAr = `
@@ -176,7 +230,10 @@ export function buildEmployeeWelcomeEmail(params: {
 export function buildPasswordResetEmail(params: {
   fullName?: string;
   email: string;
+  /** Web reset-link token — appears ONLY inside the button/link URL. */
   resetToken: string;
+  /** 6-digit code for the mobile app (never the raw token). */
+  resetCode: string;
   expiresInMinutes?: number;
   resetBaseUrl?: string;
 }): RenderedEmailTemplate {
@@ -185,25 +242,27 @@ export function buildPasswordResetEmail(params: {
   const resetUrl = `${baseUrl}?resetToken=${encodeURIComponent(params.resetToken)}&email=${encodeURIComponent(params.email)}`;
   const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
   const subject = 'Shiftly — Reset Your Password';
+  const groupedCode = `${params.resetCode.slice(0, 3)} ${params.resetCode.slice(3)}`;
   const message =
     `${greeting}\n\n` +
     `We received a request to reset the password for ${params.email}.\n\n` +
     `Reset Link (valid for ${expires} minutes):\n${resetUrl}\n\n` +
-    `Reset Token (for Mobile App):\n${params.resetToken}\n\n` +
-    `If you did not request this, you can safely ignore this email.`;
+    `Resetting from the Shiftly Mobile App? Enter this code in the app:\n${groupedCode}\n\n` +
+    `The code expires in ${expires} minutes. If you did not request this, you can safely ignore this email.`;
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
     <p style="margin:0 0 14px;">We received a password reset request for <strong>${escapeHtml(params.email)}</strong>. Click the button below within <strong>${expires} minutes</strong> to choose a new password:</p>
-    <div style="background:#F7F3EA;border:1px solid #E3D5B8;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:12px;">
-      <div style="color:#525C54;margin-bottom:4px;">Resetting from the Shiftly Mobile App? Paste this one-time reset token:</div>
-      <code style="display:block;word-break:break-all;font-weight:700;color:#065F46;">${escapeHtml(params.resetToken)}</code>
-    </div>
-    <p style="margin:0;font-size:12px;color:#788076;">If you did not request a password reset, ignore this email — your account remains secure.</p>
+    ${detailPanel(`
+      <div style="color:${PALETTE.secondary};margin-bottom:6px;text-align:center;">Resetting from the Shiftly Mobile App? Enter this code in the app:</div>
+      <div style="text-align:center;font-size:32px;font-weight:800;letter-spacing:6px;color:${PALETTE.codeInk};">${escapeHtml(groupedCode)}</div>
+      <div style="color:${PALETTE.muted};margin-top:6px;text-align:center;font-size:12px;">The code expires in ${expires} minutes.</div>
+    `)}
+    <p style="margin:0;font-size:12px;color:${PALETTE.muted};">If you did not request a password reset, ignore this email — your account remains secure.</p>
   `;
 
   const bodyHtmlAr = `
-    <p style="margin:0;">تلقينا طلباً لإعادة تعيين كلمة المرور لحساب <strong>${escapeHtml(params.email)}</strong>. الرابط والرمز صالحان لمدة <strong>${expires} دقيقة</strong>. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.</p>
+    <p style="margin:0;">تلقينا طلباً لإعادة تعيين كلمة المرور لحساب <strong>${escapeHtml(params.email)}</strong>. الرابط ورمز التحقق المكوّن من 6 أرقام صالحان لمدة <strong>${expires} دقيقة</strong>. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.</p>
   `;
 
   return {
@@ -217,6 +276,96 @@ export function buildPasswordResetEmail(params: {
       ctaLabelEn: 'Reset Password',
       ctaUrl: resetUrl,
       titleAr: 'إعادة تعيين كلمة المرور',
+      bodyHtmlAr,
+    }),
+  };
+}
+
+/**
+ * HR-initiated reset: an admin issued a fresh temporary password.
+ * Subject/message are byte-identical to the previous text-only payload.
+ */
+export function buildEmployeePasswordResetEmail(params: {
+  fullName?: string;
+  email: string;
+  temporaryPassword: string;
+  loginUrl?: string;
+}): RenderedEmailTemplate {
+  const loginUrl = params.loginUrl || 'https://shiftly-admin-center.vercel.app';
+  const subject = 'Shiftly — Your Password Has Been Reset by HR';
+  const message = `Your Shiftly account password has been reset.\n\nTemporary password: ${params.temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`;
+  const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
+
+  const bodyHtmlEn = `
+    <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
+    <p style="margin:0 0 14px;">Your Shiftly account password has been reset by HR for <strong>${escapeHtml(params.email)}</strong>. Use the temporary password below to sign in:</p>
+    ${detailPanel(`
+      <div><strong>Temporary Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
+    `)}
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">All active sessions were signed out. Please sign in and choose a new password immediately.</p>
+  `;
+
+  const bodyHtmlAr = `
+    <p style="margin:0;">تمت إعادة تعيين كلمة المرور الخاصة بك من قبل الموارد البشرية. استخدم كلمة المرور المؤقتة أعلاه لتسجيل الدخول وتعيين كلمة مرور جديدة فوراً. تم تسجيل الخروج من جميع الجلسات النشطة.</p>
+  `;
+
+  return {
+    subject,
+    message,
+    html: wrapShiftlyEmail({
+      preheader: 'Your Shiftly password was reset by HR — sign in with the temporary password.',
+      badgeEn: 'Password Reset by HR',
+      titleEn: 'Your Password Has Been Reset',
+      bodyHtmlEn,
+      ctaLabelEn: 'Sign In to Shiftly',
+      ctaUrl: loginUrl,
+      titleAr: 'تمت إعادة تعيين كلمة المرور من قبل الموارد البشرية',
+      bodyHtmlAr,
+    }),
+  };
+}
+
+/**
+ * HR document/compliance request. The HR-authored `message` stays the
+ * plain-text body verbatim; HTML wraps it (escaped) with request details.
+ * No deep link exists in the payload, so no CTA button is rendered.
+ */
+export function buildHrDocumentRequestEmail(params: {
+  fullName: string;
+  documentType: string;
+  message: string;
+  dueDateIso?: string | null;
+}): RenderedEmailTemplate {
+  const subject = `Shiftly — HR Document Request: ${params.documentType}`;
+  const message = params.message;
+  const dueHtml = params.dueDateIso
+    ? `<div style="margin-top:6px;"><strong>Due Date:</strong> ${escapeHtml(params.dueDateIso)}</div>`
+    : '';
+  const messageHtml = escapeHtml(params.message).replace(/\n/g, '<br />');
+
+  const bodyHtmlEn = `
+    <p style="margin:0 0 12px;">Hello <strong>${escapeHtml(params.fullName)}</strong>,</p>
+    <p style="margin:0 0 14px;">HR has requested the following document from you:</p>
+    ${detailPanel(`
+      <div><strong>Document:</strong> ${escapeHtml(params.documentType)}</div>${dueHtml}
+    `)}
+    <p style="margin:0 0 14px;">${messageHtml}</p>
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Please upload the document in the Shiftly app, or contact your HR team if you need help.</p>
+  `;
+
+  const bodyHtmlAr = `
+    <p style="margin:0;">طلبت الموارد البشرية المستند التالي منك: <strong>${escapeHtml(params.documentType)}</strong>. يرجى رفع المستند عبر تطبيق شفتلي أو التواصل مع فريق الموارد البشرية عند الحاجة.</p>
+  `;
+
+  return {
+    subject,
+    message,
+    html: wrapShiftlyEmail({
+      preheader: `HR document request: ${params.documentType}.`,
+      badgeEn: 'HR Document Request',
+      titleEn: 'Document Requested by HR',
+      bodyHtmlEn,
+      titleAr: 'طلب مستند من الموارد البشرية',
       bodyHtmlAr,
     }),
   };

@@ -21,7 +21,7 @@ import {
   BackendApiError,
   discoverWorkspaceAuth,
   requestForgotPasswordApi,
-  resetPasswordWithTokenApi,
+  resetPasswordWithCodeApi,
 } from '../services/backendApi';
 import type { AuthDiscoveryResult } from '../services/workspaceService';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
@@ -50,7 +50,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [discovery, setDiscovery] = useState<AuthDiscoveryResult | null>(null);
   const [authMode, setAuthMode] = useState<'login' | 'forgot' | 'reset'>('login');
-  const [resetToken, setResetToken] = useState('');
+  const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
   const isRTL = lang === 'ar';
@@ -76,8 +76,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     try {
       if (authMode === 'forgot') {
         const res = await requestForgotPasswordApi(email);
-        if (res.resetToken) {
-          setResetToken(res.resetToken);
+        if (res.resetCode) {
+          // Non-production convenience only; in production the code
+          // arrives by email and the user types it.
+          setResetCode(res.resetCode);
         }
         setAuthMode('reset');
         setInfoMessage(
@@ -86,10 +88,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             : res.message,
         );
       } else if (authMode === 'reset') {
-        await resetPasswordWithTokenApi(resetToken, newPassword);
+        await resetPasswordWithCodeApi(email, resetCode, newPassword);
         setPassword('');
         setNewPassword('');
-        setResetToken('');
+        setResetCode('');
         setAuthMode('login');
         setInfoMessage(
           isRTL
@@ -386,7 +388,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           {authMode === 'reset' && (
             <>
               <Text style={[styles.inputLabel, { color: colors.textPrimary, marginTop: 10 }, rtlText(isRTL)]}>
-                {isRTL ? 'رمز إعادة التعيين' : 'Reset Token'}
+                {isRTL ? 'رمز التحقق (6 أرقام)' : 'Verification Code (6 digits)'}
               </Text>
               <View
                 style={[
@@ -403,10 +405,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }, rtlText(isRTL)]}
-                  value={resetToken}
-                  onChangeText={setResetToken}
-                  placeholder={isRTL ? 'الصق رمز البريد الإلكتروني' : 'Paste token from email'}
+                  value={resetCode}
+                  onChangeText={(value) => setResetCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder={isRTL ? 'أدخل الرمز من البريد الإلكتروني' : 'Enter code from email'}
                   placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  autoComplete="one-time-code"
                   autoCapitalize="none"
                 />
               </View>

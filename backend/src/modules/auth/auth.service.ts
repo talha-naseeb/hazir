@@ -32,8 +32,14 @@ import { LoginDto, RegisterDto, SsoLoginDto } from './dto/login.dto';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
+  ResetPasswordCodeDto,
   ResetPasswordDto,
 } from './dto/change-password.dto';
+import {
+  generateResetCode,
+  hashResetCode,
+  resetCodeMatches,
+} from './token.util';
 import { JwtPayload } from './jwt.strategy';
 import { SessionService } from './session.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
@@ -600,15 +606,33 @@ export class AuthService {
         { expiresIn: '15m' },
       );
 
+      const resetCode = generateResetCode();
       try {
         const rendered = buildPasswordResetEmail({
           fullName: user.fullName,
           email: user.email,
           resetToken,
+          resetCode,
           expiresInMinutes: 15,
         });
         // R1: reset-email outbox row + notification in one transaction.
+        // The 6-digit code row rides the same transaction: one active code
+        // per user, a new request replaces (invalidates) the previous one.
         await this.prisma.$transaction(async (tx) => {
+        await tx.passwordResetCode.upsert({
+          where: { userId: user.id },
+          create: {
+            userId: user.id,
+            codeHash: hashResetCode(user.id, resetCode),
+            expiresAt: new Date(Date.now() + 15 * 60_000),
+          },
+          update: {
+            codeHash: hashResetCode(user.id, resetCode),
+            expiresAt: new Date(Date.now() + 15 * 60_000),
+            attempts: 0,
+            consumedAt: null,
+          },
+        });
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:PWD_RESET:${user.id}:${resetToken.slice(-12)}`,
           provider: 'EMAIL',
@@ -650,7 +674,7 @@ export class AuthService {
         message:
           'If an active account matches that email, password reset instructions have been sent.',
         ...(this.configService.get<string>('environment') !== 'production'
-          ? { resetToken }
+          ? { resetToken, resetCode }
           : {}),
       };
     }
@@ -702,14 +726,76 @@ export class AuthService {
       throw new UnauthorizedException('This password reset token has already been used.');
     }
 
-    const samePassword = await bcrypt.compare(dto.newPassword, user.passwordHash);
+    return this.applyPasswordReset(user, dto.newPassword, meta, 'link');
+  }
+
+  /**
+   * Mobile flow: redeem the 6-digit code from the reset email.
+   * Generic failure for every bad state (unknown email, no code, expired,
+   * consumed, wrong code) so the endpoint is not an account oracle.
+   * Max 5 attempts per code, then the code is invalidated.
+   */
+  async resetPasswordWithCode(dto: ResetPasswordCodeDto, meta: RequestMeta = {}) {
+    const invalid = () =>
+      new UnauthorizedException('The reset code is invalid or has expired.');
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || !user.isActive) {
+      throw invalid();
+    }
+
+    const record = await this.prisma.passwordResetCode.findUnique({
+      where: { userId: user.id },
+    });
+    if (
+      !record ||
+      record.consumedAt ||
+      record.expiresAt.getTime() < Date.now() ||
+      record.attempts >= AuthService.MAX_RESET_CODE_ATTEMPTS
+    ) {
+      throw invalid();
+    }
+
+    if (!resetCodeMatches(user.id, dto.code, record.codeHash)) {
+      await this.prisma.passwordResetCode.update({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalid();
+    }
+
+    // Same-password rejection must not burn the code.
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
+      throw new BadRequestException(
+        'Choose a password you have not used as your current password.',
+      );
+    }
+
+    // Consume before applying so the code can never be replayed.
+    await this.prisma.passwordResetCode.update({
+      where: { id: record.id },
+      data: { consumedAt: new Date() },
+    });
+
+    return this.applyPasswordReset(user, dto.newPassword, meta, 'code');
+  }
+
+  private static readonly MAX_RESET_CODE_ATTEMPTS = 5;
+
+  private async applyPasswordReset(
+    user: { id: string; email: string; passwordHash: string },
+    newPassword: string,
+    meta: RequestMeta,
+    method: 'link' | 'code',
+  ) {
+    const samePassword = await bcrypt.compare(newPassword, user.passwordHash);
     if (samePassword) {
       throw new BadRequestException(
         'Choose a password you have not used as your current password.',
       );
     }
 
-    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
@@ -726,7 +812,7 @@ export class AuthService {
       actorUserId: user.id,
       action: 'AUTH_PASSWORD_RESET_COMPLETED',
       resource: 'User',
-      details: { email: user.email },
+      details: { email: user.email, method },
       ipAddress: meta.ipAddress,
     });
 

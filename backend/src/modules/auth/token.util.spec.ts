@@ -1,8 +1,11 @@
 import {
   formatRefreshToken,
+  generateResetCode,
   hashRefreshSecret,
+  hashResetCode,
   parseRefreshToken,
   refreshTokenMatches,
+  resetCodeMatches,
 } from './token.util';
 
 describe('token.util', () => {
@@ -28,5 +31,18 @@ describe('token.util', () => {
     const hash = hashRefreshSecret('x');
     expect(hash).not.toBe('x');
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it('generates 6-digit reset codes', () => {
+    for (let i = 0; i < 200; i += 1) {
+      expect(generateResetCode()).toMatch(/^\d{6}$/);
+    }
+  });
+
+  it('hashes reset codes bound to the user and compares in constant time', () => {
+    const hash = hashResetCode('user-1', '483920');
+    expect(hash).not.toContain('483920');
+    expect(resetCodeMatches('user-1', '483920', hash)).toBe(true);
+    expect(resetCodeMatches('user-1', '483921', hash)).toBe(false);
+    expect(resetCodeMatches('user-2', '483920', hash)).toBe(false);
   });
 });

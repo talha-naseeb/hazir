@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { randomUUID } from 'crypto';
 import { OutboxDeliveryHandler, OutboxHandlerRegistry } from '../queue/outbox-handler';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { buildHrDocumentRequestEmail } from '../../common/templates/email-templates';
 import {
   CreateNotificationDto,
   HrDocumentRequestDto,
@@ -418,6 +419,12 @@ export class NotificationsService {
       workspaceId,
     }, tx);
 
+    const rendered = buildHrDocumentRequestEmail({
+      fullName: target.fullName,
+      documentType: dto.documentType,
+      message: dto.message,
+      dueDateIso: dto.dueDateIso ?? null,
+    });
     await this.queue?.enqueue({
       idempotencyKey: `EMAIL:HR_DOC_REQUEST:${created.id}`,
       provider: 'EMAIL',
@@ -427,7 +434,9 @@ export class NotificationsService {
         to: target.email,
         employeeId: target.employeeId,
         documentType: dto.documentType,
-        message: dto.message,
+        subject: rendered.subject,
+        message: rendered.message,
+        html: rendered.html,
         dueDateIso: dto.dueDateIso ?? null,
         workspaceId: workspaceId ?? null,
       },
