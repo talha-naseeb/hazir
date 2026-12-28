@@ -103,7 +103,7 @@ function wrapShiftlyEmail(params: {
       <td style="background-color:${PALETTE.headerNavy};background-image:linear-gradient(145deg,${PALETTE.headerNavyLight} 0%,${PALETTE.headerNavy} 65%,${PALETTE.headerNavyDeep} 100%);padding:20px 28px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">H</span>&nbsp;&nbsp;Hazir</td>
+            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;Hazir</td>
             <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>
