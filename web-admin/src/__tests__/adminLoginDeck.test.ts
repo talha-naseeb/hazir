@@ -49,6 +49,8 @@ describe('AdminLoginScreen Hazir carousel login', () => {
     expect(container.textContent).toContain('04 Security');
     expect(container.querySelector('[data-testid="auth-carousel-mobile"]')).toBeTruthy();
     expect(container.querySelector('[data-testid="hazir-auth-header"]')).toBeTruthy();
+    // Skyline/castle backdrop on BOTH sides: auth header + carousel panel
+    expect(container.querySelectorAll('[data-testid="hazir-skyline"]').length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('[data-testid="auth-stacked-actions"]')).toBeTruthy();
     expect(container.textContent).toContain('Continue with email');
     expect(container.textContent).toContain('Create a workspace');

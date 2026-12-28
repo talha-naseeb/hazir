@@ -15,6 +15,7 @@ import {
   registerAdminWorkspace,
 } from '../api/workspacesApi';
 import { AuthDeckMobileStrip, AuthDeckShowcase } from './AuthDeckShowcase';
+import { HazirSkyline } from './HazirSkyline';
 import { ShiftlyLogo } from './ShiftlyLogo';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
@@ -309,15 +310,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                   'radial-gradient(circle at 82% 18%, rgba(125,211,252,0.5), transparent 34%), radial-gradient(circle at 12% 8%, rgba(56,189,248,0.35), transparent 42%), linear-gradient(160deg, #0E2B4E 0%, #07162B 62%, #040C18 100%)',
               }}
             />
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 440 90"
-              preserveAspectRatio="none"
-              className="absolute bottom-0 start-0 w-full h-[74px]"
-            >
-              <path d="M0 90 L0 58 L28 58 L28 38 L44 38 L44 62 L70 62 L70 26 L86 14 L102 26 L102 64 L132 64 L132 44 L158 44 L158 68 L188 68 L188 30 L204 30 L212 12 L220 30 L236 30 L236 66 L268 66 L268 48 L296 48 L296 70 L326 70 L326 36 L344 36 L352 22 L360 36 L378 36 L378 64 L408 64 L408 52 L440 52 L440 90 Z" fill="rgba(4,12,24,0.72)" />
-              <path d="M0 90 L0 72 L60 72 L60 56 L120 56 L120 76 L210 76 L210 60 L300 60 L300 78 L380 78 L380 64 L440 64 L440 90 Z" fill="rgba(56,189,248,0.16)" />
-            </svg>
+            <HazirSkyline className="absolute bottom-0 start-0 w-full h-[84px]" />
             <img
               src="/hazir-mark.png"
               alt=""
