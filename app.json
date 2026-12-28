@@ -20,7 +20,7 @@
     "android": {
       "package": "com.macquires.shiftly",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#07162B"
       },
       "permissions": [

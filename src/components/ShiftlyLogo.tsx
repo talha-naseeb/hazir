@@ -1,7 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { getShiftlyLogoSpec } from '../services/logoSpec';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { getHazirLogoSpec } from '../services/logoSpec';
 import { SHIFTLY_PALETTE, ThemeColors } from '../theme/colors';
 import { TYPOGRAPHY } from '../theme/typography';
 
@@ -22,11 +21,11 @@ export const ShiftlyLogo: React.FC<ShiftlyLogoProps> = ({
   showSubtitle = false,
   forceLightWordmark = false,
 }) => {
-  const spec = getShiftlyLogoSpec(colors.isDark);
+  const spec = getHazirLogoSpec(colors.isDark);
 
   const badgeSize =
     size === 'sm' ? 32 : size === 'lg' ? 54 : size === 'xl' ? 76 : 40;
-  const svgSize =
+  const markSize =
     size === 'sm' ? 20 : size === 'lg' ? 36 : size === 'xl' ? 50 : 26;
   const borderRadius =
     size === 'sm' ? 9 : size === 'lg' ? 14 : size === 'xl' ? 20 : 11;
@@ -47,7 +46,7 @@ export const ShiftlyLogo: React.FC<ShiftlyLogoProps> = ({
 
   return (
     <View style={[styles.container, isStacked && styles.containerStacked]}>
-      {/* Kinetic Ribbons "S" Mark — identical to Web Admin */}
+      {/* Hazir Concept 2 Arabic ribbon ح pin mark — identical to Web Admin */}
       <View
         style={[
           styles.iconBadge,
@@ -60,22 +59,12 @@ export const ShiftlyLogo: React.FC<ShiftlyLogoProps> = ({
           },
         ]}
       >
-        <Svg width={svgSize} height={svgSize} viewBox={spec.viewBox} fill="none">
-          {/* Upper Kinetic Shift Ribbon (Electric Mint) */}
-          <Path d={spec.upperRibbonPath} fill={spec.colors.upperRibbon} />
-          <Path
-            d={spec.upperHighlightPath}
-            fill={spec.colors.upperHighlight}
-            fillOpacity={0.45}
-          />
-          {/* Lower Kinetic Shift Ribbon (Glacier Teal) */}
-          <Path d={spec.lowerRibbonPath} fill={spec.colors.lowerRibbon} />
-          <Path
-            d={spec.lowerHighlightPath}
-            fill={spec.colors.lowerHighlight}
-            fillOpacity={0.42}
-          />
-        </Svg>
+        <Image
+          source={require('../../assets/hazir-mark.png')}
+          style={{ width: markSize, height: markSize }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
       </View>
 
       {showWordmark && (

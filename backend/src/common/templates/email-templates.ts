@@ -2,7 +2,9 @@
  * Hazir transactional email templates.
  *
  * One shared, email-safe shell (table layout, inline CSS only, no JS, no
- * external images/fonts) in the Arctic Ice & Midnight Navy brand palette
+ * external fonts; one hosted Hazir logo image with a ح badge + alt-text
+ * fallback for image-blocking clients) in the Arctic Ice & Midnight Navy
+ * brand palette
  * (tokens mirrored from web-admin/src/index.css + ShiftlyLogo.tsx):
  *   canvas #F0F6FC · card #FFFFFF · subtle #E2EEF9 · border #C9DCF0
  *   ink #0A1628 · secondary #334E68 · muted #556F8C
@@ -103,7 +105,10 @@ function wrapShiftlyEmail(params: {
       <td style="background-color:${PALETTE.headerNavy};background-image:linear-gradient(145deg,${PALETTE.headerNavyLight} 0%,${PALETTE.headerNavy} 65%,${PALETTE.headerNavyDeep} 100%);padding:20px 28px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;Hazir</td>
+            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;">
+              <img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir" width="180" height="90" style="display:block;width:180px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;font-size:18px;font-weight:800;" />
+              <div style="margin-top:6px;font-size:11px;font-weight:700;color:${PALETTE.accent};letter-spacing:0.04em;"><span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:6px;color:${PALETTE.accent};font-size:11px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;Hazir · Smart Attendance</div>
+            </td>
             <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>

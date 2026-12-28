@@ -17,7 +17,7 @@ import {
 import {
   AuthDeckMobileStrip,
   AuthDeckShowcase,
-  ShiftlyIceNavyMark,
+  HazirMark,
 } from './AuthDeckShowcase';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
@@ -259,7 +259,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
         <div className="my-auto py-6 w-full max-w-[400px] mx-auto">
           <div className="flex items-center justify-between gap-3 mb-6">
             <div className="flex items-center gap-2.5">
-              <ShiftlyIceNavyMark size="lg" />
+              <HazirMark size="lg" />
               <div className="flex flex-col min-w-0">
                 <span className="font-bold text-[15px] tracking-tight text-ink-primary leading-none">
                   Hazir

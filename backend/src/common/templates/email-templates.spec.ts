@@ -112,7 +112,7 @@ describe('email-templates', () => {
       temporaryPassword: 'Temp123!',
     });
     expect(welcome.html).not.toContain('<script>');
-    expect(welcome.html).not.toContain('<img');
+    expect(welcome.html).not.toContain('<img src=x');
     expect(welcome.html).toContain('&lt;script&gt;');
 
     const doc = buildHrDocumentRequestEmail({
@@ -122,6 +122,21 @@ describe('email-templates', () => {
     });
     expect(doc.html).not.toContain('<script>');
     expect(doc.html).toContain('&lt;script&gt;');
+  });
+
+
+  it('carries the hosted Hazir Concept 2 logo with ح badge fallback in every template', () => {
+    const rendered = buildEmployeeWelcomeEmail({
+      fullName: 'Maha Alqahtani',
+      employeeId: 'ANH-002',
+      email: 'maha@alnoor-tech.test',
+      temporaryPassword: 'EmpPassword123!',
+    });
+    expect(rendered.html).toContain(
+      '<img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir" width="180"',
+    );
+    expect(rendered.html).toContain('ح');
+    expect(rendered.html).toContain('Hazir · Smart Attendance');
   });
 
   it('uses Arctic Ice & Midnight Navy palette, not the retired Emerald+Sand', () => {

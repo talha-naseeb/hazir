@@ -27,7 +27,7 @@ import {
   Sha256,
 } from '../services/punchSignature';
 import { buildSmoothBezierCradleGeometry } from '../services/bottomNavGeometry';
-import { getMacqLogoSpec, getShiftlyLogoSpec } from '../services/logoSpec';
+import { getHazirLogoSpec } from '../services/logoSpec';
 import {
   deriveAvatarInitials,
   detectCountryFromPhoneInput,
@@ -691,61 +691,30 @@ describeSuite(
 );
 
 describeSuite(
-  'Sprint 7: Official MacqHR Concept A ("People + M Crown") Logo Specification',
+  'Hazir Concept 2 (Arabic ribbon pin) Logo Specification',
   () => {
     itCase(
-      'TC-7.1: Enforces Concept A ("People + M Crown") unified Hazir brand colors in Light & Dark modes',
+      'TC-HZ.1: Enforces Concept 2 identity and navy badge palette in Light & Dark modes',
       () => {
-        const lightSpec = getMacqLogoSpec(false);
-        const darkSpec = getMacqLogoSpec(true);
+        const lightSpec = getHazirLogoSpec(false);
+        const darkSpec = getHazirLogoSpec(true);
 
-        assertEqual(lightSpec.conceptId, 'CONCEPT_A_PEOPLE_M_CROWN');
-        assertEqual(lightSpec.colors.badgeBackground, SHIFTLY_PALETTE.brand600);
-        assertEqual(darkSpec.colors.badgeBackground, SHIFTLY_PALETTE.brandNavy);
-        assertEqual(lightSpec.colors.badgeBorder, SHIFTLY_PALETTE.brand700);
-        assertEqual(lightSpec.colors.accentOrange, SHIFTLY_PALETTE.brandTeal);
-        assertEqual(lightSpec.colors.mStroke, SHIFTLY_PALETTE.white);
-      }
-    );
-
-    itCase(
-      'TC-7.2: Generates valid vector geometry for Concept A M-pillars, human apex node, and base verification bar',
-      () => {
-        const spec = getMacqLogoSpec(false);
-
-        assertEqual(spec.viewBox, '0 0 48 48');
-        assertEqual(spec.humanApexCircle.cx, 24);
-        assertEqual(spec.humanApexCircle.cy, 12.5);
-        assertEqual(spec.humanApexCircle.fill, SHIFTLY_PALETTE.brandTeal);
-        assertTrue(spec.mPillarsPath.startsWith('M9 36V16'));
-        assertEqual(spec.baseVerificationBarPath, 'M16 39H32');
-      }
-    );
-
-    itCase(
-      'TC-SH.1: Enforces Kinetic Ribbons ("S" Mark) unified Hazir Web-Admin brand palette and concept ID',
-      () => {
-        const lightSpec = getShiftlyLogoSpec(false);
-        const darkSpec = getShiftlyLogoSpec(true);
-
-        assertEqual(lightSpec.conceptId, 'CONCEPT_KINETIC_RIBBONS');
-        assertEqual(lightSpec.viewBox, '0 0 64 64');
+        assertEqual(lightSpec.conceptId, 'CONCEPT_2_ARABIC_RIBBON_PIN');
         assertEqual(lightSpec.colors.badgeBackground, SHIFTLY_PALETTE.brandNavy);
         assertEqual(darkSpec.colors.badgeBackground, SHIFTLY_PALETTE.brandNavy);
-        assertEqual(lightSpec.colors.upperRibbon, SHIFTLY_PALETTE.brandTeal);
-        assertEqual(lightSpec.colors.lowerRibbon, SHIFTLY_PALETTE.brand400);
+        assertEqual(lightSpec.colors.accent, SHIFTLY_PALETTE.brandTeal);
       }
     );
 
     itCase(
-      'TC-SH.2: Generates valid vector geometry for Kinetic Ribbons upper and lower shift ribbons',
+      'TC-HZ.2: Points every native surface at the Concept 2 assets',
       () => {
-        const spec = getShiftlyLogoSpec(false);
+        const spec = getHazirLogoSpec(false);
 
-        assertTrue(spec.upperRibbonPath.startsWith('M27.5 11H49.5'));
-        assertTrue(spec.upperHighlightPath.startsWith('M35.5 11H49.5'));
-        assertTrue(spec.lowerRibbonPath.startsWith('M36.5 53H14.5'));
-        assertTrue(spec.lowerHighlightPath.startsWith('M28.5 53H14.5'));
+        assertEqual(spec.markAsset, 'assets/hazir-mark.png');
+        assertEqual(spec.iconAsset, 'assets/icon.png');
+        assertEqual(spec.adaptiveIconAsset, 'assets/adaptive-icon.png');
+        assertEqual(spec.splashAsset, 'assets/splash.png');
       }
     );
   }

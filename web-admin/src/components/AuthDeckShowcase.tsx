@@ -5,13 +5,13 @@ import { cn } from './ui/cn';
 const SLIDE_COUNT = 4;
 const AUTO_ADVANCE_MS = 3000;
 
-interface ShiftlyIceNavyMarkProps {
+interface HazirMarkProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
-/** Hazir Kinetic Ribbons "S" mark re-tinted in Arctic Ice & Deep Navy. */
-export const ShiftlyIceNavyMark: React.FC<ShiftlyIceNavyMarkProps> = ({
+/** Hazir Concept 2 Arabic ribbon ح pin mark on Deep Navy badge. */
+export const HazirMark: React.FC<HazirMarkProps> = ({
   size = 'md',
   className,
 }) => {
@@ -35,33 +35,13 @@ export const ShiftlyIceNavyMark: React.FC<ShiftlyIceNavyMarkProps> = ({
           'radial-gradient(circle at 28% 22%, rgba(56, 189, 248, 0.22), transparent 56%), linear-gradient(145deg, #0E2B4E 0%, #07162B 65%, #040C18 100%)',
       }}
     >
-      <svg
+      <img
+        src="/hazir-mark.png"
+        alt=""
         width={iconSize}
         height={iconSize}
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-      >
-        <path
-          d="M27.5 11H49.5C51.6 11 52.6 13.5 51.1 15L29.6 35.6C27.7 37.4 24.7 37.3 22.9 35.4L15.4 27.6C13.3 25.4 13.5 22 15.8 20L24.2 12.6C25.1 11.6 26.3 11 27.5 11Z"
-          fill="#38BDF8"
-        />
-        <path
-          d="M35.5 11H49.5C51.6 11 52.6 13.5 51.1 15L29.6 35.6C28.8 36.4 27.7 36.8 26.7 36.9L38.2 25.8C40.1 24 40.2 21 38.4 19.1L31.8 12.2C32.9 11.4 34.2 11 35.5 11Z"
-          fill="#BAE6FD"
-          fillOpacity="0.5"
-        />
-        <path
-          d="M36.5 53H14.5C12.4 53 11.4 50.5 12.9 49L34.4 28.4C36.3 26.6 39.3 26.7 41.1 28.6L48.6 36.4C50.7 38.6 50.5 42 48.2 44L39.8 51.4C38.9 52.4 37.7 53 36.5 53Z"
-          fill="#7DD3FC"
-        />
-        <path
-          d="M28.5 53H14.5C12.4 53 11.4 50.5 12.9 49L34.4 28.4C35.2 27.6 36.3 27.2 37.3 27.1L25.8 38.2C23.9 40 23.8 43 25.6 44.9L32.2 51.8C31.1 52.6 29.8 53 28.5 53Z"
-          fill="#E0F2FE"
-          fillOpacity="0.45"
-        />
-      </svg>
+      />
     </div>
   );
 };
@@ -504,7 +484,7 @@ export const AuthDeckShowcase: React.FC<AuthDeckShowcaseProps> = ({ isArabic, is
       {/* Top Bar */}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <ShiftlyIceNavyMark size="md" />
+          <HazirMark size="md" />
           <span className="text-sm font-bold text-white tracking-tight">Hazir</span>
         </div>
         <span className="text-xs text-sky-200/80">{copy.hint}</span>

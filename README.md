@@ -1,3 +1,5 @@
+![Hazir](docs/brand/hazir-logo-navy.png)
+
 # Hazir — Employee Self-Service & HR Management
 
 Hazir (حاضر) is a bilingual (English / Arabic) employee self-service platform for Macquires. It includes a React Native mobile app, a NestJS/PostgreSQL API, and a React web administration console.
@@ -41,7 +43,7 @@ All application surfaces are tracked as of Phase 6. A clean clone plus the docum
 - Leave submission, balance read, manager/HR decision endpoints.
 - Personal attendance history, team attendance, directory, Who's Off, payslip, and payroll summary reads.
 - Web admin login, overview, branch management, leave decisions, read-only employee list, and WPS export.
-- English/Arabic UI, RTL helpers, light/dark themes, Concept A logo, sidebar profile editing.
+- English/Arabic UI, RTL helpers, light/dark themes, Hazir Concept 2 Arabic ribbon logo, sidebar profile editing.
 
 ### Demo only or incomplete
 

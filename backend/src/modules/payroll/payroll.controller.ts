@@ -193,7 +193,7 @@ export class PayrollController {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="macqhr_wps_${month || 'current'}.csv"`,
+      `attachment; filename="hazir_wps_${month || 'current'}.csv"`,
     );
     res.send(csvContent);
   }

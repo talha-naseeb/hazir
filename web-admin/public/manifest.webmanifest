@@ -1,0 +1,14 @@
+{
+  "name": "Hazir — Admin Console",
+  "short_name": "Hazir",
+  "description": "Hazir HR & workforce admin console — attendance, leave, payroll and WPS.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07162B",
+  "theme_color": "#07162B",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

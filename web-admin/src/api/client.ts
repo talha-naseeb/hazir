@@ -654,7 +654,7 @@ export async function downloadWps(month?: string) {
     const link = document.createElement('a');
     link.href = url;
     const suffix = month || new Date().toISOString().slice(0, 10);
-    link.download = `shiftly_mudad_wps_${suffix}.csv`;
+    link.download = `hazir_mudad_wps_${suffix}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

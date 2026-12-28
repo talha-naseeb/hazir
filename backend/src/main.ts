@@ -72,6 +72,7 @@ async function bootstrap() {
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document, {
       customSiteTitle: 'Hazir API Documentation',
+      customfavIcon: 'https://hazir.online/brand/hazir-icon.png',
     });
   }
 

@@ -2,10 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=ice-navy-3" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=ice-navy-3" />
-    <link rel="shortcut icon" href="/favicon.png?v=ice-navy-3" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=ice-navy-3" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=hazir-c2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=hazir-c2" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=hazir-c2" />
+    <link rel="shortcut icon" href="/favicon.png?v=hazir-c2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=hazir-c2" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hazir" />
+    <meta property="og:title" content="Hazir — Admin Console" />
+    <meta property="og:description" content="Hazir HR &amp; workforce admin console — attendance, leave, payroll and WPS." />
+    <meta property="og:image" content="https://hazir.online/brand/hazir-logo-navy.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Hazir — Admin Console" />
+    <meta name="twitter:image" content="https://hazir.online/brand/hazir-logo-navy.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07162B" />
     <title>Hazir Enterprise Web Admin Console</title>
@@ -17,7 +27,14 @@
     />
   </head>
   <body class="bg-surface-canvas text-ink-primary font-sans antialiased selection:bg-brand-600 selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Boot/loading brand splash — replaced when React mounts. -->
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#07162B;color:#FFFFFF;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+        <img src="/hazir-mark.png" alt="Hazir" width="72" height="72" />
+        <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em">Hazir</div>
+        <div style="font-size:12px;color:#7DD3FC;letter-spacing:0.14em;text-transform:uppercase">Smart Attendance</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
