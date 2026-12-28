@@ -133,10 +133,11 @@ describe('email-templates', () => {
       temporaryPassword: 'EmpPassword123!',
     });
     expect(rendered.html).toContain(
-      '<img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir" width="180"',
+      '<img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="180"',
     );
     expect(rendered.html).toContain('ح');
-    expect(rendered.html).toContain('Hazir · Smart Attendance');
+    expect(rendered.html).toContain('حاضر</span> · Smart Attendance');
+    expect(rendered.html).toContain('border-top:2px solid #38BDF8'); // skyline strip
   });
 
   it('uses Arctic Ice & Midnight Navy palette, not the retired Emerald+Sand', () => {

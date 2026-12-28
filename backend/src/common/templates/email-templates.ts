@@ -8,7 +8,8 @@
  * (tokens mirrored from web-admin/src/index.css + ShiftlyLogo.tsx):
  *   canvas #F0F6FC · card #FFFFFF · subtle #E2EEF9 · border #C9DCF0
  *   ink #0A1628 · secondary #334E68 · muted #556F8C
- *   header navy #07162B (gradient #0E2B4E → #040C18) · accent #38BDF8
+ *   header navy #07162B flat (matches logo PNG background exactly;
+ *   skyline strip adds depth) · accent #38BDF8
  *   primary action #0284C7
  * Every builder returns { subject, message, html } — `message` is the
  * plain-text fallback and must stay meaningful on its own. All
@@ -57,6 +58,23 @@ function credentialCode(value: string): string {
   return `<code style="font-size:14px;font-weight:700;color:${PALETTE.codeInk};">${escapeHtml(value)}</code>`;
 }
 
+/**
+ * Gulf skyline / castle silhouette strip for the header base.
+ * Email-safe: nested table, bottom-aligned cells, inline styles only
+ * (no SVG/background-image, which Outlook/Gmail strip). Tower heights
+ * vary like a Gulf skyline; the accent top edge reads as lit rooflines.
+ */
+function skylineStrip(): string {
+  const towers = [10, 20, 12, 30, 16, 38, 14, 24, 10, 34, 18, 26, 12, 20];
+  const cells = towers
+    .map(
+      (h, i) =>
+        `<td valign="bottom" style="padding:0;"><div style="height:${h}px;line-height:${h}px;font-size:0;background-color:${i % 2 ? '#12365E' : PALETTE.headerNavyLight};border-top:2px solid ${PALETTE.accent};">&nbsp;</div></td>`,
+    )
+    .join('');
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;"><tr>${cells}</tr></table>`;
+}
+
 function wrapShiftlyEmail(params: {
   preheader: string;
   badgeEn: string;
@@ -102,17 +120,20 @@ function wrapShiftlyEmail(params: {
   <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</span>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background-color:${PALETTE.card};border:1px solid ${PALETTE.border};border-radius:16px;overflow:hidden;">
     <tr>
-      <td style="background-color:${PALETTE.headerNavy};background-image:linear-gradient(145deg,${PALETTE.headerNavyLight} 0%,${PALETTE.headerNavy} 65%,${PALETTE.headerNavyDeep} 100%);padding:20px 28px;">
+      <td bgcolor="${PALETTE.headerNavy}" style="background-color:${PALETTE.headerNavy};padding:20px 28px 14px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
             <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;">
-              <img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir" width="180" height="90" style="display:block;width:180px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;font-size:18px;font-weight:800;" />
-              <div style="margin-top:6px;font-size:11px;font-weight:700;color:${PALETTE.accent};letter-spacing:0.04em;"><span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:6px;color:${PALETTE.accent};font-size:11px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;Hazir · Smart Attendance</div>
+              <img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="180" height="90" style="display:block;width:180px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;font-size:18px;font-weight:800;" />
+              <div style="margin-top:6px;font-size:11px;font-weight:700;color:${PALETTE.accent};letter-spacing:0.04em;"><span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:6px;color:${PALETTE.accent};font-size:11px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;<span lang="ar">حاضر</span> · Smart Attendance</div>
             </td>
             <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>
       </td>
+    </tr>
+    <tr>
+      <td bgcolor="${PALETTE.headerNavy}" style="background-color:${PALETTE.headerNavy};padding:0;line-height:0;font-size:0;">${skylineStrip()}</td>
     </tr>
     <tr>
       <td style="padding:28px;">
