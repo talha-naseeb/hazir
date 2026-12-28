@@ -48,9 +48,18 @@ describe('AdminLoginScreen Hazir carousel login', () => {
     expect(container.textContent).toContain('03 Approvals');
     expect(container.textContent).toContain('04 Security');
     expect(container.querySelector('[data-testid="auth-carousel-mobile"]')).toBeTruthy();
-    expect(container.querySelector('[data-testid="hazir-auth-header"]')).toBeTruthy();
-    // Skyline/castle backdrop on BOTH sides: auth header + carousel panel
-    expect(container.querySelectorAll('[data-testid="hazir-skyline"]').length).toBeGreaterThanOrEqual(2);
+    // No repeated navy header card: transparent logo inside centered auth card;
+    // skyline remains on the carousel side only.
+    expect(container.querySelector('[data-testid="hazir-auth-header"]')).toBeNull();
+    const authCard = container.querySelector('[data-testid="hazir-auth-card"]');
+    expect(authCard).toBeTruthy();
+    expect(authCard?.className).toContain('max-w-[440px]');
+    expect(authCard?.className).toContain('mx-auto');
+    const authLogo = container.querySelector('[data-testid="hazir-auth-logo"]');
+    expect(authLogo).toBeTruthy();
+    expect(authLogo?.className).toContain('bg-transparent');
+    expect(authLogo?.querySelector('a[href="https://hazir.online"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-testid="hazir-skyline"]').length).toBeGreaterThanOrEqual(1);
     expect(container.querySelector('[data-testid="auth-stacked-actions"]')).toBeTruthy();
     expect(container.textContent).toContain('Continue with email');
     expect(container.textContent).toContain('Create a workspace');

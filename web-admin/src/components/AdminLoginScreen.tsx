@@ -15,8 +15,6 @@ import {
   registerAdminWorkspace,
 } from '../api/workspacesApi';
 import { AuthDeckMobileStrip, AuthDeckShowcase } from './AuthDeckShowcase';
-import { HazirSkyline } from './HazirSkyline';
-import { ShiftlyLogo } from './ShiftlyLogo';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { StateNotice } from './ui/StateNotice';
@@ -262,9 +260,9 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
 
       <AuthDeckShowcase isArabic={isArabic} isDark={isDark} />
 
-      <div className="lg:col-span-6 flex flex-col justify-between px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas auth-login-in">
+      <div className="relative lg:col-span-6 flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas auth-login-in">
         {/* Quiet Top-End Controls */}
-        <header className="w-full max-w-[440px] mx-auto flex items-center justify-end gap-1">
+        <header className="z-20 flex w-full items-center justify-end gap-1 lg:absolute lg:end-10 lg:top-6 lg:w-auto">
           {onToggleLanguage && (
             <button
               type="button"
@@ -292,110 +290,31 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           )}
         </header>
 
-        <div className="lg:hidden w-full max-w-[440px] mx-auto mt-4">
-          <AuthDeckMobileStrip isArabic={isArabic} />
-        </div>
-
-        <div className="my-auto w-full max-w-[440px] mx-auto">
-          {/* Scenic Hazir header — Gulf skyline over navy, logo overlaid */}
-          <div
-            data-testid="hazir-auth-header"
-            className="relative overflow-hidden rounded-t-3xl bg-[#07162B] text-white px-6 pt-6 pb-14"
-          >
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 opacity-90"
-              style={{
-                background:
-                  'radial-gradient(circle at 82% 18%, rgba(125,211,252,0.5), transparent 34%), radial-gradient(circle at 12% 8%, rgba(56,189,248,0.35), transparent 42%), linear-gradient(160deg, #0E2B4E 0%, #07162B 62%, #040C18 100%)',
-              }}
-            />
-            <HazirSkyline className="absolute bottom-0 start-0 w-full h-[84px]" />
-            <img
-              src="/hazir-mark.png"
-              alt=""
-              aria-hidden="true"
-              className="absolute -end-5 -top-5 w-32 h-32 opacity-20 select-none"
-            />
-            <a
-              href="https://hazir.online"
-              aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
-              className="relative z-10 inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
-            >
-              <img src="/hazir-mark.png" alt="" width={46} height={46} />
-              <span className="flex flex-col leading-none">
-                <span className="text-xl font-extrabold tracking-tight">
-                  Hazir <span className="text-sky-300">حاضر</span>
-                </span>
-                <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-200/85">
-                  {isArabic ? 'الحضور الذكي' : 'Smart Attendance'}
-                </span>
-              </span>
-            </a>
+        <div className="flex w-full flex-1 flex-col items-center justify-center py-6 lg:py-16">
+          <div className="lg:hidden w-full max-w-[440px] mb-4">
+            <AuthDeckMobileStrip isArabic={isArabic} />
           </div>
-          <div className="rounded-b-3xl border border-t-0 border-line bg-surface-card shadow-sm px-6 py-7 sm:px-8 -mt-6 relative z-10">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <a
-              href="https://hazir.online"
-              aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
-              className="hidden"
-            >
-              <ShiftlyLogo
-                size="lg"
-                subtitle={isArabic ? 'بوابة الإدارة' : 'Admin Console'}
-              />
-            </a>
 
-            {false && (mode === 'login' || mode === 'register') && (
-              <div
-                role="tablist"
-                aria-label={isArabic ? 'نوع الحساب' : 'Authentication mode'}
-                className="relative grid grid-cols-2 rounded-lg p-0.5 border border-line bg-surface-subtle text-xs min-w-[208px]"
+          <div data-testid="hazir-auth-card" className="w-full max-w-[440px] mx-auto">
+          <div className="rounded-3xl border border-line bg-surface-card shadow-sm px-6 py-7 sm:px-8">
+            {/* Transparent Hazir logo — no repeated header card */}
+            <div data-testid="hazir-auth-logo" className="mb-7 flex justify-center bg-transparent">
+              <a
+                href="https://hazir.online"
+                aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
+                className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
-                <span
-                  aria-hidden="true"
-                  data-testid="auth-mode-indicator"
-                  className="absolute top-0.5 bottom-0.5 start-0.5 w-[calc(50%-2px)] rounded-md bg-brand-600 dark:bg-brand-400 shadow-sm auth-tab-thumb"
-                  style={{
-                    transform:
-                      mode === 'register'
-                        ? isArabic
-                          ? 'translate3d(-100%, 0, 0)'
-                          : 'translate3d(100%, 0, 0)'
-                        : 'translate3d(0, 0, 0)',
-                  }}
-                />
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  onClick={() => switchAuthMode('login')}
-                  className={cn(
-                    'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
-                    mode === 'login'
-                      ? 'text-white dark:text-[#041122] font-semibold'
-                      : 'text-ink-secondary hover:text-ink-primary font-medium',
-                  )}
-                >
-                  {isArabic ? 'دخول' : 'Sign in'}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'register'}
-                  onClick={() => switchAuthMode('register')}
-                  className={cn(
-                    'relative z-10 text-center whitespace-nowrap px-2.5 py-1.5 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400',
-                    mode === 'register'
-                      ? 'text-white dark:text-[#041122] font-semibold'
-                      : 'text-ink-secondary hover:text-ink-primary font-medium',
-                  )}
-                >
-                  {isArabic ? 'إنشاء مساحة' : 'Create workspace'}
-                </button>
-              </div>
-            )}
-          </div>
+                <img src="/hazir-mark.png" alt="" width={48} height={48} className="shrink-0" />
+                <span className="flex flex-col leading-none">
+                  <span className="text-[22px] font-extrabold tracking-tight text-ink-primary">
+                    Hazir <span className="text-sky-600 dark:text-sky-300">حاضر</span>
+                  </span>
+                  <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                    {isArabic ? 'الحضور الذكي' : 'Smart Attendance'}
+                  </span>
+                </span>
+              </a>
+            </div>
 
           <div key={`heading-${mode}`} className={cn('mb-5', panelSlideClass)}>
             <h1 className="text-xl font-semibold tracking-tight text-ink-primary">
@@ -761,10 +680,11 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             </button>
           </p>
           </div>
+          </div>
         </div>
 
         {/* Quiet Footer */}
-        <footer className="w-full max-w-[440px] mx-auto text-center text-[11px] text-ink-muted space-y-1.5 pb-2">
+        <footer className="z-20 w-full max-w-[440px] mx-auto text-center text-[11px] text-ink-muted space-y-1.5 pb-2 lg:absolute lg:bottom-5 lg:left-1/2 lg:-translate-x-1/2 lg:pb-0">
           <div>
             <a
               href={isArabic ? 'https://hazir.online/ar/privacy' : 'https://hazir.online/en/privacy'}
