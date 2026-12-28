@@ -119,7 +119,7 @@ export class WorkspaceLifecycleService {
     const totalMemberships = await this.prisma.membership.count({ where: { userId } });
     if (totalMemberships > 0) {
       throw new ForbiddenException(
-        'Your workspace access is currently suspended or inactive. Contact Shiftly support.',
+        'Your workspace access is currently suspended or inactive. Contact Hazir support.',
       );
     }
 
@@ -430,7 +430,7 @@ export class WorkspaceLifecycleService {
   }
 
   /**
-   * Platform onboarding (privacy design §5, Phase D D1): the Shiftly operator
+   * Platform onboarding (privacy design §5, Phase D D1): the Hazir operator
    * creates a client BUSINESS workspace plus the client admin's account, and
    * is deliberately NOT made a member. The OWNER membership belongs to the
    * client's email from creation, so the operator can manage plan / seats /
@@ -439,7 +439,7 @@ export class WorkspaceLifecycleService {
    * A brand-new client admin gets a one-time temporary password (returned
    * once, forced change on first login — the same pattern as employee
    * onboarding) and a queued welcome email. An email that already has a
-   * Shiftly account simply gains the OWNER membership; no password is reset.
+   * Hazir account simply gains the OWNER membership; no password is reset.
    */
   async createClientWorkspace(actorUserId: string, dto: PlatformCreateWorkspaceDto) {
     const actor = await this.prisma.user.findUnique({ where: { id: actorUserId } });
@@ -448,7 +448,7 @@ export class WorkspaceLifecycleService {
     }
     if (actor.isPlatformAdmin !== true) {
       throw new ForbiddenException(
-        'Only the Shiftly platform operator can onboard a client business.',
+        'Only the Hazir platform operator can onboard a client business.',
       );
     }
 
@@ -466,7 +466,7 @@ export class WorkspaceLifecycleService {
       // Design rule A2: a platform operator identity can never own or join a
       // client business, or the two planes would mix again.
       throw new BadRequestException(
-        'That email belongs to a Shiftly platform operator account and cannot own a client business.',
+        'That email belongs to a Hazir platform operator account and cannot own a client business.',
       );
     }
 
@@ -672,7 +672,7 @@ export class WorkspaceLifecycleService {
       });
       if (actorUser?.isPlatformAdmin !== true) {
         throw new ForbiddenException(
-          'Plan and seat allocations are managed by the Shiftly platform operator.',
+          'Plan and seat allocations are managed by the Hazir platform operator.',
         );
       }
     }
@@ -774,7 +774,7 @@ export class WorkspaceLifecycleService {
       });
       if (actorUser?.isPlatformAdmin !== true || actor.role !== MembershipRole.OWNER) {
         throw new ForbiddenException(
-          'Plan and seat allocations are managed by the Shiftly platform operator.',
+          'Plan and seat allocations are managed by the Hazir platform operator.',
         );
       }
     }

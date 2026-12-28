@@ -1,5 +1,5 @@
 /**
- * Official Shiftly® Brand Identity Vector Specs
+ * Official Hazir® Brand Identity Vector Specs
  * Synchronized with web-admin/src/components/ShiftlyLogo.tsx:
  * - Kinetic Ribbons "S" Mark on Deep Midnight Navy (#07162B) squircle badge
  * - Upper Kinetic Shift Ribbon in Arctic Ice (#38BDF8) + highlight (#BAE6FD)
@@ -52,7 +52,7 @@ export function getMacqLogoSpec(isDark: boolean = false): MacqLogoSpec {
 }
 
 /**
- * Official Shiftly® Kinetic Ribbons "S" Mark Vector Spec
+ * Official Hazir® Kinetic Ribbons "S" Mark Vector Spec
  * Exact match to web-admin/src/components/ShiftlyLogo.tsx
  */
 export interface ShiftlyLogoSpec {

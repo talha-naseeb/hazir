@@ -240,7 +240,7 @@ describe('WorkspacesService', () => {
           name: 'Blocked Plan',
           planCode,
         }),
-      ).rejects.toThrow('Plan and seat allocations are managed by the Shiftly platform operator.');
+      ).rejects.toThrow('Plan and seat allocations are managed by the Hazir platform operator.');
     }
   });
 
@@ -266,7 +266,7 @@ describe('WorkspacesService', () => {
 
       await expect(
         service.convertPersonalToBusiness('ws-personal', 'user-owner', dto),
-      ).rejects.toThrow('Plan and seat allocations are managed by the Shiftly platform operator.');
+      ).rejects.toThrow('Plan and seat allocations are managed by the Hazir platform operator.');
     }
   });
 
@@ -459,7 +459,7 @@ describe('Phase D platform onboarding (createClientWorkspace)', () => {
         name: 'Acme Trading',
         ownerEmail: 'owner@acme.test',
       }),
-    ).rejects.toThrow('Only the Shiftly platform operator');
+    ).rejects.toThrow('Only the Hazir platform operator');
     expect(prisma.workspace.create).not.toHaveBeenCalled();
   });
 

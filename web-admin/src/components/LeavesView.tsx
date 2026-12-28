@@ -414,8 +414,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
 
       <StateNotice tone="info">
         {isArabic
-          ? 'يطلب الموظفون الإجازات من تطبيق Shiftly للجوال — هذه الصفحة لمراجعة الطلبات واعتمادها فقط.'
-          : 'Employees request leave from the Shiftly mobile app — this page is only for reviewing and approving requests.'}
+          ? 'يطلب الموظفون الإجازات من تطبيق Hazir للجوال — هذه الصفحة لمراجعة الطلبات واعتمادها فقط.'
+          : 'Employees request leave from the Hazir mobile app — this page is only for reviewing and approving requests.'}
       </StateNotice>
 
       {/* Tab Filter Header */}

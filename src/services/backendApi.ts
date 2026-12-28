@@ -559,7 +559,7 @@ async function request<T>(
       });
     } catch {
       throw new BackendApiError(
-        'Unable to reach the Shiftly server. Check your API address and connection.',
+        'Unable to reach the Hazir server. Check your API address and connection.',
         { offline: true },
       );
     } finally {

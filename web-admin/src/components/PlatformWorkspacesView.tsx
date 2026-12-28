@@ -74,7 +74,7 @@ function tenantStatusTone(status: PlatformWorkspaceStatus): BadgeTone {
 }
 
 /**
- * Shiftly operator control plane for managing client tenants, plans, seat limits, and status.
+ * Hazir operator control plane for managing client tenants, plans, seat limits, and status.
  */
 export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
   isArabic,
@@ -322,13 +322,13 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
         title={isArabic ? 'إدارة المنصة والعملاء' : 'Platform Tenants & Subscriptions'}
         subtitle={
           isArabic
-            ? 'التحكم الحصري لمالك منصة Shiftly في خطط الشركات، المقاعد، وحالة المستأجرين.'
-            : 'Shiftly platform owner control over client workspaces, subscription plans, seat allocation, and tenant status.'
+            ? 'التحكم الحصري لمالك منصة Hazir في خطط الشركات، المقاعد، وحالة المستأجرين.'
+            : 'Hazir platform owner control over client workspaces, subscription plans, seat allocation, and tenant status.'
         }
         badge={
           <Badge tone="brand">
             <ShieldCheck size={12} aria-hidden="true" />
-            <span>{isArabic ? 'لوحة مشغل Shiftly' : 'Shiftly Operator Control Plane'}</span>
+            <span>{isArabic ? 'لوحة مشغل Hazir' : 'Hazir Operator Control Plane'}</span>
           </Badge>
         }
         actions={
@@ -547,8 +547,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   </div>
                   <StateNotice tone="info">
                     {isArabic
-                      ? 'يصبح هذا الشخص مالك مساحة العمل — مسؤول العميل الذي يدير الشركة في Shiftly. لا تتم إضافتك عضواً في مساحة العميل ولا ترى بيانات موظفيه.'
-                      : 'This person becomes the workspace Owner — the client admin who runs the business in Shiftly. You are not added as a member of their workspace and never see their employee data.'}
+                      ? 'يصبح هذا الشخص مالك مساحة العمل — مسؤول العميل الذي يدير الشركة في Hazir. لا تتم إضافتك عضواً في مساحة العميل ولا ترى بيانات موظفيه.'
+                      : 'This person becomes the workspace Owner — the client admin who runs the business in Hazir. You are not added as a member of their workspace and never see their employee data.'}
                   </StateNotice>
                 </div>
               )}
@@ -867,8 +867,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                     </li>
                     <li>
                       {isArabic
-                        ? 'يسجل المسؤول الدخول إلى Shiftly ببريده وكلمة المرور المؤقتة.'
-                        : 'They sign in to Shiftly with their email and the temporary password.'}
+                        ? 'يسجل المسؤول الدخول إلى Hazir ببريده وكلمة المرور المؤقتة.'
+                        : 'They sign in to Hazir with their email and the temporary password.'}
                     </li>
                     <li>
                       {isArabic
@@ -882,9 +882,9 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   {isArabic
                     ? 'كان لدى ' +
                       createdResult.owner.email +
-                      ' حساب Shiftly مسبقاً، لذا لم تُنشأ كلمة مرور جديدة. أصبح الحساب مالكاً لمساحة العمل هذه ويسجل الدخول بكلمة مروره الحالية.'
+                      ' حساب Hazir مسبقاً، لذا لم تُنشأ كلمة مرور جديدة. أصبح الحساب مالكاً لمساحة العمل هذه ويسجل الدخول بكلمة مروره الحالية.'
                     : createdResult.owner.email +
-                      ' already had a Shiftly account, so no new password was created. The account is now Owner of this workspace and signs in with its existing password.'}
+                      ' already had a Hazir account, so no new password was created. The account is now Owner of this workspace and signs in with its existing password.'}
                 </StateNotice>
               )}
 

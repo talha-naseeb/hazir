@@ -113,7 +113,7 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
 
     expect(container.querySelector('input[type="email"]')).toBeTruthy();
     expect(container.querySelector('input[type="password"]')).toBeTruthy();
-    expect(container.textContent).toContain('Sign in to Shiftly');
+    expect(container.textContent).toContain('Sign in to Hazir');
 
     const indicator = () =>
       container.querySelector('[data-testid="auth-mode-indicator"]') as HTMLElement | null;
@@ -140,7 +140,7 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
     expect(createTab.className).toContain('text-white');
     expect(createTab.className).toContain('dark:text-[#041122]');
     expect(signInTab.className).toContain('text-ink-secondary');
-    expect(container.textContent).toContain('Create your Shiftly workspace');
+    expect(container.textContent).toContain('Create your Hazir workspace');
     expect(container.textContent).toContain('Company / Workspace');
     expect(container.querySelector('input[placeholder="e.g. Sarah"]')).toBeTruthy();
     expect(container.querySelector('input[placeholder="e.g. Al-Qahtani"]')).toBeTruthy();
@@ -152,7 +152,7 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
     await renderScreen({ isArabic: true });
 
     expect(container.textContent).toContain('01 الحضور');
-    expect(container.textContent).toContain('تسجيل الدخول إلى Shiftly');
+    expect(container.textContent).toContain('تسجيل الدخول إلى Hazir');
 
     const createTab = container.querySelector(
       'button[role="tab"]:nth-of-type(2)',

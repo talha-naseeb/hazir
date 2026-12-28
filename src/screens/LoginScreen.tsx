@@ -158,7 +158,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Central Brand Presentation: Shiftly Dual Shift Pulse Logo */}
+        {/* Central Brand Presentation: Hazir Dual Shift Pulse Logo */}
         <View style={styles.brandHero}>
           <ShiftlyLogo
             colors={colors}
@@ -504,7 +504,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         {/* Footer info */}
         <View style={styles.footerWrap}>
           <Text style={[styles.footerText, { color: colors.textMuted }]}>
-            {isRTL ? 'Shiftly • الحضور الذكي وإدارة فرق العمل' : 'Shiftly • Smart Attendance'}
+            {isRTL ? 'Hazir • الحضور الذكي وإدارة فرق العمل' : 'Hazir • Smart Attendance'}
           </Text>
           <Text style={[styles.footerSubText, { color: colors.textMuted }]}>
             {isRTL ? 'محمي بتشفير الجلسات المتقدم' : 'Secured by advanced session encryption'}

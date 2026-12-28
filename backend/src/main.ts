@@ -51,9 +51,9 @@ async function bootstrap() {
   }
   if (swaggerEnabled) {
     const config = new DocumentBuilder()
-      .setTitle('Shiftly Enterprise API')
+      .setTitle('Hazir Enterprise API')
       .setDescription(
-        'Shiftly Backend REST Services: 4-Tier RBAC, 6-Layer Anti-Spoofing Attendance, Saudi Labor Law Leaves, and GOSI Payroll.',
+        'Hazir Backend REST Services: 4-Tier RBAC, 6-Layer Anti-Spoofing Attendance, Saudi Labor Law Leaves, and GOSI Payroll.',
       )
       .setVersion('1.0.0')
       .addBearerAuth(
@@ -71,7 +71,7 @@ async function bootstrap() {
 
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document, {
-      customSiteTitle: 'Shiftly API Documentation',
+      customSiteTitle: 'Hazir API Documentation',
     });
   }
 

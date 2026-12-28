@@ -156,7 +156,7 @@ const RIYADH_HQ = MACQUIRES_BRANCHES[0];
 describeSuite(
   'Sprint 1 & 4: Official Macquires Design System & Bilingual RTL Rules',
   () => {
-    itCase('TC-1.1: Enforces exact Shiftly Web-Admin unified hex palette tokens', () => {
+    itCase('TC-1.1: Enforces exact Hazir Web-Admin unified hex palette tokens', () => {
       assertEqual(SHIFTLY_PALETTE.brand600, '#0F3460');
       assertEqual(SHIFTLY_PALETTE.brand500, '#0284C7');
       assertEqual(SHIFTLY_PALETTE.brand400, '#38BDF8');
@@ -694,7 +694,7 @@ describeSuite(
   'Sprint 7: Official MacqHR Concept A ("People + M Crown") Logo Specification',
   () => {
     itCase(
-      'TC-7.1: Enforces Concept A ("People + M Crown") unified Shiftly brand colors in Light & Dark modes',
+      'TC-7.1: Enforces Concept A ("People + M Crown") unified Hazir brand colors in Light & Dark modes',
       () => {
         const lightSpec = getMacqLogoSpec(false);
         const darkSpec = getMacqLogoSpec(true);
@@ -723,7 +723,7 @@ describeSuite(
     );
 
     itCase(
-      'TC-SH.1: Enforces Kinetic Ribbons ("S" Mark) unified Shiftly Web-Admin brand palette and concept ID',
+      'TC-SH.1: Enforces Kinetic Ribbons ("S" Mark) unified Hazir Web-Admin brand palette and concept ID',
       () => {
         const lightSpec = getShiftlyLogoSpec(false);
         const darkSpec = getShiftlyLogoSpec(true);

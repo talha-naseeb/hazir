@@ -274,7 +274,7 @@ export class AuthService {
         ipAddress: meta.ipAddress,
       });
       throw new ForbiddenException(
-        'This account is not authorized to access the Shiftly administration console.',
+        'This account is not authorized to access the Hazir administration console.',
       );
     }
     const tokens = await this.establishSession(user, meta);
@@ -652,8 +652,8 @@ export class AuthService {
             type: 'SYSTEM', // NotificationType has no SECURITY value; this create silently failed before R1
             title: 'Password Reset Requested',
             titleAr: 'طلب إعادة تعيين كلمة المرور',
-            body: 'A password reset link was requested for your Shiftly account (valid for 15 minutes).',
-            bodyAr: 'تم طلب رابط إعادة تعيين كلمة المرور لحسابك في شفتلي (صالح لمدة 15 دقيقة).',
+            body: 'A password reset link was requested for your Hazir account (valid for 15 minutes).',
+            bodyAr: 'تم طلب رابط إعادة تعيين كلمة المرور لحسابك في حاضر (صالح لمدة 15 دقيقة).',
             dataJson: { action: 'FORGOT_PASSWORD' },
           },
         });

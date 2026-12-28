@@ -1063,7 +1063,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setSidebarOpen(true)}
-            accessibilityLabel="Open Shiftly Sidebar and Profile Settings"
+            accessibilityLabel="Open Hazir Sidebar and Profile Settings"
           >
             <ShiftlyLogo colors={colors} size="md" showWordmark={false} />
           </TouchableOpacity>

@@ -109,11 +109,11 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
       titleAr: 'بيانات التطبيق',
       guideEn:
         ssoProvider === 'GOOGLE'
-          ? 'In the Google Cloud Console, create an OAuth client for Shiftly and paste its Client ID below. Tenant ID is a Microsoft concept — leave it empty for Google.'
+          ? 'In the Google Cloud Console, create an OAuth client for Hazir and paste its Client ID below. Tenant ID is a Microsoft concept — leave it empty for Google.'
           : 'In the Microsoft Entra admin centre, open your app registration and copy the Directory (tenant) ID and the Application (client) ID into the fields below.',
       guideAr:
         ssoProvider === 'GOOGLE'
-          ? 'في وحدة تحكم Google Cloud، أنشئ عميل OAuth لـ Shiftly والصق معرّف العميل بالأسفل. معرّف المستأجر خاص بـ Microsoft — اتركه فارغاً لـ Google.'
+          ? 'في وحدة تحكم Google Cloud، أنشئ عميل OAuth لـ Hazir والصق معرّف العميل بالأسفل. معرّف المستأجر خاص بـ Microsoft — اتركه فارغاً لـ Google.'
           : 'في مركز إدارة Microsoft Entra، افتح تسجيل التطبيق وانسخ معرّف الدليل (المستأجر) ومعرّف التطبيق (العميل) إلى الحقول بالأسفل.',
       done: credentialsDone,
     },
@@ -130,9 +130,9 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
       titleEn: 'Group mapping',
       titleAr: 'ربط المجموعات',
       guideEn:
-        'Add one row per identity-provider group below: the group ID and name, and the Shiftly role its members receive when they sign in.',
+        'Add one row per identity-provider group below: the group ID and name, and the Hazir role its members receive when they sign in.',
       guideAr:
-        'أضف صفاً لكل مجموعة لدى مزود الهوية بالأسفل: معرّف المجموعة واسمها، ودور Shiftly الذي يحصل عليه أعضاؤها عند تسجيل الدخول.',
+        'أضف صفاً لكل مجموعة لدى مزود الهوية بالأسفل: معرّف المجموعة واسمها، ودور Hazir الذي يحصل عليه أعضاؤها عند تسجيل الدخول.',
       done: groupRows.some(
         (row) => row.providerGroupId.trim().length > 0 && row.providerGroupName.trim().length > 0,
       ),

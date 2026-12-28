@@ -113,7 +113,7 @@ export const ExecutiveSidebarDrawer: React.FC<ExecutiveSidebarDrawerProps> = ({
 
   const activePreset = getAvatarPresetById(profile.avatarPresetId);
 
-  // Uses unified Shiftly Web-Admin surfaces (#FFFFFF light, #11161B dark)
+  // Uses unified Hazir Web-Admin surfaces (#FFFFFF light, #11161B dark)
   const drawerBackground = colors.surface;
   const signOutPillBg = colors.surfaceSubtle;
 

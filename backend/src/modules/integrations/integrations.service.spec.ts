@@ -94,7 +94,7 @@ describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
         { eventType: 'CLIENT_ADMIN_WELCOME_EMAIL', resourceId: 'owner-1' },
         {
           to: 'owner@clientco.sa',
-          subject: 'Welcome to Shiftly',
+          subject: 'Welcome to Hazir',
           message: 'Plain text body',
           html: '<p>HTML body</p>',
           employeeId: 'emp-9',
@@ -111,7 +111,7 @@ describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
       expect(JSON.parse(init.body as string)).toEqual({
         from: 'onboarding@resend.dev',
         to: 'owner@clientco.sa',
-        subject: 'Welcome to Shiftly',
+        subject: 'Welcome to Hazir',
         text: 'Plain text body',
         html: '<p>HTML body</p>',
       });

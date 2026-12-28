@@ -26,7 +26,7 @@ export class PlatformWorkspacesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List all client workspaces for the Shiftly platform operator' })
+  @ApiOperation({ summary: 'List all client workspaces for the Hazir platform operator' })
   listAll(
     @Query('search') search?: string,
     @Query('status') status?: WorkspaceStatus,

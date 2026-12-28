@@ -165,7 +165,7 @@ function getApiMessage(error: unknown): string {
     }
     return text;
   }
-  return 'Unable to reach the Shiftly API. Check that the backend is running.';
+  return 'Unable to reach the Hazir API. Check that the backend is running.';
 }
 
 function assertAdminUser(

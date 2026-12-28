@@ -114,7 +114,7 @@ export const CopilotModal: React.FC<CopilotModalProps> = ({
             className="text-brand-600 dark:text-brand-400"
           />
           <span>
-            {isArabic ? 'مساعد الموارد البشرية الذكي (Shiftly)' : 'Shiftly AI Copilot'}
+            {isArabic ? 'مساعد الموارد البشرية الذكي (Hazir)' : 'Hazir AI Copilot'}
           </span>
         </span>
       }

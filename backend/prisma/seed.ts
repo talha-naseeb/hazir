@@ -17,7 +17,7 @@ async function main() {
     throw new Error('Refusing to seed development fixtures in production.');
   }
 
-  console.log('🌱 Seeding clean Shiftly Platform Admin...');
+  console.log('🌱 Seeding clean Hazir Platform Admin...');
 
   const email = (process.env.SHIFTLY_ADMIN_EMAIL || 'admin@shiftly.app').trim().toLowerCase();
   const password = process.env.SHIFTLY_ADMIN_PASSWORD || 'ShiftlyAdmin123!';
@@ -48,10 +48,10 @@ async function main() {
       basicSalarySar: 0,
       housingAllowanceSar: 0,
       transportAllowanceSar: 0,
-      firstName: 'Shiftly',
+      firstName: 'Hazir',
       lastName: 'Admin',
-      fullName: 'Shiftly Admin',
-      fullNameAr: 'مدير Shiftly',
+      fullName: 'Hazir Admin',
+      fullNameAr: 'مدير Hazir',
       jobTitle: 'Platform Owner',
       titleAr: 'مالك المنصة',
       department: 'Platform Administration',
@@ -65,14 +65,14 @@ async function main() {
   const workspace = await prisma.workspace.upsert({
     where: { slug: 'shiftly' },
     update: {
-      name: 'Shiftly',
+      name: 'Hazir',
       status: WorkspaceStatus.ACTIVE,
       planCode: WorkspacePlanCode.ENTERPRISE,
     },
     create: {
       type: WorkspaceType.BUSINESS,
-      name: 'Shiftly',
-      nameAr: 'شفتلي',
+      name: 'Hazir',
+      nameAr: 'حاضر',
       slug: 'shiftly',
       country: 'SA',
       timezone: 'Asia/Riyadh',

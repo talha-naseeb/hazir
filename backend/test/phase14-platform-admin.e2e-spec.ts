@@ -375,7 +375,7 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       .send({ name: 'Blocked Ent', planCode: 'ENTERPRISE', seatsPurchased: 10000 })
       .expect(403);
     expect(entRes.body.message).toBe(
-      'Plan and seat allocations are managed by the Shiftly platform operator.',
+      'Plan and seat allocations are managed by the Hazir platform operator.',
     );
 
     const growthRes = await request(app.getHttpServer())
@@ -384,7 +384,7 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       .send({ name: 'Blocked Growth', planCode: 'BUSINESS_GROWTH' })
       .expect(403);
     expect(growthRes.body.message).toBe(
-      'Plan and seat allocations are managed by the Shiftly platform operator.',
+      'Plan and seat allocations are managed by the Hazir platform operator.',
     );
 
     const seatsRes = await request(app.getHttpServer())
@@ -393,7 +393,7 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       .send({ name: 'Blocked Seats', planCode: 'BUSINESS_STARTER', seatsPurchased: 11 })
       .expect(403);
     expect(seatsRes.body.message).toBe(
-      'Plan and seat allocations are managed by the Shiftly platform operator.',
+      'Plan and seat allocations are managed by the Hazir platform operator.',
     );
 
     const allowedRes = await request(app.getHttpServer())

@@ -164,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
             setProfileOpen(false);
             setCopilotOpen(true);
           }}
-          title="Shiftly AI Copilot"
+          title="Hazir AI Copilot"
           className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-brand-600 dark:hover:text-brand-400 hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
         >
           <Sparkles size={15} aria-hidden="true" />

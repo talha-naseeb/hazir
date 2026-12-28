@@ -96,7 +96,7 @@ export const ShiftlyLogo: React.FC<ShiftlyLogoProps> = ({
                 },
               ]}
             >
-              Shiftly
+              Hazir
             </Text>
           </View>
           {showSubtitle && (

@@ -14,8 +14,8 @@ export interface AvatarPreset {
 export const AVATAR_PRESETS: readonly AvatarPreset[] = [
   {
     id: 'navy',
-    labelEn: 'Shiftly Teal',
-    labelAr: 'تيل شيفتلي',
+    labelEn: 'Hazir Teal',
+    labelAr: 'تيل حاضر',
     backgroundColor: SHIFTLY_PALETTE.brand600,
     ringColor: SHIFTLY_PALETTE.brandTeal,
   },
@@ -42,8 +42,8 @@ export const AVATAR_PRESETS: readonly AvatarPreset[] = [
   },
   {
     id: 'dark',
-    labelEn: 'Shiftly Navy',
-    labelAr: 'كحلي شيفتلي',
+    labelEn: 'Hazir Navy',
+    labelAr: 'كحلي حاضر',
     backgroundColor: SHIFTLY_PALETTE.brandNavy,
     ringColor: SHIFTLY_PALETTE.brandTeal,
   },

@@ -68,7 +68,7 @@ export function createSwaggerBasicAuthMiddleware(
       }
     }
     if (!authorized) {
-      res.setHeader('WWW-Authenticate', 'Basic realm="Shiftly API Docs"');
+      res.setHeader('WWW-Authenticate', 'Basic realm="Hazir API Docs"');
       res.status(401).json({
         statusCode: 401,
         error: 'Unauthorized',

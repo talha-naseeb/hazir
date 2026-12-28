@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { AuthenticatedUser } from '../decorators/current-user.decorator';
 
 /**
- * Restricts platform control-plane routes to Shiftly operators (User.isPlatformAdmin),
+ * Restricts platform control-plane routes to Hazir operators (User.isPlatformAdmin),
  * keeping tenant workspace OWNER / SUPER_ADMIN accounts isolated to their own company.
  */
 @Injectable()

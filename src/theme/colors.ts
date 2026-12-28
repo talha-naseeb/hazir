@@ -1,5 +1,5 @@
 /**
- * Official Shiftly Design System — Single Source of Truth
+ * Official Hazir Design System — Single Source of Truth
  * Mirrors web-admin/src/index.css and web-admin/tailwind.config.js so mobile
  * and web admin share identical Arctic Ice & Midnight Navy light/dark tokens.
  */
@@ -41,7 +41,7 @@ export const SHIFTLY_PALETTE = {
 } as const;
 
 /**
- * Legacy compatibility alias mapped to the unified Shiftly Web-Admin palette
+ * Legacy compatibility alias mapped to the unified Hazir Web-Admin palette
  * (mirrors web-admin tailwind.config.js `macq.*` aliases).
  */
 export const MACQUIRES_PALETTE = {

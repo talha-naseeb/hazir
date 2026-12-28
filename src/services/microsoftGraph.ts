@@ -102,7 +102,7 @@ export function resolveTeamsPresenceFromAttendance(params: {
     return {
       availability: 'Offline',
       activity: 'OutOfOffice',
-      statusMessage: 'Out of Office • Approved Leave via Shiftly',
+      statusMessage: 'Out of Office • Approved Leave via Hazir',
       lastSyncedIso: nowIso,
     };
   }
@@ -111,7 +111,7 @@ export function resolveTeamsPresenceFromAttendance(params: {
     return {
       availability: 'Away',
       activity: 'OffWork',
-      statusMessage: 'Shift Completed • Checked out via Shiftly',
+      statusMessage: 'Shift Completed • Checked out via Hazir',
       lastSyncedIso: nowIso,
     };
   }
@@ -120,7 +120,7 @@ export function resolveTeamsPresenceFromAttendance(params: {
     return {
       availability: 'BeRightBack',
       activity: 'BeRightBack',
-      statusMessage: 'On Break • Shiftly Attendance',
+      statusMessage: 'On Break • Hazir Attendance',
       lastSyncedIso: nowIso,
     };
   }
@@ -128,7 +128,7 @@ export function resolveTeamsPresenceFromAttendance(params: {
   return {
     availability: 'Available',
     activity: 'Available',
-    statusMessage: 'In Office • Verified at Riyadh HQ via Shiftly',
+    statusMessage: 'In Office • Verified at Riyadh HQ via Hazir',
     lastSyncedIso: nowIso,
   };
 }
@@ -173,7 +173,7 @@ export function buildTeamsApprovalAdaptiveCard(request: {
               type: 'TextBlock',
               size: 'Medium',
               weight: 'Bolder',
-              text: `Shiftly Approval: ${request.headline}`,
+              text: `Hazir Approval: ${request.headline}`,
             },
             {
               type: 'FactSet',
@@ -183,16 +183,16 @@ export function buildTeamsApprovalAdaptiveCard(request: {
           actions: [
             {
               type: 'Action.Http',
-              title: 'Approve in Shiftly',
+              title: 'Approve in Hazir',
               method: 'POST',
-              url: `https://api.shiftly.app/v1/approvals/${request.id}/decision`,
+              url: `https://api.hazir.online/v1/approvals/${request.id}/decision`,
               body: JSON.stringify({ decision: 'Approved', source: 'MS_TEAMS' }),
             },
             {
               type: 'Action.Http',
               title: 'Reject',
               method: 'POST',
-              url: `https://api.shiftly.app/v1/approvals/${request.id}/decision`,
+              url: `https://api.hazir.online/v1/approvals/${request.id}/decision`,
               body: JSON.stringify({ decision: 'Rejected', source: 'MS_TEAMS' }),
             },
           ],
@@ -221,12 +221,12 @@ export function createOutlookLeaveCalendarEvent(params: {
 
   return {
     id: `ms-cal-${Date.now()}`,
-    subject: `[Shiftly OOF] ${params.employeeName} — ${params.leaveType}`,
+    subject: `[Hazir OOF] ${params.employeeName} — ${params.leaveType}`,
     startIso: `${year}-${month}-${startDay}T08:00:00+03:00`,
     endIso: `${year}-${month}-${endDay}T17:00:00+03:00`,
     showAs: 'oof',
     isAllDay: true,
-    categories: ['Shiftly Leave', params.leaveType],
+    categories: ['Hazir Leave', params.leaveType],
     syncedToExchange: true,
   };
 }

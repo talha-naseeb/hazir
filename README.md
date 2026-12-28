@@ -1,6 +1,6 @@
-# MacqHR — Employee Self-Service & HR Management
+# Hazir — Employee Self-Service & HR Management
 
-MacqHR is a bilingual (English / Arabic) employee self-service platform for Macquires. It includes a React Native mobile app, a NestJS/PostgreSQL API, and a React web administration console.
+Hazir (حاضر) is a bilingual (English / Arabic) employee self-service platform for Macquires. It includes a React Native mobile app, a NestJS/PostgreSQL API, and a React web administration console.
 
 **Status**: Product Phases 1–5 are implemented as a working prototype; **Phase 6 foundation work is implemented and awaiting G1 sign-off**. The system is **not production-ready** yet. Attendance integrity, two-stage approvals, admin completion, payroll runs, and release work are scheduled in delivery Phases 7–11.
 

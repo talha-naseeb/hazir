@@ -10,7 +10,7 @@ interface ShiftlyIceNavyMarkProps {
   className?: string;
 }
 
-/** Shiftly Kinetic Ribbons "S" mark re-tinted in Arctic Ice & Deep Navy. */
+/** Hazir Kinetic Ribbons "S" mark re-tinted in Arctic Ice & Deep Navy. */
 export const ShiftlyIceNavyMark: React.FC<ShiftlyIceNavyMarkProps> = ({
   size = 'md',
   className,
@@ -106,7 +106,7 @@ const DECK_COPY: Record<'en' | 'ar', BilingualDeckData> = {
     nextLabel: 'Next slide',
     pauseLabel: 'Pause carousel',
     playLabel: 'Play carousel',
-    carouselLabel: 'Shiftly platform highlights',
+    carouselLabel: 'Hazir platform highlights',
     attendance: {
       tabLabel: '01 Attendance',
       title: 'Geofenced attendance verified in real time.',
@@ -169,7 +169,7 @@ const DECK_COPY: Record<'en' | 'ar', BilingualDeckData> = {
     nextLabel: 'الشريحة التالية',
     pauseLabel: 'إيقاف العرض مؤقتاً',
     playLabel: 'تشغيل العرض',
-    carouselLabel: 'مزايا منصة Shiftly',
+    carouselLabel: 'مزايا منصة Hazir',
     attendance: {
       tabLabel: '01 الحضور',
       title: 'حضور موثق بالنطاق الجغرافي في الوقت الفعلي.',
@@ -505,7 +505,7 @@ export const AuthDeckShowcase: React.FC<AuthDeckShowcaseProps> = ({ isArabic, is
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ShiftlyIceNavyMark size="md" />
-          <span className="text-sm font-bold text-white tracking-tight">Shiftly</span>
+          <span className="text-sm font-bold text-white tracking-tight">Hazir</span>
         </div>
         <span className="text-xs text-sky-200/80">{copy.hint}</span>
       </div>

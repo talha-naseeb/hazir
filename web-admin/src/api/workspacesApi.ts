@@ -112,7 +112,7 @@ function getWorkspaceApiError(error: unknown): string {
       ? message.join(', ')
       : message || 'The workspace request could not be completed.';
   }
-  return 'Unable to reach the Shiftly API.';
+  return 'Unable to reach the Hazir API.';
 }
 
 export function resolveAdminRoleFromMembership(

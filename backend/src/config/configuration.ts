@@ -174,7 +174,7 @@ export default (): AppConfig => {
     email: {
       webhookUrl: process.env.EMAIL_WEBHOOK_URL || '',
       apiKey: process.env.EMAIL_API_KEY || '',
-      from: process.env.EMAIL_FROM || 'no-reply@shiftly.app',
+      from: process.env.EMAIL_FROM || 'no-reply@hazir.online',
     },
     // Phase B: device enrolment secrets are stored encrypted with this KEK, and a
     // punch signature is only accepted inside the skew window.

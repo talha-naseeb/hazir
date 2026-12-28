@@ -59,13 +59,13 @@ describe('email-templates', () => {
       email: 'maha@alnoor-tech.test',
       temporaryPassword: 'TempReset123!',
     });
-    expect(rendered.subject).toBe('Shiftly — Your Password Has Been Reset by HR');
+    expect(rendered.subject).toBe('Hazir — Your Password Has Been Reset by HR');
     expect(rendered.message).toBe(
-      'Your Shiftly account password has been reset.\n\nTemporary password: TempReset123!\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.',
+      'Your Hazir account password has been reset.\n\nTemporary password: TempReset123!\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.',
     );
     expect(rendered.html).toContain('Maha Alqahtani');
     expect(rendered.html).toContain('TempReset123!');
-    expect(rendered.html).toContain('Sign In to Shiftly');
+    expect(rendered.html).toContain('Sign In to Hazir');
   });
 
   it('degrades gracefully when optional name is missing', () => {
@@ -84,7 +84,7 @@ describe('email-templates', () => {
       message: 'Please upload a clear copy.\nThank you.',
       dueDateIso: '2027-01-15',
     });
-    expect(rendered.subject).toBe('Shiftly — HR Document Request: Iqama Copy');
+    expect(rendered.subject).toBe('Hazir — HR Document Request: Iqama Copy');
     expect(rendered.message).toBe('Please upload a clear copy.\nThank you.');
     expect(rendered.html).toContain('Iqama Copy');
     expect(rendered.html).toContain('2027-01-15');

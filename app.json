@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Shiftly",
+    "name": "Hazir",
     "slug": "shiftly",
     "version": "1.0.0",
     "scheme": "shiftly",
@@ -12,9 +12,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.macquires.shiftly",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Shiftly requires high-accuracy GPS location to verify your presence inside the office geofence when clocking in or out.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Shiftly uses geofence monitoring to support automatic attendance verification at company branches.",
-        "NSFaceIDUsageDescription": "Shiftly uses Face ID liveness authentication to secure your employee workspace and attendance punches."
+        "NSLocationWhenInUseUsageDescription": "Hazir requires high-accuracy GPS location to verify your presence inside the office geofence when clocking in or out.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Hazir uses geofence monitoring to support automatic attendance verification at company branches.",
+        "NSFaceIDUsageDescription": "Hazir uses Face ID liveness authentication to secure your employee workspace and attendance punches."
       }
     },
     "android": {
@@ -35,7 +35,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow Shiftly to verify your office geofence location during attendance."
+          "locationAlwaysAndWhenInUsePermission": "Allow Hazir to verify your office geofence location during attendance."
         }
       ],
       "expo-secure-store",

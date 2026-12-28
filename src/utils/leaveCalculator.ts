@@ -1,5 +1,5 @@
 /**
- * Client-side Working Days & Saudi Holiday Calculator for Shiftly Mobile App
+ * Client-side Working Days & Saudi Holiday Calculator for Hazir Mobile App
  * Mirrors backend leave-calculator.util.ts
  */
 

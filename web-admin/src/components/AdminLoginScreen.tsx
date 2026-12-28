@@ -262,7 +262,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
               <ShiftlyIceNavyMark size="lg" />
               <div className="flex flex-col min-w-0">
                 <span className="font-bold text-[15px] tracking-tight text-ink-primary leading-none">
-                  Shiftly
+                  Hazir
                 </span>
                 <span className="text-[11px] font-medium text-ink-muted mt-0.5 truncate">
                   {isArabic ? 'بوابة الإدارة' : 'Admin Console'}
@@ -325,8 +325,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             <h1 className="text-xl font-semibold tracking-tight text-ink-primary">
               {mode === 'register'
                 ? isArabic
-                  ? 'إنشاء مساحة عمل Shiftly'
-                  : 'Create your Shiftly workspace'
+                  ? 'إنشاء مساحة عمل Hazir'
+                  : 'Create your Hazir workspace'
                 : mode === 'forgot'
                   ? isArabic
                     ? 'استعادة كلمة المرور'
@@ -336,8 +336,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                       ? 'تعيين كلمة مرور جديدة'
                       : 'Set a new password'
                     : isArabic
-                      ? 'تسجيل الدخول إلى Shiftly'
-                      : 'Sign in to Shiftly'}
+                      ? 'تسجيل الدخول إلى Hazir'
+                      : 'Sign in to Hazir'}
             </h1>
             <p className="mt-1 text-xs text-ink-muted">
               {mode === 'register'
@@ -655,8 +655,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
         {/* Quiet Footer */}
         <footer className="w-full max-w-md mx-auto text-center text-[11px] text-ink-muted">
           {isArabic
-            ? 'Shiftly · جميع جلسات الإدارة محمية ومُسجلة'
-            : 'Shiftly · Audited HR & Attendance Console'}
+            ? 'Hazir · جميع جلسات الإدارة محمية ومُسجلة'
+            : 'Hazir · Audited HR & Attendance Console'}
         </footer>
       </div>
     </main>

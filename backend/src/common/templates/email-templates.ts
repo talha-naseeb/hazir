@@ -1,5 +1,5 @@
 /**
- * Shiftly transactional email templates.
+ * Hazir transactional email templates.
  *
  * One shared, email-safe shell (table layout, inline CSS only, no JS, no
  * external images/fonts) in the Arctic Ice & Midnight Navy brand palette
@@ -103,7 +103,7 @@ function wrapShiftlyEmail(params: {
       <td style="background-color:${PALETTE.headerNavy};background-image:linear-gradient(145deg,${PALETTE.headerNavyLight} 0%,${PALETTE.headerNavy} 65%,${PALETTE.headerNavyDeep} 100%);padding:20px 28px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">S</span>&nbsp;&nbsp;Shiftly</td>
+            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;"><span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:8px;color:${PALETTE.accent};font-size:15px;font-weight:800;vertical-align:middle;">H</span>&nbsp;&nbsp;Hazir</td>
             <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>
@@ -122,7 +122,7 @@ function wrapShiftlyEmail(params: {
     </tr>
     <tr>
       <td style="padding:16px 28px;background-color:${PALETTE.subtle};font-size:12px;color:${PALETTE.muted};text-align:center;">
-        ${footerNoteHtml}Sent by Shiftly · HR &amp; Workforce Platform · Automated notification — please do not reply
+        ${footerNoteHtml}Sent by Hazir · HR &amp; Workforce Platform · Automated notification — please do not reply
       </td>
     </tr>
   </table>
@@ -138,11 +138,11 @@ export function buildClientAdminWelcomeEmail(params: {
   temporaryPassword: string;
   loginUrl?: string;
 }): RenderedEmailTemplate {
-  const loginUrl = params.loginUrl || 'https://shiftly-admin-center.vercel.app/workspace/login';
-  const subject = `Welcome to Shiftly — ${params.workspaceName} Admin Account Ready`;
+  const loginUrl = params.loginUrl || 'https://app.hazir.online/workspace/login';
+  const subject = `Welcome to Hazir — ${params.workspaceName} Admin Account Ready`;
   const message =
     `Hello ${params.fullName},\n\n` +
-    `Your company workspace "${params.workspaceName}" (${params.workspaceSlug}) has been created on Shiftly.\n\n` +
+    `Your company workspace "${params.workspaceName}" (${params.workspaceSlug}) has been created on Hazir.\n\n` +
     `Admin Console: ${loginUrl}\n` +
     `Sign-in Email: ${params.email}\n` +
     `Temporary Password: ${params.temporaryPassword}\n\n` +
@@ -150,30 +150,30 @@ export function buildClientAdminWelcomeEmail(params: {
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">Hello <strong>${escapeHtml(params.fullName)}</strong>,</p>
-    <p style="margin:0 0 14px;">Your business workspace <strong>${escapeHtml(params.workspaceName)}</strong> (<code>${escapeHtml(params.workspaceSlug)}</code>) is live on Shiftly.</p>
+    <p style="margin:0 0 14px;">Your business workspace <strong>${escapeHtml(params.workspaceName)}</strong> (<code>${escapeHtml(params.workspaceSlug)}</code>) is live on Hazir.</p>
     ${detailPanel(`
       <div><strong>Sign-in Email:</strong> ${escapeHtml(params.email)}</div>
       <div style="margin-top:6px;"><strong>Temporary Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
     `)}
-    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">For your security, Shiftly will require you to replace this temporary password on your first sign-in.</p>
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">For your security, Hazir will require you to replace this temporary password on your first sign-in.</p>
   `;
 
   const bodyHtmlAr = `
     <p style="margin:0 0 10px;">مرحباً <strong>${escapeHtml(params.fullName)}</strong>،</p>
-    <p style="margin:0 0 12px;">تم تفعيل مساحة عمل شركتكم <strong>${escapeHtml(params.workspaceName)}</strong> على منصة شفتلي. يرجى تسجيل الدخول باستخدام البريد الإلكتروني وكلمة المرور المؤقتة أعلاه وتعيين كلمة مرور جديدة فور الدخول الأول.</p>
+    <p style="margin:0 0 12px;">تم تفعيل مساحة عمل شركتكم <strong>${escapeHtml(params.workspaceName)}</strong> على منصة حاضر. يرجى تسجيل الدخول باستخدام البريد الإلكتروني وكلمة المرور المؤقتة أعلاه وتعيين كلمة مرور جديدة فور الدخول الأول.</p>
   `;
 
   return {
     subject,
     message,
     html: wrapShiftlyEmail({
-      preheader: `Your ${params.workspaceName} admin workspace is ready on Shiftly.`,
+      preheader: `Your ${params.workspaceName} admin workspace is ready on Hazir.`,
       badgeEn: 'Workspace Provisioned',
-      titleEn: `Welcome to Shiftly, ${params.workspaceName}`,
+      titleEn: `Welcome to Hazir, ${params.workspaceName}`,
       bodyHtmlEn,
       ctaLabelEn: 'Sign In to Admin Console',
       ctaUrl: loginUrl,
-      titleAr: 'مرحباً بك في شفتلي — تم تجهيز حساب شركتك',
+      titleAr: 'مرحباً بك في حاضر — تم تجهيز حساب شركتك',
       bodyHtmlAr,
       footerNote: params.workspaceName,
     }),
@@ -187,41 +187,41 @@ export function buildEmployeeWelcomeEmail(params: {
   temporaryPassword: string;
   loginUrl?: string;
 }): RenderedEmailTemplate {
-  const loginUrl = params.loginUrl || 'https://shiftly-admin-center.vercel.app';
-  const subject = `Welcome to Shiftly — Your Employee Account (${params.employeeId})`;
+  const loginUrl = params.loginUrl || 'https://app.hazir.online';
+  const subject = `Welcome to Hazir — Your Employee Account (${params.employeeId})`;
   const message =
     `Hello ${params.fullName},\n\n` +
-    `An employee account (${params.employeeId}) has been generated in your name on Shiftly.\n\n` +
+    `An employee account (${params.employeeId}) has been generated in your name on Hazir.\n\n` +
     `Sign-in Email: ${params.email}\n` +
     `Temporary Password: ${params.temporaryPassword}\n\n` +
-    `Sign in on the Shiftly Mobile App and choose your new personal password on first login.`;
+    `Sign in on the Hazir Mobile App and choose your new personal password on first login.`;
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">Hello <strong>${escapeHtml(params.fullName)}</strong>,</p>
-    <p style="margin:0 0 14px;">Your organization has created a Shiftly account in your name (Employee ID: <strong>${escapeHtml(params.employeeId)}</strong>).</p>
+    <p style="margin:0 0 14px;">Your organization has created a Hazir account in your name (Employee ID: <strong>${escapeHtml(params.employeeId)}</strong>).</p>
     ${detailPanel(`
       <div><strong>Work Email:</strong> ${escapeHtml(params.email)}</div>
       <div style="margin-top:6px;"><strong>Auto-Generated Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
     `)}
-    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Open the Shiftly Mobile App to sign in — you will be prompted to set your own private password right away.</p>
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Open the Hazir Mobile App to sign in — you will be prompted to set your own private password right away.</p>
   `;
 
   const bodyHtmlAr = `
     <p style="margin:0 0 10px;">مرحباً <strong>${escapeHtml(params.fullName)}</strong>،</p>
-    <p style="margin:0;">تم إنشاء حساب موظف باسمك على شفتلي (الرقم الوظيفي: <strong>${escapeHtml(params.employeeId)}</strong>). سجل الدخول عبر تطبيق شفتلي للجوال باستخدام كلمة المرور التلقائية أعلاه ثم قم بتغييرها فوراً.</p>
+    <p style="margin:0;">تم إنشاء حساب موظف باسمك على حاضر (الرقم الوظيفي: <strong>${escapeHtml(params.employeeId)}</strong>). سجل الدخول عبر تطبيق حاضر للجوال باستخدام كلمة المرور التلقائية أعلاه ثم قم بتغييرها فوراً.</p>
   `;
 
   return {
     subject,
     message,
     html: wrapShiftlyEmail({
-      preheader: `Your Shiftly employee account (${params.employeeId}) is ready.`,
+      preheader: `Your Hazir employee account (${params.employeeId}) is ready.`,
       badgeEn: 'Employee Onboarding',
-      titleEn: 'Your Shiftly Account Is Ready',
+      titleEn: 'Your Hazir Account Is Ready',
       bodyHtmlEn,
-      ctaLabelEn: 'Open Shiftly',
+      ctaLabelEn: 'Open Hazir',
       ctaUrl: loginUrl,
-      titleAr: 'تم إنشاء حسابك الوظيفي في شفتلي',
+      titleAr: 'تم إنشاء حسابك الوظيفي في حاضر',
       bodyHtmlAr,
     }),
   };
@@ -238,23 +238,23 @@ export function buildPasswordResetEmail(params: {
   resetBaseUrl?: string;
 }): RenderedEmailTemplate {
   const expires = params.expiresInMinutes ?? 15;
-  const baseUrl = params.resetBaseUrl || 'https://shiftly-admin-center.vercel.app/workspace/login';
+  const baseUrl = params.resetBaseUrl || 'https://app.hazir.online/workspace/login';
   const resetUrl = `${baseUrl}?resetToken=${encodeURIComponent(params.resetToken)}&email=${encodeURIComponent(params.email)}`;
   const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
-  const subject = 'Shiftly — Reset Your Password';
+  const subject = 'Hazir — Reset Your Password';
   const groupedCode = `${params.resetCode.slice(0, 3)} ${params.resetCode.slice(3)}`;
   const message =
     `${greeting}\n\n` +
     `We received a request to reset the password for ${params.email}.\n\n` +
     `Reset Link (valid for ${expires} minutes):\n${resetUrl}\n\n` +
-    `Resetting from the Shiftly Mobile App? Enter this code in the app:\n${groupedCode}\n\n` +
+    `Resetting from the Hazir Mobile App? Enter this code in the app:\n${groupedCode}\n\n` +
     `The code expires in ${expires} minutes. If you did not request this, you can safely ignore this email.`;
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
     <p style="margin:0 0 14px;">We received a password reset request for <strong>${escapeHtml(params.email)}</strong>. Click the button below within <strong>${expires} minutes</strong> to choose a new password:</p>
     ${detailPanel(`
-      <div style="color:${PALETTE.secondary};margin-bottom:6px;text-align:center;">Resetting from the Shiftly Mobile App? Enter this code in the app:</div>
+      <div style="color:${PALETTE.secondary};margin-bottom:6px;text-align:center;">Resetting from the Hazir Mobile App? Enter this code in the app:</div>
       <div style="text-align:center;font-size:32px;font-weight:800;letter-spacing:6px;color:${PALETTE.codeInk};">${escapeHtml(groupedCode)}</div>
       <div style="color:${PALETTE.muted};margin-top:6px;text-align:center;font-size:12px;">The code expires in ${expires} minutes.</div>
     `)}
@@ -269,9 +269,9 @@ export function buildPasswordResetEmail(params: {
     subject,
     message,
     html: wrapShiftlyEmail({
-      preheader: `Reset your Shiftly password (valid for ${expires} minutes).`,
+      preheader: `Reset your Hazir password (valid for ${expires} minutes).`,
       badgeEn: 'Password Recovery',
-      titleEn: 'Reset Your Shiftly Password',
+      titleEn: 'Reset Your Hazir Password',
       bodyHtmlEn,
       ctaLabelEn: 'Reset Password',
       ctaUrl: resetUrl,
@@ -291,14 +291,14 @@ export function buildEmployeePasswordResetEmail(params: {
   temporaryPassword: string;
   loginUrl?: string;
 }): RenderedEmailTemplate {
-  const loginUrl = params.loginUrl || 'https://shiftly-admin-center.vercel.app';
-  const subject = 'Shiftly — Your Password Has Been Reset by HR';
-  const message = `Your Shiftly account password has been reset.\n\nTemporary password: ${params.temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`;
+  const loginUrl = params.loginUrl || 'https://app.hazir.online';
+  const subject = 'Hazir — Your Password Has Been Reset by HR';
+  const message = `Your Hazir account password has been reset.\n\nTemporary password: ${params.temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`;
   const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
-    <p style="margin:0 0 14px;">Your Shiftly account password has been reset by HR for <strong>${escapeHtml(params.email)}</strong>. Use the temporary password below to sign in:</p>
+    <p style="margin:0 0 14px;">Your Hazir account password has been reset by HR for <strong>${escapeHtml(params.email)}</strong>. Use the temporary password below to sign in:</p>
     ${detailPanel(`
       <div><strong>Temporary Password:</strong> ${credentialCode(params.temporaryPassword)}</div>
     `)}
@@ -313,11 +313,11 @@ export function buildEmployeePasswordResetEmail(params: {
     subject,
     message,
     html: wrapShiftlyEmail({
-      preheader: 'Your Shiftly password was reset by HR — sign in with the temporary password.',
+      preheader: 'Your Hazir password was reset by HR — sign in with the temporary password.',
       badgeEn: 'Password Reset by HR',
       titleEn: 'Your Password Has Been Reset',
       bodyHtmlEn,
-      ctaLabelEn: 'Sign In to Shiftly',
+      ctaLabelEn: 'Sign In to Hazir',
       ctaUrl: loginUrl,
       titleAr: 'تمت إعادة تعيين كلمة المرور من قبل الموارد البشرية',
       bodyHtmlAr,
@@ -336,7 +336,7 @@ export function buildHrDocumentRequestEmail(params: {
   message: string;
   dueDateIso?: string | null;
 }): RenderedEmailTemplate {
-  const subject = `Shiftly — HR Document Request: ${params.documentType}`;
+  const subject = `Hazir — HR Document Request: ${params.documentType}`;
   const message = params.message;
   const dueHtml = params.dueDateIso
     ? `<div style="margin-top:6px;"><strong>Due Date:</strong> ${escapeHtml(params.dueDateIso)}</div>`
@@ -350,11 +350,11 @@ export function buildHrDocumentRequestEmail(params: {
       <div><strong>Document:</strong> ${escapeHtml(params.documentType)}</div>${dueHtml}
     `)}
     <p style="margin:0 0 14px;">${messageHtml}</p>
-    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Please upload the document in the Shiftly app, or contact your HR team if you need help.</p>
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Please upload the document in the Hazir app, or contact your HR team if you need help.</p>
   `;
 
   const bodyHtmlAr = `
-    <p style="margin:0;">طلبت الموارد البشرية المستند التالي منك: <strong>${escapeHtml(params.documentType)}</strong>. يرجى رفع المستند عبر تطبيق شفتلي أو التواصل مع فريق الموارد البشرية عند الحاجة.</p>
+    <p style="margin:0;">طلبت الموارد البشرية المستند التالي منك: <strong>${escapeHtml(params.documentType)}</strong>. يرجى رفع المستند عبر تطبيق حاضر أو التواصل مع فريق الموارد البشرية عند الحاجة.</p>
   `;
 
   return {

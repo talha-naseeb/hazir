@@ -252,8 +252,8 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
       {/* Quiet Footer */}
       <footer className="w-full max-w-5xl mx-auto text-center text-[11px] text-ink-muted">
         {isArabic
-          ? 'Shiftly · جميع جلسات الإدارة محمية ومُسجلة'
-          : 'Shiftly · Audited HR & Attendance Console'}
+          ? 'Hazir · جميع جلسات الإدارة محمية ومُسجلة'
+          : 'Hazir · Audited HR & Attendance Console'}
       </footer>
     </main>
   );

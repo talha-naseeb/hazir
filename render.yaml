@@ -37,7 +37,7 @@ services:
       - key: DEVICE_KEY_ENCRYPTION_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://shiftly-admin-center.vercel.app
+        value: https://app.hazir.online
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED

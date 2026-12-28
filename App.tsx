@@ -824,7 +824,7 @@ function MacqHRApp() {
         category,
         amountSar,
         description: title,
-        receiptUrl: `https://shiftly.app/receipts/${todayIso}`,
+        receiptUrl: `https://hazir.online/receipts/${todayIso}`,
       })
         .then(() => {
           showSuccess(lang === 'ar' ? 'تم إرسال المطالبة المالية.' : 'Expense claim submitted.');

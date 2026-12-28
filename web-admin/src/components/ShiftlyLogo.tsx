@@ -88,7 +88,7 @@ export const ShiftlyLogo: React.FC<ShiftlyLogoProps> = ({
               wordmarkClass,
             )}
           >
-            <span>Shiftly</span>
+            <span>Hazir</span>
             {badge && (
               <span className="text-[11px] font-medium text-ink-muted">
                 {badge}
