@@ -243,3 +243,23 @@ select:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes auth-splash-pulse {
+  0% { transform: scale(0.92); opacity: 0; }
+  45% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.auth-splash-mark { animation: auth-splash-pulse 0.9s ease-out both; }
+@keyframes auth-caption-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-caption-in { animation: auth-caption-in 0.45s ease-out both; }
+@keyframes auth-login-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-login-in { animation: auth-login-in 0.55s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-splash-mark, .auth-caption-in, .auth-login-in { animation: none; }
+}

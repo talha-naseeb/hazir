@@ -157,8 +157,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!session) {
-      const loginCanonical = LOGIN_PATH + window.location.search;
-      if (window.location.pathname + window.location.search !== loginCanonical) {
+      const isLoginRoute =
+        window.location.pathname === '/' || window.location.pathname === LOGIN_PATH;
+      if (!isLoginRoute) {
+        const loginCanonical = LOGIN_PATH + window.location.search;
         window.history.replaceState({ tab: 'login' }, '', loginCanonical);
       }
       return;

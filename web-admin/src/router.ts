@@ -2,6 +2,11 @@ import type { AdminTab } from './components/Sidebar';
 
 export const LOGIN_PATH = '/workspace/login';
 
+/** Root and the legacy workspace login path both render sign-in/sign-up. */
+export function isLoginPath(pathname: string): boolean {
+  return pathname === '/' || pathname === LOGIN_PATH;
+}
+
 const VALID_TABS: readonly AdminTab[] = [
   'overview',
   'attendance',

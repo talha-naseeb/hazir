@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOGIN_PATH, pathForTab, tabFromPath } from '../router';
+import { isLoginPath, LOGIN_PATH, pathForTab, tabFromPath } from '../router';
 
 describe('admin router helpers', () => {
   it('resolves valid route paths to their corresponding admin tab', () => {
@@ -23,6 +23,12 @@ describe('admin router helpers', () => {
     expect(tabFromPath('/workspace/login')).toBe('overview');
     expect(tabFromPath('')).toBe('overview');
     expect(tabFromPath('/unknown-route')).toBe('overview');
+  });
+
+  it('root and /workspace/login both render sign-in/sign-up', () => {
+    expect(isLoginPath('/')).toBe(true);
+    expect(isLoginPath('/workspace/login')).toBe(true);
+    expect(isLoginPath('/dashboard')).toBe(false);
   });
 
   it('formats canonical paths for each tab with or without a workspace slug', () => {

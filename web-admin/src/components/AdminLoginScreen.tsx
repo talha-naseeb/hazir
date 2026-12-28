@@ -14,6 +14,7 @@ import {
   discoverAdminAuth,
   registerAdminWorkspace,
 } from '../api/workspacesApi';
+import { AuthDeckMobileStrip, AuthDeckShowcase } from './AuthDeckShowcase';
 import { ShiftlyLogo } from './ShiftlyLogo';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
@@ -86,6 +87,22 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   const [workspaceName, setWorkspaceName] = useState('');
   const [discovery, setDiscovery] = useState<AuthDiscoveryResult | null>(null);
   const passwordId = useId();
+  const [splashPhase, setSplashPhase] = useState<'show' | 'fade' | 'gone'>(() =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'gone'
+      : 'show',
+  );
+
+  useEffect(() => {
+    if (splashPhase === 'gone') return;
+    const fadeTimer = window.setTimeout(() => setSplashPhase('fade'), 950);
+    const goneTimer = window.setTimeout(() => setSplashPhase('gone'), 1400);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(goneTimer);
+    };
+  }, [splashPhase]);
 
   const handleEmailBlur = async () => {
     if (mode !== 'login') return;
@@ -209,13 +226,33 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
         : '';
 
   return (
-    <main className="auth-ice-navy min-h-screen bg-surface-canvas flex flex-col transition-colors duration-200">
+    <main className="auth-ice-navy min-h-screen bg-surface-canvas grid grid-cols-1 lg:grid-cols-12 transition-colors duration-200">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
 
-      {/* Simple centered auth column */}
-      <div className="flex-1 w-full flex flex-col justify-between px-4 py-6 sm:px-8 bg-surface-canvas">
+      {splashPhase !== 'gone' && (
+        <div
+          data-testid="hazir-splash"
+          aria-hidden="true"
+          className={cn(
+            'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#07162B] text-white transition-opacity duration-500',
+            splashPhase === 'fade' ? 'opacity-0 pointer-events-none' : 'opacity-100',
+          )}
+        >
+          <img src="/hazir-mark.png" alt="" width={96} height={96} className="auth-splash-mark" />
+          <div className="text-3xl font-extrabold tracking-tight">
+            Hazir <span className="text-sky-300">حاضر</span>
+          </div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-200/80">
+            {isArabic ? 'الحضور الذكي' : 'Smart Attendance'}
+          </div>
+        </div>
+      )}
+
+      <AuthDeckShowcase isArabic={isArabic} isDark={isDark} />
+
+      <div className="lg:col-span-6 flex flex-col justify-between px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas auth-login-in">
         {/* Quiet Top-End Controls */}
-        <header className="w-full max-w-md mx-auto flex items-center justify-end gap-1">
+        <header className="w-full max-w-[440px] mx-auto flex items-center justify-end gap-1">
           {onToggleLanguage && (
             <button
               type="button"
@@ -243,7 +280,10 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           )}
         </header>
 
-        {/* Centered simple auth card */}
+        <div className="lg:hidden w-full max-w-[440px] mx-auto mt-4">
+          <AuthDeckMobileStrip isArabic={isArabic} />
+        </div>
+
         <div className="my-auto py-6 w-full max-w-[440px] mx-auto rounded-2xl border border-line bg-surface-card shadow-sm px-6 py-8 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <a
