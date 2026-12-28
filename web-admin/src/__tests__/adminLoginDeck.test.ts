@@ -5,7 +5,7 @@ import { AdminLoginScreen } from '../components/AdminLoginScreen';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
+describe('AdminLoginScreen simple login (no showcase slides)', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -35,77 +35,25 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
     });
   };
 
-  it('renders scoped .auth-ice-navy container and 3D deck without bottom counter or control buttons', async () => {
+  it('renders a simple centered login with no carousel/showcase slides', async () => {
     await renderScreen();
 
     const main = container.querySelector('main.auth-ice-navy');
     expect(main).toBeTruthy();
-
-    const carousel = container.querySelector('[aria-roledescription="carousel"]');
-    expect(carousel).toBeTruthy();
-    expect(carousel?.textContent).toContain('Geofenced attendance verified in real time.');
-
-    expect(carousel?.querySelector('[data-testid="deck-counter"]')).toBeNull();
-    expect(carousel?.querySelector('button[aria-label="Pause carousel"]')).toBeNull();
+    expect(container.querySelector('[aria-roledescription="carousel"]')).toBeNull();
+    expect(container.textContent).not.toContain('Geofenced attendance verified in real time.');
+    expect(container.querySelector('input[type="email"]')).toBeTruthy();
+    expect(container.querySelector('input[type="password"]')).toBeTruthy();
+    expect(container.textContent).toContain('Sign in to Hazir');
   });
 
-  it('cycles slides and updates caption when clicking a peeking deck card', async () => {
+  it('logo links to the main website https://hazir.online', async () => {
     await renderScreen();
 
-    const carousel = container.querySelector('[aria-roledescription="carousel"]')!;
-
-    const approvalsCard = carousel.querySelector(
-      '[role="button"][aria-label="03 Approvals"]',
-    ) as HTMLElement;
-    expect(approvalsCard).toBeTruthy();
-
-    await act(async () => {
-      approvalsCard.click();
-    });
-    expect(carousel.textContent).toContain('Approve leave & shift requests in two clicks.');
-
-    const attendanceCard = carousel.querySelector(
-      '[role="button"][aria-label="01 Attendance"]',
-    ) as HTMLElement;
-    await act(async () => {
-      attendanceCard.click();
-    });
-    expect(carousel.textContent).toContain('Geofenced attendance verified in real time.');
-  });
-
-  it('auto-advances slides every 3000ms even on hover and when clicking the front card', async () => {
-    vi.useFakeTimers();
-    try {
-      await renderScreen();
-
-      const carousel = container.querySelector('[aria-roledescription="carousel"]')!;
-      expect(carousel.textContent).toContain('Geofenced attendance verified in real time.');
-
-      // Hovering over the deck must not freeze automatic cycling
-      const deckWrap = carousel.querySelector('[aria-live="off"]') as HTMLElement;
-      deckWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-
-      await act(async () => {
-        vi.advanceTimersByTime(3000);
-      });
-      expect(carousel.textContent).toContain('WPS payroll & Nitaqat ratios always audit-ready.');
-
-      // Clicking the active front card advances to Slide 2, and auto-advance continues 3000ms later
-      const payrollCard = carousel.querySelector(
-        '[role="button"][aria-label="02 WPS Payroll"]',
-      ) as HTMLElement;
-      await act(async () => {
-        payrollCard.click();
-      });
-      expect(carousel.textContent).toContain('Approve leave & shift requests in two clicks.');
-
-      await act(async () => {
-        vi.advanceTimersByTime(3000);
-      });
-      expect(carousel.textContent).toContain('Ed25519 punch signing & Enterprise SSO.');
-    } finally {
-      vi.useRealTimers();
-    }
+    const logoLink = container.querySelector('a[href="https://hazir.online"]');
+    expect(logoLink).toBeTruthy();
+    expect(logoLink?.textContent).toContain('Hazir');
+    expect(logoLink?.querySelector('img[src="/hazir-mark.png"]')).toBeTruthy();
   });
 
   it('switches between Sign in and Create workspace with sliding indicator and name placeholders', async () => {
@@ -151,7 +99,6 @@ describe('AdminLoginScreen Ice & Navy 3D Stacked Deck', () => {
   it('renders Arabic copy, RTL sliding indicator, and Arabic placeholders when isArabic is true', async () => {
     await renderScreen({ isArabic: true });
 
-    expect(container.textContent).toContain('01 الحضور');
     expect(container.textContent).toContain('تسجيل الدخول إلى Hazir');
 
     const createTab = container.querySelector(

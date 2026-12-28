@@ -14,11 +14,7 @@ import {
   discoverAdminAuth,
   registerAdminWorkspace,
 } from '../api/workspacesApi';
-import {
-  AuthDeckMobileStrip,
-  AuthDeckShowcase,
-  HazirMark,
-} from './AuthDeckShowcase';
+import { ShiftlyLogo } from './ShiftlyLogo';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { StateNotice } from './ui/StateNotice';
@@ -213,14 +209,11 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
         : '';
 
   return (
-    <main className="auth-ice-navy min-h-screen bg-surface-canvas grid grid-cols-1 lg:grid-cols-12 transition-colors duration-200">
+    <main className="auth-ice-navy min-h-screen bg-surface-canvas flex flex-col transition-colors duration-200">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
 
-      {/* Left Column: 3D Stacked Card Deck Showcase (Ice & Deep Arctic Navy) */}
-      <AuthDeckShowcase isArabic={isArabic} isDark={isDark} />
-
-      {/* Right Column: Ice & Navy Auth Panel */}
-      <div className="lg:col-span-6 flex flex-col justify-between px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas">
+      {/* Simple centered auth column */}
+      <div className="flex-1 w-full flex flex-col justify-between px-4 py-6 sm:px-8 bg-surface-canvas">
         {/* Quiet Top-End Controls */}
         <header className="w-full max-w-md mx-auto flex items-center justify-end gap-1">
           {onToggleLanguage && (
@@ -250,25 +243,19 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           )}
         </header>
 
-        {/* Compact Mobile Carousel Summary (< lg) */}
-        <div className="lg:hidden w-full max-w-[400px] mx-auto mt-4">
-          <AuthDeckMobileStrip isArabic={isArabic} />
-        </div>
-
-        {/* Centered Auth Column */}
-        <div className="my-auto py-6 w-full max-w-[400px] mx-auto">
-          <div className="flex items-center justify-between gap-3 mb-6">
-            <div className="flex items-center gap-2.5">
-              <HazirMark size="lg" />
-              <div className="flex flex-col min-w-0">
-                <span className="font-bold text-[15px] tracking-tight text-ink-primary leading-none">
-                  Hazir
-                </span>
-                <span className="text-[11px] font-medium text-ink-muted mt-0.5 truncate">
-                  {isArabic ? 'بوابة الإدارة' : 'Admin Console'}
-                </span>
-              </div>
-            </div>
+        {/* Centered simple auth card */}
+        <div className="my-auto py-6 w-full max-w-[440px] mx-auto rounded-2xl border border-line bg-surface-card shadow-sm px-6 py-8 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <a
+              href="https://hazir.online"
+              aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
+              className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+            >
+              <ShiftlyLogo
+                size="lg"
+                subtitle={isArabic ? 'بوابة الإدارة' : 'Admin Console'}
+              />
+            </a>
 
             {(mode === 'login' || mode === 'register') && (
               <div

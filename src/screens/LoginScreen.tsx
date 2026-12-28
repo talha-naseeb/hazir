@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -158,14 +159,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Central Brand Presentation: Hazir Dual Shift Pulse Logo */}
+        {/* Simple brand header — logo opens the main website */}
         <View style={styles.brandHero}>
-          <ShiftlyLogo
-            colors={colors}
-            size="lg"
-            showWordmark={true}
-            showSubtitle={false}
-          />
+          <TouchableOpacity
+            onPress={() => void Linking.openURL('https://hazir.online')}
+            accessibilityRole="link"
+            accessibilityLabel="Hazir — main website"
+          >
+            <ShiftlyLogo
+              colors={colors}
+              size="lg"
+              showWordmark={true}
+              showSubtitle={false}
+            />
+          </TouchableOpacity>
           <Text
             style={[
               styles.welcomeTitle,
