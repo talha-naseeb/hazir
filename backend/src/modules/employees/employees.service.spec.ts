@@ -314,9 +314,9 @@ describe('EmployeesService pending approvals', () => {
 
 describe('EmployeesService password reset', () => {
   it('stores a bcrypt hash, clears lockout, and audits inside the transaction', async () => {
-    const { prisma, sessionService, audit, service } = buildService();
+    const { prisma, sessionService, audit, queue, service } = buildService();
     prisma.user.findUnique.mockResolvedValueOnce({ id: 'emp-2' });
-    prisma.user.findUniqueOrThrow.mockResolvedValue({ role: 'EMPLOYEE' });
+    prisma.user.findUniqueOrThrow.mockResolvedValue({ role: 'EMPLOYEE', email: 'emp2@macqhr.sa' });
     prisma.user.update.mockResolvedValue({ id: 'emp-2' });
 
     const result = await service.resetPassword('emp-2', hrActor, 'ws-1');
@@ -355,6 +355,18 @@ describe('EmployeesService password reset', () => {
     expect(JSON.stringify(audit.record.mock.calls[0][0].details)).not.toContain(
       result.temporaryPassword,
     );
+
+    // The reset email must carry a recipient or Resend delivery dead-letters.
+    expect(queue.enqueue).toHaveBeenCalledTimes(1);
+    const enqueueArg = queue.enqueue.mock.calls[0][0];
+    expect(enqueueArg).toMatchObject({
+      provider: 'EMAIL',
+      eventType: 'EMPLOYEE_PASSWORD_RESET_EMAIL',
+      resourceId: 'emp-2',
+    });
+    expect(enqueueArg.payloadJson.to).toBe('emp2@macqhr.sa');
+    expect(enqueueArg.payloadJson.subject).toBeDefined();
+    expect(enqueueArg.payloadJson.message).toContain(result.temporaryPassword);
 
     expect(sessionService.revokeAllForUser).toHaveBeenCalledWith('emp-2', 'ADMIN_REVOKE');
     // Sessions are revoked only once the transaction has committed.
@@ -395,7 +407,7 @@ describe('EmployeesService password reset', () => {
   it('lets a Super Admin reset another Super Admin password', async () => {
     const { prisma, sessionService, audit, service } = buildService();
     prisma.user.findUnique.mockResolvedValueOnce({ id: 'sa-2' });
-    prisma.user.findUniqueOrThrow.mockResolvedValue({ role: 'SUPER_ADMIN' });
+    prisma.user.findUniqueOrThrow.mockResolvedValue({ role: 'SUPER_ADMIN', email: 'sa2@macqhr.sa' });
     prisma.user.update.mockResolvedValue({ id: 'sa-2' });
 
     const result = await service.resetPassword('sa-2', { ...hrActor, role: 'SUPER_ADMIN' }, 'ws-1');

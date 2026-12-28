@@ -74,6 +74,9 @@ export interface AppConfig {
     // "no transport configured" — the handler then throws so the row backs off and
     // lands in DEAD instead of pretending the mail was sent.
     webhookUrl: string;
+    // Set EMAIL_API_KEY to send Resend-shaped requests (Bearer auth) to
+    // webhookUrl; empty keeps the legacy generic webhook payload.
+    apiKey: string;
     from: string;
   };
   saudiLabor: {
@@ -170,6 +173,7 @@ export default (): AppConfig => {
     },
     email: {
       webhookUrl: process.env.EMAIL_WEBHOOK_URL || '',
+      apiKey: process.env.EMAIL_API_KEY || '',
       from: process.env.EMAIL_FROM || 'no-reply@shiftly.app',
     },
     // Phase B: device enrolment secrets are stored encrypted with this KEK, and a

@@ -539,12 +539,21 @@ export class IntegrationsService {
    * Email transport seam. Without EMAIL_WEBHOOK_URL there is no mailer wired into
    * this deployment, so this throws rather than marking the row delivered: the
    * message retries, dead-letters, and shows up in the failed-jobs view.
+   *
+   * Two modes: with EMAIL_API_KEY set, sends a Resend-shaped request
+   * (Authorization: Bearer, {from,to,subject,text,html}) to EMAIL_WEBHOOK_URL
+   * (https://api.resend.com/emails). Without a key, POSTs the legacy generic
+   * webhook payload unchanged.
    */
   private async sendEmail(
     event: IntegrationOutboxEvent,
     payload: Record<string, unknown>,
   ): Promise<string> {
-    const email = this.config.get<{ webhookUrl?: string; from?: string }>('email');
+    const email = this.config.get<{
+      webhookUrl?: string;
+      apiKey?: string;
+      from?: string;
+    }>('email');
     const webhookUrl = email?.webhookUrl ?? '';
     if (!webhookUrl) {
       throw new Error(
@@ -552,18 +561,47 @@ export class IntegrationsService {
       );
     }
 
-    const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const apiKey = email?.apiKey ?? '';
+    const subject = payload.subject ?? event.eventType;
+    let headers: Record<string, string>;
+    let body: Record<string, unknown>;
+    if (apiKey) {
+      const to = typeof payload.to === 'string' ? payload.to : '';
+      if (!to) {
+        throw new Error(
+          `Email payload for ${event.eventType} has no recipient (payload.to); message not sent.`,
+        );
+      }
+      headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      };
+      body = {
+        from: email?.from,
+        to,
+        subject,
+        text: typeof payload.message === 'string' ? payload.message : '',
+      };
+      if (typeof payload.html === 'string' && payload.html) {
+        body.html = payload.html;
+      }
+    } else {
+      headers = { 'Content-Type': 'application/json' };
+      body = {
         from: email?.from,
         to: payload.to ?? null,
-        subject: payload.subject ?? event.eventType,
+        subject,
         employeeId: payload.employeeId ?? null,
         message: payload.message ?? '',
         html: payload.html ?? undefined,
         data: payload,
-      }),
+      };
+    }
+
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
       // R5: a hung webhook must fail the delivery (outbox retry/DEAD),
       // not stall a worker slot until stale-lock recovery.
       signal:
@@ -573,10 +611,18 @@ export class IntegrationsService {
           : undefined,
     });
     if (!res.ok) {
-      throw new Error(`Email transport returned HTTP ${res.status}`);
+      const detail = await res.text().catch(() => '');
+      throw new Error(
+        `Email transport returned HTTP ${res.status}${detail ? `: ${detail.slice(0, 500)}` : ''}`,
+      );
     }
-    const body = (await res.json().catch(() => null)) as { id?: string } | null;
-    return body?.id ?? `mail-${event.eventType.toLowerCase()}-${event.resourceId}`;
+    const responseBody = (await res.json().catch(() => null)) as {
+      id?: string;
+    } | null;
+    return (
+      responseBody?.id ??
+      `mail-${event.eventType.toLowerCase()}-${event.resourceId}`
+    );
   }
 
   /**

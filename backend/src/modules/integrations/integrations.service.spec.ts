@@ -64,6 +64,179 @@ describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
     }
   });
 
+  function buildEmailService(emailConfig: Record<string, unknown>) {
+    const prisma = {
+      integrationOutboxEvent: { findMany: jest.fn(), count: jest.fn() },
+    };
+    const config = { get: jest.fn().mockReturnValue(emailConfig) };
+    return new IntegrationsService(
+      prisma as any,
+      {} as any,
+      {} as any,
+      config as any,
+    );
+  }
+
+  it('Resend mode: Bearer auth + Resend-shaped body when EMAIL_API_KEY is set', async () => {
+    const service = buildEmailService({
+      webhookUrl: 'https://api.resend.com/emails',
+      apiKey: 're_test_placeholder',
+      from: 'onboarding@resend.dev',
+    });
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 're_123' }),
+    } as any);
+
+    try {
+      const id = await (service as any).sendEmail(
+        { eventType: 'CLIENT_ADMIN_WELCOME_EMAIL', resourceId: 'owner-1' },
+        {
+          to: 'owner@clientco.sa',
+          subject: 'Welcome to Shiftly',
+          message: 'Plain text body',
+          html: '<p>HTML body</p>',
+          employeeId: 'emp-9',
+        },
+      );
+      expect(id).toBe('re_123');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.resend.com/emails');
+      expect(init.headers).toEqual({
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer re_test_placeholder',
+      });
+      expect(JSON.parse(init.body as string)).toEqual({
+        from: 'onboarding@resend.dev',
+        to: 'owner@clientco.sa',
+        subject: 'Welcome to Shiftly',
+        text: 'Plain text body',
+        html: '<p>HTML body</p>',
+      });
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('Resend mode: omits html and falls back to eventType subject', async () => {
+    const service = buildEmailService({
+      webhookUrl: 'https://api.resend.com/emails',
+      apiKey: 're_test_placeholder',
+      from: 'onboarding@resend.dev',
+    });
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 're_456' }),
+    } as any);
+
+    try {
+      await (service as any).sendEmail(
+        { eventType: 'HR_DOCUMENT_REQUEST_EMAIL', resourceId: 'emp-2' },
+        { to: 'emp@clientco.sa', message: 'Please upload your Iqama.' },
+      );
+      const init = fetchSpy.mock.calls[0][1] as RequestInit;
+      const sent = JSON.parse(init.body as string);
+      expect(sent).toEqual({
+        from: 'onboarding@resend.dev',
+        to: 'emp@clientco.sa',
+        subject: 'HR_DOCUMENT_REQUEST_EMAIL',
+        text: 'Please upload your Iqama.',
+      });
+      expect(sent).not.toHaveProperty('html');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('Resend mode: refuses to send without a recipient, fetch never called', async () => {
+    const service = buildEmailService({
+      webhookUrl: 'https://api.resend.com/emails',
+      apiKey: 're_test_placeholder',
+      from: 'onboarding@resend.dev',
+    });
+    const fetchSpy = jest.spyOn(global, 'fetch');
+
+    try {
+      await expect(
+        (service as any).sendEmail(
+          { eventType: 'EMPLOYEE_PASSWORD_RESET_EMAIL', resourceId: 'emp-3' },
+          { subject: 'Reset', message: 'Temporary password: x' },
+        ),
+      ).rejects.toThrow(/no recipient/);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('legacy mode: no auth header, generic webhook payload when no API key', async () => {
+    const service = buildEmailService({
+      webhookUrl: 'https://mailer.example.test/hook',
+      from: 'noreply@shiftly.app',
+    });
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    } as any);
+    const payload = {
+      to: 'emp@clientco.sa',
+      subject: 'Welcome',
+      message: 'Hello',
+      html: '<p>Hello</p>',
+      employeeId: 'emp-1',
+    };
+
+    try {
+      const id = await (service as any).sendEmail(
+        { eventType: 'EMPLOYEE_WELCOME_EMAIL', resourceId: 'emp-1' },
+        payload,
+      );
+      expect(id).toBe('mail-employee_welcome_email-emp-1');
+      const init = fetchSpy.mock.calls[0][1] as RequestInit;
+      expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+      expect(JSON.parse(init.body as string)).toEqual({
+        from: 'noreply@shiftly.app',
+        to: 'emp@clientco.sa',
+        subject: 'Welcome',
+        employeeId: 'emp-1',
+        message: 'Hello',
+        html: '<p>Hello</p>',
+        data: payload,
+      });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('non-2xx still throws, with the provider error body included', async () => {
+    const service = buildEmailService({
+      webhookUrl: 'https://api.resend.com/emails',
+      apiKey: 're_test_placeholder',
+      from: 'onboarding@resend.dev',
+    });
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 422,
+      text: async () => '{"message":"Invalid `to` field"}',
+    } as any);
+
+    try {
+      await expect(
+        (service as any).sendEmail(
+          { eventType: 'EMPLOYEE_WELCOME_EMAIL', resourceId: 'emp-4' },
+          { to: 'not-an-email', subject: 'Welcome', message: 'Hello' },
+        ),
+      ).rejects.toThrow(/HTTP 422.*Invalid `to` field/);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('scopes the outbox list to the caller workspace', async () => {
     const { prisma, service } = buildService();
 

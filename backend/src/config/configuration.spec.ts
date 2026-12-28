@@ -105,6 +105,7 @@ describe('configuration', () => {
     process.env.QUEUE_BACKOFF_BASE_MS = '1000';
     process.env.QUEUE_STALE_LOCK_MS = '60000';
     process.env.EMAIL_WEBHOOK_URL = 'https://mail.example.test/send';
+    process.env.EMAIL_API_KEY = 're_test_placeholder';
     process.env.EMAIL_FROM = 'hr@shiftly.test';
 
     expect(configuration().queue).toEqual(
@@ -118,6 +119,7 @@ describe('configuration', () => {
     );
     expect(configuration().email).toEqual({
       webhookUrl: 'https://mail.example.test/send',
+      apiKey: 're_test_placeholder',
       from: 'hr@shiftly.test',
     });
   });

@@ -683,7 +683,7 @@ export class EmployeesService {
     await this.assertUserInWorkspace(id, wsId);
     const target = await this.prisma.user.findUniqueOrThrow({
       where: { id },
-      select: { role: true },
+      select: { role: true, email: true },
     });
     if (target.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Only a Super Admin can reset a Super Admin password.');
@@ -720,6 +720,7 @@ export class EmployeesService {
           eventType: 'EMPLOYEE_PASSWORD_RESET_EMAIL',
           resourceId: id,
           payloadJson: {
+            to: target.email,
             userId: id,
             workspaceId: wsId,
             subject: 'Shiftly — Your Password Has Been Reset by HR',
