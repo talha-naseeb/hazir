@@ -13,6 +13,7 @@ import { SessionService } from '../auth/session.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { OrganizationGuardService } from './organization-guard.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { lockWorkspaceRow } from '../workspaces/seat-consumption';
 import { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employees.dto';
 import {
   AdminEmployeeQueryDto,
@@ -302,9 +303,21 @@ export class EmployeesService {
     return { items, total, page, pageSize };
   }
 
-  private async assertWorkspaceSeatAvailable(workspaceId?: string) {
-    if (!workspaceId || !(this.prisma as any).workspace?.findUnique) return;
-    const ws = await (this.prisma as any).workspace.findUnique({
+  private async assertWorkspaceSeatAvailable(
+    workspaceId?: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db: any = tx ?? this.prisma;
+    if (!workspaceId || !db.workspace?.findUnique) return;
+    // R3: when called inside the consuming transaction, lock the
+    // workspace row first so the seat count cannot change between
+    // this check and the membership insert. The pre-transaction call
+    // remains as an early advisory check preserving error ordering;
+    // this in-transaction call is the authoritative one.
+    if (tx) {
+      await lockWorkspaceRow(tx, workspaceId);
+    }
+    const ws = await db.workspace.findUnique({
       where: { id: workspaceId },
       include: { subscription: true },
     });
@@ -324,7 +337,7 @@ export class EmployeesService {
     }
     const seatLimit = ws.subscription?.seatsPurchased;
     if (typeof seatLimit === 'number' && seatLimit > 0) {
-      const usedSeats = await (this.prisma as any).membership.count({
+      const usedSeats = await db.membership.count({
         where: { workspaceId, status: 'ACTIVE' },
       });
       if (usedSeats >= seatLimit) {
@@ -384,6 +397,7 @@ export class EmployeesService {
         ];
 
     const employee = await this.prisma.$transaction(async (tx) => {
+      await this.assertWorkspaceSeatAvailable(actor.workspaceId, tx);
       const created = await tx.user.create({
         data: {
           employeeId: dto.employeeId,
@@ -639,6 +653,7 @@ export class EmployeesService {
     await this.assertWorkspaceSeatAvailable(actor.workspaceId);
 
     await this.prisma.$transaction(async (tx) => {
+      await this.assertWorkspaceSeatAvailable(actor.workspaceId, tx);
       await tx.user.update({ where: { id }, data: { isActive: true } });
       await this.audit.record(
         {

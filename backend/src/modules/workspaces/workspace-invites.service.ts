@@ -16,6 +16,10 @@ import { AuditService } from '../../common/services/audit.service';
 import { CreateInviteDto } from './dto/workspaces.dto';
 import { WorkspaceMembersService } from './workspace-members.service';
 import { WorkspaceLifecycleService } from './workspace-lifecycle.service';
+import {
+  assertSeatAvailableForConsumption,
+  lockWorkspaceRow,
+} from './seat-consumption';
 
 const INVITE_TTL_DAYS = 14;
 
@@ -245,11 +249,21 @@ export class WorkspaceInvitesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // R3: serialize seat consumption for this workspace, then re-check
+      // the seat limit inside the transaction that activates the
+      // membership. Accepting an invite used to consume a seat with no
+      // check at all, so pending invites could all be accepted past the
+      // purchased seat count. An already ACTIVE/INVITED membership
+      // consumes no new seat and skips the check.
+      await lockWorkspaceRow(tx, invite.workspaceId);
       const existing = await tx.membership.findUnique({
         where: {
           workspaceId_userId: { workspaceId: invite.workspaceId, userId },
         },
       });
+      if (!existing || existing.status === MembershipStatus.SUSPENDED) {
+        await assertSeatAvailableForConsumption(tx, invite.workspaceId);
+      }
 
       const membership = existing
         ? await tx.membership.update({

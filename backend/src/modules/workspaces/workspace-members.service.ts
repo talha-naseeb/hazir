@@ -14,6 +14,10 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { UpdateMemberDto } from './dto/workspaces.dto';
 import {
+  assertSeatAvailableForConsumption,
+  lockWorkspaceRow,
+} from './seat-consumption';
+import {
   ListQueryOptions,
   resolveListPagination,
 } from '../../common/utils/pagination.util';
@@ -168,6 +172,24 @@ export class WorkspaceMembersService {
       (dto.status !== undefined && dto.status !== target.status);
 
     return this.prisma.$transaction(async (tx) => {
+      // R3: reactivating a SUSPENDED member consumes a seat. This path
+      // had no seat check at all; enforce it atomically under the
+      // workspace row lock, re-reading the status inside the
+      // transaction so a concurrent duplicate reactivation of the
+      // same member is not double-counted.
+      if (
+        dto.status === MembershipStatus.ACTIVE &&
+        target.status !== MembershipStatus.ACTIVE
+      ) {
+        await lockWorkspaceRow(tx, workspaceId);
+        const current = await tx.membership.findUnique({
+          where: { id: target.id },
+          select: { status: true },
+        });
+        if (current?.status === MembershipStatus.SUSPENDED) {
+          await assertSeatAvailableForConsumption(tx, workspaceId);
+        }
+      }
       const updated = await tx.membership.update({
         where: { id: target.id },
         data: {
