@@ -117,17 +117,26 @@ export class IntegrationsController {
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Retry a specific integration outbox event idempotently' })
-  async retryOutboxEvent(@Param('id') id: string) {
-    return this.integrationsService.executeOutboxDelivery(id, false);
+  @ApiOperation({ summary: 'Retry a specific integration outbox event idempotently (workspace-scoped)' })
+  async retryOutboxEvent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.integrationsService.executeOutboxDelivery(
+      id,
+      false,
+      this.outboxScope(user),
+    );
   }
 
   @Post('admin/retry-all')
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Retry all failed/pending integration outbox events' })
-  async retryAllFailed() {
-    return this.integrationsService.retryFailedOutboxEvents();
+  @ApiOperation({ summary: 'Retry failed/pending integration outbox events (workspace-scoped, bounded batch)' })
+  async retryAllFailed(@CurrentUser() user: AuthenticatedUser) {
+    return this.integrationsService.retryFailedOutboxEvents(
+      this.outboxScope(user),
+    );
   }
 }

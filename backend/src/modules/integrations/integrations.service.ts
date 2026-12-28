@@ -38,6 +38,9 @@ const DELIVERED_PROVIDERS: IntegrationProvider[] = [
 
 @Injectable()
 export class IntegrationsService {
+  /** R2: max events one retry-all call will attempt (oldest first). */
+  static readonly RETRY_ALL_BATCH_LIMIT = 100;
+
   private readonly logger = new Logger(IntegrationsService.name);
 
   constructor(
@@ -422,11 +425,21 @@ export class IntegrationsService {
   async executeOutboxDelivery(
     eventId: string,
     allowUpdateIfDelivered = false,
+    workspaceScope?: string | null,
   ) {
     const event = await this.prisma.integrationOutboxEvent.findUnique({
       where: { id: eventId },
     });
-    if (!event) {
+    // R2 tenant scoping, same semantics as listOutboxEvents/outboxScope:
+    // `undefined` = platform operator or internal system flow (unrestricted);
+    // a workspace id = tenant caller, own rows only; `null` = no workspace
+    // context, fail closed. Cross-tenant ids answer 404 so another
+    // workspace's event existence is never leaked.
+    if (
+      !event ||
+      (workspaceScope !== undefined &&
+        (workspaceScope === null || event.workspaceId !== workspaceScope))
+    ) {
       throw new NotFoundException(`Outbox event ${eventId} not found.`);
     }
 
@@ -623,10 +636,25 @@ export class IntegrationsService {
     return { pending, running, delivered, failed, dead };
   }
 
-  async retryFailedOutboxEvents() {
+  /**
+   * R2: retry-all is scoped exactly like the outbox list — `undefined` =
+   * platform operator (platform-wide), a workspace id = that tenant's rows
+   * only, `null` = no workspace context (fail closed, retries nothing).
+   * The scan is bounded to one batch, oldest first; repeated calls drain
+   * any remaining backlog batch by batch instead of loading every
+   * workspace's queue into one request.
+   */
+  async retryFailedOutboxEvents(workspaceScope?: string | null) {
+    if (workspaceScope === null) {
+      return { retriedCount: 0, deliveredCount: 0, results: [] };
+    }
     const failedEvents = await this.prisma.integrationOutboxEvent.findMany({
-      where: { status: { in: ['FAILED', 'PENDING', 'DEAD'] } },
+      where: {
+        status: { in: ['FAILED', 'PENDING', 'DEAD'] },
+        ...(workspaceScope ? { workspaceId: workspaceScope } : {}),
+      },
       orderBy: { runAt: 'asc' },
+      take: IntegrationsService.RETRY_ALL_BATCH_LIMIT,
     });
 
     const results = [];
@@ -635,7 +663,11 @@ export class IntegrationsService {
       const start =
         ev.status === 'DEAD' ? await this.queue.requeue(ev.id) : ev;
       if (!start) continue;
-      const res = await this.executeOutboxDelivery(start.id, false);
+      const res = await this.executeOutboxDelivery(
+        start.id,
+        false,
+        workspaceScope,
+      );
       results.push(res);
     }
 
