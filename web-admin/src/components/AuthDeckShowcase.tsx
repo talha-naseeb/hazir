@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
 import { cn } from './ui/cn';
-import { HazirSkyline } from './HazirSkyline';
 
 const SLIDE_COUNT = 4;
 const AUTO_ADVANCE_MS = 3800;
@@ -488,14 +487,22 @@ export const AuthDeckShowcase: React.FC<AuthDeckShowcaseProps> = ({ isArabic, is
           : 'radial-gradient(circle at 18% 14%, rgba(56, 189, 248, 0.16), transparent 46%), linear-gradient(155deg, #0E2B4E 0%, #07162B 78%)',
       }}
     >
-      {/* Gulf skyline / castle backdrop — same buildings as auth header */}
-      <HazirSkyline className="absolute bottom-0 start-0 w-full h-[240px] opacity-90" />
+      {/* AI Riyadh skyline photo backdrop (approved 2026-12-29) */}
+      <img
+        data-testid="hazir-skyline"
+        src="/riyadh-skyline-login.webp"
+        srcSet="/riyadh-skyline-login-960.webp 960w, /riyadh-skyline-login.webp 1440w"
+        sizes="50vw"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-[center_78%]"
+      />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[240px]"
+        className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(to top, rgba(4,12,24,0.55) 0%, rgba(4,12,24,0.18) 45%, transparent 100%)',
+            'linear-gradient(to bottom, rgba(4,12,24,0.82) 0%, rgba(4,12,24,0.52) 38%, rgba(4,12,24,0.38) 62%, rgba(4,12,24,0.88) 100%)',
         }}
       />
       {/* Top Bar */}
