@@ -48,10 +48,23 @@ describe('AdminLoginScreen Hazir carousel login', () => {
     expect(container.textContent).toContain('03 Approvals');
     expect(container.textContent).toContain('04 Security');
     expect(container.querySelector('[data-testid="auth-carousel-mobile"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="hazir-auth-header"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="auth-stacked-actions"]')).toBeTruthy();
+    expect(container.textContent).toContain('Continue with email');
+    expect(container.textContent).toContain('Create a workspace');
+    expect(container.textContent).not.toContain('Continue with Google');
+    expect(container.textContent).not.toContain('Continue with Apple');
+    expect(container.querySelector('a[href="https://hazir.online/en/privacy"]')).toBeTruthy();
+    expect(container.querySelector('a[href="https://hazir.online/en/terms"]')).toBeTruthy();
+    expect(container.querySelector('input[type="email"]')).toBeNull();
+    const continueBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Continue with email'),
+    ) as HTMLButtonElement;
+    await act(async () => { continueBtn.click(); });
     expect(container.querySelector('input[type="email"]')).toBeTruthy();
     expect(container.querySelector('input[type="password"]')).toBeTruthy();
     expect(container.textContent).toContain('Sign in to Hazir');
-    expect(container.textContent).toContain('Create workspace');
+    expect(container.textContent).toContain('Create one');
   });
 
   it('shows Hazir logo splash first on load', async () => {
@@ -71,37 +84,13 @@ describe('AdminLoginScreen Hazir carousel login', () => {
     expect(logoLink?.querySelector('img[src="/hazir-mark.png"]')).toBeTruthy();
   });
 
-  it('switches between Sign in and Create workspace with sliding indicator and name placeholders', async () => {
+  it('stacked actions expand email form and switch to Create workspace', async () => {
     await renderScreen();
-
-    expect(container.querySelector('input[type="email"]')).toBeTruthy();
-    expect(container.querySelector('input[type="password"]')).toBeTruthy();
     expect(container.textContent).toContain('Sign in to Hazir');
-
-    const indicator = () =>
-      container.querySelector('[data-testid="auth-mode-indicator"]') as HTMLElement | null;
-    expect(indicator()?.style.transform).toBe('translate3d(0, 0, 0)');
-    expect(indicator()?.className).toContain('bg-brand-600');
-    expect(indicator()?.className).toContain('dark:bg-brand-400');
-
-    const authTabs = container.querySelectorAll(
-      '[role="tablist"][aria-label="Authentication mode"] button[role="tab"]',
-    );
-    const signInTab = authTabs[0] as HTMLButtonElement;
-    const createTab = authTabs[1] as HTMLButtonElement;
-    expect(createTab).toBeTruthy();
-    expect(signInTab.className).toContain('text-white');
-    expect(signInTab.className).toContain('dark:text-[#041122]');
-    expect(createTab.className).toContain('text-ink-secondary');
-
-    await act(async () => {
-      createTab.click();
-    });
-
-    expect(indicator()?.style.transform).toBe('translate3d(100%, 0, 0)');
-    expect(createTab.className).toContain('text-white');
-    expect(createTab.className).toContain('dark:text-[#041122]');
-    expect(signInTab.className).toContain('text-ink-secondary');
+    const createBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Create a workspace'),
+    ) as HTMLButtonElement;
+    await act(async () => { createBtn.click(); });
     expect(container.textContent).toContain('Create your Hazir workspace');
     expect(container.textContent).toContain('Company / Workspace');
     expect(container.querySelector('input[placeholder="e.g. Sarah"]')).toBeTruthy();
@@ -110,20 +99,15 @@ describe('AdminLoginScreen Hazir carousel login', () => {
     expect(container.querySelector('input[type="password"]')).toBeTruthy();
   });
 
-  it('renders Arabic copy, RTL sliding indicator, and Arabic placeholders when isArabic is true', async () => {
+  it('renders Arabic stacked actions and placeholders when isArabic is true', async () => {
     await renderScreen({ isArabic: true });
-
     expect(container.textContent).toContain('تسجيل الدخول إلى Hazir');
-
-    const createTab = container.querySelectorAll(
-      '[role="tablist"] button[role="tab"]',
-    )[5] as HTMLButtonElement;
-    await act(async () => {
-      createTab.click();
-    });
-
-    const indicator = container.querySelector('[data-testid="auth-mode-indicator"]') as HTMLElement;
-    expect(indicator.style.transform).toBe('translate3d(-100%, 0, 0)');
+    expect(container.textContent).toContain('المتابعة بالبريد الإلكتروني');
+    expect(container.querySelector('a[href="https://hazir.online/ar/privacy"]')).toBeTruthy();
+    const createBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('إنشاء مساحة عمل جديدة'),
+    ) as HTMLButtonElement;
+    await act(async () => { createBtn.click(); });
     expect(container.querySelector('input[placeholder="مثال: سارة"]')).toBeTruthy();
     expect(container.querySelector('input[placeholder="مثال: القحطاني"]')).toBeTruthy();
   });

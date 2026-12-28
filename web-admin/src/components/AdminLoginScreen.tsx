@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Eye, EyeOff, Languages, Moon, Shield, Sun } from 'lucide-react';
+import { Building2, Eye, EyeOff, Languages, Mail, Moon, Shield, Sun } from 'lucide-react';
 import {
   ApiError,
   confirmPasswordResetApi,
@@ -86,6 +86,14 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   const [lastName, setLastName] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
   const [discovery, setDiscovery] = useState<AuthDiscoveryResult | null>(null);
+  const [emailExpanded, setEmailExpanded] = useState(Boolean(initialResetToken));
+  const [lastAuthMethod] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('hazir:last-auth-method');
+    } catch {
+      return null;
+    }
+  });
   const passwordId = useId();
   const [splashPhase, setSplashPhase] = useState<'show' | 'fade' | 'gone'>(() =>
     typeof window !== 'undefined' &&
@@ -157,6 +165,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             : 'Password reset complete. Sign in with your new password.',
         );
       } else if (mode === 'register') {
+        try { window.localStorage.setItem('hazir:last-auth-method', 'email'); } catch { /* ignore */ }
         onAuthenticated(
           await registerAdminWorkspace({
             email: email.trim(),
@@ -167,6 +176,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           }),
         );
       } else {
+        try { window.localStorage.setItem('hazir:last-auth-method', 'email'); } catch { /* ignore */ }
         onAuthenticated(await loginAdmin(email.trim(), password));
       }
     } catch (requestError) {
@@ -211,6 +221,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
     setError(null);
     setInfoNotice(null);
     setDiscovery(null);
+    setEmailExpanded(true);
     setMode(nextMode);
   };
 
@@ -284,12 +295,57 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           <AuthDeckMobileStrip isArabic={isArabic} />
         </div>
 
-        <div className="my-auto py-6 w-full max-w-[440px] mx-auto rounded-2xl border border-line bg-surface-card shadow-sm px-6 py-8 sm:px-8">
+        <div className="my-auto w-full max-w-[440px] mx-auto">
+          {/* Scenic Hazir header — Gulf skyline over navy, logo overlaid */}
+          <div
+            data-testid="hazir-auth-header"
+            className="relative overflow-hidden rounded-t-3xl bg-[#07162B] text-white px-6 pt-6 pb-14"
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 opacity-90"
+              style={{
+                background:
+                  'radial-gradient(circle at 82% 18%, rgba(125,211,252,0.5), transparent 34%), radial-gradient(circle at 12% 8%, rgba(56,189,248,0.35), transparent 42%), linear-gradient(160deg, #0E2B4E 0%, #07162B 62%, #040C18 100%)',
+              }}
+            />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 440 90"
+              preserveAspectRatio="none"
+              className="absolute bottom-0 start-0 w-full h-[74px]"
+            >
+              <path d="M0 90 L0 58 L28 58 L28 38 L44 38 L44 62 L70 62 L70 26 L86 14 L102 26 L102 64 L132 64 L132 44 L158 44 L158 68 L188 68 L188 30 L204 30 L212 12 L220 30 L236 30 L236 66 L268 66 L268 48 L296 48 L296 70 L326 70 L326 36 L344 36 L352 22 L360 36 L378 36 L378 64 L408 64 L408 52 L440 52 L440 90 Z" fill="rgba(4,12,24,0.72)" />
+              <path d="M0 90 L0 72 L60 72 L60 56 L120 56 L120 76 L210 76 L210 60 L300 60 L300 78 L380 78 L380 64 L440 64 L440 90 Z" fill="rgba(56,189,248,0.16)" />
+            </svg>
+            <img
+              src="/hazir-mark.png"
+              alt=""
+              aria-hidden="true"
+              className="absolute -end-5 -top-5 w-32 h-32 opacity-20 select-none"
+            />
+            <a
+              href="https://hazir.online"
+              aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
+              className="relative z-10 inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+            >
+              <img src="/hazir-mark.png" alt="" width={46} height={46} />
+              <span className="flex flex-col leading-none">
+                <span className="text-xl font-extrabold tracking-tight">
+                  Hazir <span className="text-sky-300">حاضر</span>
+                </span>
+                <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-200/85">
+                  {isArabic ? 'الحضور الذكي' : 'Smart Attendance'}
+                </span>
+              </span>
+            </a>
+          </div>
+          <div className="rounded-b-3xl border border-t-0 border-line bg-surface-card shadow-sm px-6 py-7 sm:px-8 -mt-6 relative z-10">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <a
               href="https://hazir.online"
               aria-label={isArabic ? 'Hazir — الموقع الرئيسي' : 'Hazir — main website'}
-              className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+              className="hidden"
             >
               <ShiftlyLogo
                 size="lg"
@@ -297,7 +353,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
               />
             </a>
 
-            {(mode === 'login' || mode === 'register') && (
+            {false && (mode === 'login' || mode === 'register') && (
               <div
                 role="tablist"
                 aria-label={isArabic ? 'نوع الحساب' : 'Authentication mode'}
@@ -385,7 +441,40 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             </p>
           </div>
 
-          <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7 overflow-hidden">
+          {mode === 'login' && !emailExpanded && (
+            <div className="space-y-3" data-testid="auth-stacked-actions">
+              <button
+                type="button"
+                onClick={() => setEmailExpanded(true)}
+                className="relative w-full min-h-[52px] rounded-full bg-[#07162B] dark:bg-sky-400 text-white dark:text-[#041122] font-semibold text-[15px] inline-flex items-center justify-center gap-2.5 hover:opacity-92 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <Mail size={18} aria-hidden="true" />
+                {isArabic ? 'المتابعة بالبريد الإلكتروني' : 'Continue with email'}
+                {lastAuthMethod === 'email' && (
+                  <span className="absolute -top-2 end-4 rounded-full bg-sky-400 dark:bg-[#07162B] text-[#041122] dark:text-sky-200 text-[10px] font-bold px-2 py-0.5 shadow">
+                    {isArabic ? 'آخر استخدام' : 'Last used'}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchAuthMode('register')}
+                className="w-full min-h-[52px] rounded-full border border-line bg-surface-card text-ink-primary font-semibold text-[15px] inline-flex items-center justify-center gap-2.5 hover:bg-surface-subtle transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+              >
+                <Building2 size={18} aria-hidden="true" />
+                {isArabic ? 'إنشاء مساحة عمل جديدة' : 'Create a workspace'}
+              </button>
+              <p className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-ink-muted">
+                <Shield size={12} aria-hidden="true" />
+                {isArabic
+                  ? 'مساحات المؤسسات: الدخول الموحد Microsoft Entra عند فرضه'
+                  : 'Enterprise workspaces: Microsoft Entra SSO when enforced'}
+              </p>
+            </div>
+          )}
+
+          {(mode !== 'login' || emailExpanded) && (
+          <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7 overflow-hidden auth-caption-in">
             <form onSubmit={handleSubmit} autoComplete="off">
               <div key={`fields-${mode}`} className={cn('space-y-4', panelSlideClass)}>
               {sessionExpiredNotice && (
@@ -654,6 +743,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
               </div>
             )}
           </section>
+          )}
 
           <p className="mt-5 text-center text-xs text-ink-muted">
             {mode === 'login'
@@ -677,13 +767,31 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                   : 'Sign in'}
             </button>
           </p>
+          </div>
         </div>
 
         {/* Quiet Footer */}
-        <footer className="w-full max-w-md mx-auto text-center text-[11px] text-ink-muted">
-          {isArabic
-            ? 'Hazir · جميع جلسات الإدارة محمية ومُسجلة'
-            : 'Hazir · Audited HR & Attendance Console'}
+        <footer className="w-full max-w-[440px] mx-auto text-center text-[11px] text-ink-muted space-y-1.5 pb-2">
+          <div>
+            <a
+              href={isArabic ? 'https://hazir.online/ar/privacy' : 'https://hazir.online/en/privacy'}
+              className="hover:text-ink-primary hover:underline underline-offset-2"
+            >
+              {isArabic ? 'سياسة الخصوصية' : 'Privacy Policy'}
+            </a>
+            <span aria-hidden="true"> · </span>
+            <a
+              href={isArabic ? 'https://hazir.online/ar/terms' : 'https://hazir.online/en/terms'}
+              className="hover:text-ink-primary hover:underline underline-offset-2"
+            >
+              {isArabic ? 'الشروط' : 'Terms'}
+            </a>
+          </div>
+          <div>
+            {isArabic
+              ? 'Hazir · جميع جلسات الإدارة محمية ومُسجلة'
+              : 'Hazir · Audited HR & Attendance Console'}
+          </div>
         </footer>
       </div>
     </main>

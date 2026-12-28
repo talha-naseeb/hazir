@@ -321,6 +321,10 @@ describe('Web Admin UI state guards', () => {
     });
 
     // Sign in as User B in the same App instance
+    const continueBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Continue with email'),
+    ) as HTMLButtonElement;
+    await act(async () => { continueBtn.click(); });
     const emailInput = container.querySelector('input[type="email"]') as HTMLInputElement;
     const passInput = container.querySelector('input[type="password"]') as HTMLInputElement;
     const form = container.querySelector('form') as HTMLFormElement;
@@ -1933,6 +1937,10 @@ describe('Web Admin UI state guards', () => {
     });
 
     // Sign in as User B (lands on Overview with 1 employee)
+    const continueBtn2 = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Continue with email'),
+    ) as HTMLButtonElement;
+    await act(async () => { continueBtn2.click(); });
     const emailInput = container.querySelector('input[type="email"]') as HTMLInputElement;
     const passInput = container.querySelector('input[type="password"]') as HTMLInputElement;
     const loginForm = container.querySelector('form') as HTMLFormElement;
