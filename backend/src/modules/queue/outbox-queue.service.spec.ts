@@ -42,6 +42,63 @@ describe('OutboxQueueService', () => {
     expect(prisma.integrationOutboxEvent.createMany).not.toHaveBeenCalled();
   });
 
+  it('R1: enqueue writes through the caller transaction client, not the root client', async () => {
+    const tx = {
+      integrationOutboxEvent: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ id: 'job-tx', status: 'PENDING' }),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn(),
+      },
+    };
+
+    const row = await service.enqueue(
+      {
+        idempotencyKey: 'EMAIL:R1:tx',
+        provider: 'EMAIL',
+        eventType: 'R1_TEST',
+        resourceId: 'resource-1',
+        payloadJson: { test: true },
+      },
+      tx as any,
+    );
+
+    expect(row?.id).toBe('job-tx');
+    expect(tx.integrationOutboxEvent.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skipDuplicates: true }),
+    );
+    expect(prisma.integrationOutboxEvent.createMany).not.toHaveBeenCalled();
+    expect(prisma.integrationOutboxEvent.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('R1: duplicate key inside a transaction is tolerated without a unique-violation throw', async () => {
+    // createMany count 0 = ON CONFLICT DO NOTHING absorbed the duplicate;
+    // the surrounding transaction stays usable (no poisoned-tx error).
+    const existing = { id: 'job-dup', status: 'PENDING' };
+    const tx = {
+      integrationOutboxEvent: {
+        findUnique: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(existing),
+        createMany: jest.fn().mockResolvedValue({ count: 0 }),
+        update: jest.fn(),
+      },
+    };
+
+    await expect(
+      service.enqueue(
+        {
+          idempotencyKey: 'EMAIL:R1:dup',
+          provider: 'EMAIL',
+          eventType: 'R1_TEST',
+          resourceId: 'resource-1',
+          payloadJson: { test: true },
+        },
+        tx as any,
+      ),
+    ).resolves.toBe(existing);
+  });
+
   it('never steals a row another worker is already running', async () => {
     const running = { id: 'job-1', status: 'RUNNING' };
     prisma.integrationOutboxEvent.findUnique.mockResolvedValue(running);

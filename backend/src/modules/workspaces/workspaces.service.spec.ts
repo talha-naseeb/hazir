@@ -412,11 +412,14 @@ describe('Phase D platform onboarding (createClientWorkspace)', () => {
 
     expect(result.accountCreated).toBe(true);
     expect(typeof result.temporaryPassword).toBe('string');
+    // R1: welcome email is enqueued inside the creation transaction (tx is
+    // the prisma mock itself in this suite).
     expect(queue.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({
         idempotencyKey: 'EMAIL:CLIENT_ADMIN_WELCOME:user-client',
         provider: 'EMAIL',
       }),
+      prisma,
     );
   });
 

@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { DevicePlatform, IntegrationOutboxEvent, IntegrationProvider, NotificationType } from '@prisma/client';
+import { DevicePlatform, IntegrationOutboxEvent, IntegrationProvider, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { randomUUID } from 'crypto';
 import { OutboxDeliveryHandler, OutboxHandlerRegistry } from '../queue/outbox-handler';
@@ -29,8 +29,12 @@ export class NotificationsService {
    * reads it), so an unreachable push provider can never lose the message: the
    * outbox row retries and dead-letters independently of this request.
    */
-  async createNotification(dto: CreateNotificationDto) {
-    const created = await this.prisma.notification.create({
+  async createNotification(dto: CreateNotificationDto, existingTx?: Prisma.TransactionClient) {
+    // R1: notification row + push outbox row commit together — either in the
+    // caller's transaction or in one opened here — so a crash in between
+    // cannot leave a notification whose push was never queued.
+    const run = async (tx: Prisma.TransactionClient) => {
+    const created = await tx.notification.create({
       data: {
         userId: dto.userId,
         actorId: dto.actorId,
@@ -44,27 +48,32 @@ export class NotificationsService {
       },
     });
 
-    await this.queue?.enqueue({
-      idempotencyKey: `PUSH:NOTIFICATION:${created.id}`,
-      provider: 'PUSH',
-      eventType: 'DEVICE_PUSH_DISPATCH',
-      resourceId: created.id,
-      payloadJson: {
-        userId: created.userId,
-        title: created.title,
-        body: created.body,
-        dataJson: created.dataJson ?? {},
-        workspaceId: dto.workspaceId ?? null,
+    await this.queue?.enqueue(
+      {
+        idempotencyKey: `PUSH:NOTIFICATION:${created.id}`,
+        provider: 'PUSH',
+        eventType: 'DEVICE_PUSH_DISPATCH',
+        resourceId: created.id,
+        payloadJson: {
+          userId: created.userId,
+          title: created.title,
+          body: created.body,
+          dataJson: created.dataJson ?? {},
+          workspaceId: dto.workspaceId ?? null,
+        },
       },
-    });
+      tx,
+    );
     return created;
+    };
+    return existingTx ? run(existingTx) : this.prisma.$transaction(run);
   }
 
   /**
    * Bulk variant for nightly/reminder batches: one notification insert per
    * recipient plus one queued push per recipient, no network call in the request.
    */
-  async createNotifications(dtos: CreateNotificationDto[]) {
+  async createNotifications(dtos: CreateNotificationDto[], existingTx?: Prisma.TransactionClient) {
     if (dtos.length === 0) return [];
 
     const rows = dtos.map((dto) => ({
@@ -80,7 +89,9 @@ export class NotificationsService {
       read: false,
     }));
 
-    await this.prisma.notification.createMany({ data: rows });
+    // R1: bulk notification rows + their push outbox rows in one transaction.
+    const run = async (tx: Prisma.TransactionClient) => {
+    await tx.notification.createMany({ data: rows });
     await this.queue?.enqueueMany(
       rows.map((row, index) => ({
         idempotencyKey: `PUSH:NOTIFICATION:${row.id}`,
@@ -95,9 +106,12 @@ export class NotificationsService {
           workspaceId: dtos[index]?.workspaceId ?? null,
         },
       })),
+      tx,
     );
 
     return rows;
+    };
+    return existingTx ? run(existingTx) : this.prisma.$transaction(run);
   }
 
   /**
@@ -379,7 +393,9 @@ export class NotificationsService {
       throw new NotFoundException(`Employee ${dto.userId} not found.`);
     }
 
-    const notification = await this.createNotification({
+    // R1: in-app notification, its push row and the email row commit together.
+    const notification = await this.prisma.$transaction(async (tx) => {
+    const created = await this.createNotification({
       userId: target.id,
       actorId: actorUserId,
       type: NotificationType.SYSTEM,
@@ -393,10 +409,10 @@ export class NotificationsService {
         dueDateIso: dto.dueDateIso ?? null,
       },
       workspaceId,
-    });
+    }, tx);
 
     await this.queue?.enqueue({
-      idempotencyKey: `EMAIL:HR_DOC_REQUEST:${notification.id}`,
+      idempotencyKey: `EMAIL:HR_DOC_REQUEST:${created.id}`,
       provider: 'EMAIL',
       eventType: 'HR_DOCUMENT_REQUEST_EMAIL',
       resourceId: target.id,
@@ -408,6 +424,8 @@ export class NotificationsService {
         dueDateIso: dto.dueDateIso ?? null,
         workspaceId: workspaceId ?? null,
       },
+    }, tx);
+    return created;
     });
 
     return {

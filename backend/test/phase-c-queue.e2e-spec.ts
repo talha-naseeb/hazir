@@ -199,4 +199,62 @@ describe('Phase C — durable outbox queue (GC-01..04)', () => {
     expect(stats.body.registeredProviders).toContain('EMAIL');
     expect(stats.body.workerEnabled).toBe(false); // NODE_ENV=test
   });
+
+  it('R1-01: enqueue inside a rolled-back transaction leaves no outbox row', async () => {
+    await expect(
+      testPrisma.$transaction(async (tx) => {
+        await queue.enqueue(
+          {
+            idempotencyKey: 'EMAIL:R1:rollback',
+            provider: 'EMAIL',
+            eventType: 'R1_ROLLBACK_TEST',
+            resourceId: 'resource-r1',
+            payloadJson: { test: true },
+          },
+          tx as any,
+        );
+        throw new Error('business write failed after enqueue');
+      }),
+    ).rejects.toThrow('business write failed after enqueue');
+
+    const row = await testPrisma.integrationOutboxEvent.findUnique({
+      where: { idempotencyKey: 'EMAIL:R1:rollback' },
+    });
+    expect(row).toBeNull();
+  });
+
+  it('R1-02: duplicate idempotencyKey inside a transaction commits cleanly', async () => {
+    const first = await enqueue('EMAIL:R1:dup-in-tx');
+
+    // Same key again inside a transaction that also does other work: the
+    // duplicate must be tolerated and the transaction must still commit.
+    const second = await testPrisma.$transaction(async (tx) => {
+      const row = await queue.enqueue(
+        {
+          idempotencyKey: 'EMAIL:R1:dup-in-tx',
+          provider: 'EMAIL',
+          eventType: 'GC_TEST',
+          resourceId: 'resource-1',
+          payloadJson: { test: true, again: true },
+        },
+        tx as any,
+      );
+      await tx.integrationOutboxEvent.create({
+        data: {
+          idempotencyKey: 'EMAIL:R1:dup-in-tx:sibling',
+          provider: 'EMAIL',
+          eventType: 'GC_TEST',
+          resourceId: 'resource-1',
+          payloadJson: { sibling: true },
+        },
+      });
+      return row;
+    });
+
+    expect(second?.id).toBe(first?.id);
+    const sibling = await testPrisma.integrationOutboxEvent.findUnique({
+      where: { idempotencyKey: 'EMAIL:R1:dup-in-tx:sibling' },
+    });
+    expect(sibling).not.toBeNull();
+  });
 });

@@ -5,6 +5,7 @@ import {
   IntegrationEventStatus,
   IntegrationOutboxEvent,
   IntegrationProvider,
+  Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
@@ -19,6 +20,9 @@ export interface EnqueueOutboxParams {
   /** Set when a previously delivered event must fire again (e.g. a leave date changed). */
   requeueDelivered?: boolean;
 }
+
+/** Root client, or the caller's transaction client for atomic enqueue (R1). */
+export type OutboxClient = PrismaService | Prisma.TransactionClient;
 
 export interface OutboxQueueStats {
   pending: number;
@@ -51,9 +55,18 @@ export class OutboxQueueService {
     private readonly config: ConfigService,
   ) {}
 
-  async enqueue(params: EnqueueOutboxParams): Promise<IntegrationOutboxEvent | null> {
+  /**
+   * Enqueues one event. Pass the caller's transaction client (`tx`) so the
+   * outbox row commits or rolls back together with the business change (R1):
+   * a crash between the business commit and a separate enqueue can no longer
+   * silently lose the side effect. Without `tx` the row is its own write.
+   */
+  async enqueue(
+    params: EnqueueOutboxParams,
+    client: OutboxClient = this.prisma,
+  ): Promise<IntegrationOutboxEvent | null> {
     const settings = this.settings();
-    const existing = await this.prisma.integrationOutboxEvent.findUnique({
+    const existing = await client.integrationOutboxEvent.findUnique({
       where: { idempotencyKey: params.idempotencyKey },
     });
 
@@ -62,7 +75,7 @@ export class OutboxQueueService {
       if (finished && !params.requeueDelivered) {
         return existing;
       }
-      return this.prisma.integrationOutboxEvent.update({
+      return client.integrationOutboxEvent.update({
         where: { id: existing.id },
         data: {
           payloadJson: params.payloadJson as object,
@@ -80,9 +93,14 @@ export class OutboxQueueService {
       });
     }
 
-    try {
-      return await this.prisma.integrationOutboxEvent.create({
-        data: {
+    // INSERT ... ON CONFLICT DO NOTHING via createMany+skipDuplicates: a
+    // concurrent enqueue of the same key is success, and — unlike catching a
+    // unique-violation from create() — it does not poison a surrounding
+    // Postgres transaction, so duplicate tolerance holds inside `tx` too.
+    const created = await client.integrationOutboxEvent.createMany({
+      data: [
+        {
+          id: randomUUID(),
           idempotencyKey: params.idempotencyKey,
           provider: params.provider,
           eventType: params.eventType,
@@ -93,14 +111,15 @@ export class OutboxQueueService {
           runAt: params.runAt ?? new Date(),
           maxAttempts: params.maxAttempts ?? settings.maxAttempts,
         },
-      });
-    } catch (err) {
-      // A concurrent enqueue of the same key won the unique index; that is success.
-      this.logger.warn(`Duplicate enqueue for ${params.idempotencyKey}: ${(err as Error)?.message}`);
-      return this.prisma.integrationOutboxEvent.findUnique({
-        where: { idempotencyKey: params.idempotencyKey },
-      });
+      ],
+      skipDuplicates: true,
+    });
+    if (created.count === 0) {
+      this.logger.warn(`Duplicate enqueue for ${params.idempotencyKey}: already queued`);
     }
+    return client.integrationOutboxEvent.findUnique({
+      where: { idempotencyKey: params.idempotencyKey },
+    });
   }
 
   /**
@@ -108,11 +127,14 @@ export class OutboxQueueService {
    * exist under one of these keys keep their own attempt counter and retry clock,
    * so re-running a nightly batch cannot resend a message that is still backing off.
    */
-  async enqueueMany(params: EnqueueOutboxParams[]): Promise<number> {
+  async enqueueMany(
+    params: EnqueueOutboxParams[],
+    client: OutboxClient = this.prisma,
+  ): Promise<number> {
     if (params.length === 0) return 0;
     const settings = this.settings();
     const now = new Date();
-    const created = await this.prisma.integrationOutboxEvent.createMany({
+    const created = await client.integrationOutboxEvent.createMany({
       data: params.map((p) => ({
         id: randomUUID(),
         idempotencyKey: p.idempotencyKey,

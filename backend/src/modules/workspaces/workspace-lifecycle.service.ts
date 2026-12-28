@@ -739,41 +739,37 @@ export class WorkspaceLifecycleService {
         tx,
       );
 
-      return { workspace: updated, owner, membership, temporaryPassword };
-    });
-
-    if (result.temporaryPassword) {
-      const rendered = buildClientAdminWelcomeEmail({
-        fullName: result.owner.fullName,
-        email: result.owner.email,
-        workspaceName: result.workspace.name,
-        workspaceSlug: result.workspace.slug,
-        temporaryPassword: result.temporaryPassword,
-      });
-      try {
+      // R1: client-admin welcome-email outbox row inside the workspace
+      // creation transaction — no committed workspace with a lost welcome.
+      if (temporaryPassword) {
+        const rendered = buildClientAdminWelcomeEmail({
+          fullName: owner.fullName,
+          email: owner.email,
+          workspaceName: workspace.name,
+          workspaceSlug: workspace.slug,
+          temporaryPassword: temporaryPassword,
+        });
         await this.queue.enqueue({
-          idempotencyKey: `EMAIL:CLIENT_ADMIN_WELCOME:${result.owner.id}`,
+          idempotencyKey: `EMAIL:CLIENT_ADMIN_WELCOME:${owner.id}`,
           provider: 'EMAIL',
           eventType: 'CLIENT_ADMIN_WELCOME_EMAIL',
-          resourceId: result.owner.id,
+          resourceId: owner.id,
           payloadJson: {
-            to: result.owner.email,
-            employeeId: result.owner.employeeId,
-            fullName: result.owner.fullName,
-            role: result.owner.role,
-            workspaceId: result.workspace.id,
-            workspaceSlug: result.workspace.slug,
+            to: owner.email,
+            employeeId: owner.employeeId,
+            fullName: owner.fullName,
+            role: owner.role,
+            workspaceId: workspace.id,
+            workspaceSlug: workspace.slug,
             subject: rendered.subject,
             message: rendered.message,
             html: rendered.html,
             mustChangePassword: true,
           },
-        });
-      } catch {
-        // Non-blocking: the operator still receives the one-time password in
-        // the response and can relay it if the mail transport is not live.
+        }, tx);
       }
-    }
+      return { workspace: updated, owner, membership, temporaryPassword };
+    });
 
     const seats = await this.getSeatSummary(result.workspace.id);
     const { passwordHash: _passwordHash, ...safeOwner } = result.owner as typeof result.owner & {

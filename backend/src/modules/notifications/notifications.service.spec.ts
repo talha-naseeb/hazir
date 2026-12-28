@@ -16,6 +16,7 @@ describe('NotificationsService', () => {
         updateMany: jest.fn(),
         count: jest.fn(),
       },
+      $transaction: jest.fn((run: any) => run(prisma)),
       deviceToken: {
         upsert: jest.fn(),
         findMany: jest.fn(),
@@ -68,9 +69,12 @@ describe('NotificationsService', () => {
     ]);
 
     expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
-    expect(queue.enqueueMany).toHaveBeenCalledWith([
-      expect.objectContaining({ provider: 'PUSH', eventType: 'DEVICE_PUSH_DISPATCH' }),
-    ]);
+    // R1: enqueueMany receives the transaction client as second argument.
+    expect(queue.enqueueMany).toHaveBeenCalledWith(
+      [expect.objectContaining({ provider: 'PUSH', eventType: 'DEVICE_PUSH_DISPATCH' })],
+      prisma,
+    );
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it('treats a user without a registered device as a successful push no-op', async () => {

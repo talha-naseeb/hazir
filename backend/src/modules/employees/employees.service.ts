@@ -476,48 +476,44 @@ export class EmployeesService {
         },
         tx,
       );
+        const rendered = buildEmployeeWelcomeEmail({
+          fullName: created.fullName,
+          employeeId: created.employeeId,
+          email: created.email,
+          temporaryPassword,
+        });
+        await this.queue.enqueue({
+          // R1: welcome-email outbox row inside the creation transaction.
+          idempotencyKey: `EMAIL:WELCOME:${created.id}`,
+          provider: 'EMAIL',
+          eventType: 'EMPLOYEE_WELCOME_EMAIL',
+          resourceId: created.id,
+          payloadJson: {
+            to: created.email,
+            employeeId: created.employeeId,
+            fullName: created.fullName,
+            role: created.role,
+            workspaceId: actor.workspaceId ?? null,
+            subject: rendered.subject,
+            message: rendered.message,
+            html: rendered.html,
+            mustChangePassword: true,
+          },
+        }, tx);
+        await (tx as any).notification?.create({
+          data: {
+            userId: created.id,
+            actorId: actor.id,
+            type: 'SYSTEM',
+            title: 'Welcome to Shiftly',
+            titleAr: 'مرحباً بك في شفتلي',
+            body: `Your Shiftly account (${created.employeeId}) is ready. Please change your temporary password on first sign-in.`,
+            bodyAr: `تم إعداد حسابك في شفتلي (${created.employeeId}). يرجى تغيير كلمة المرور المؤقتة عند تسجيل الدخول الأول.`,
+            dataJson: { action: 'EMPLOYEE_CREATED', emailQueued: true },
+          },
+        });
       return created;
     });
-
-    try {
-      const rendered = buildEmployeeWelcomeEmail({
-        fullName: employee.fullName,
-        employeeId: employee.employeeId,
-        email: employee.email,
-        temporaryPassword,
-      });
-      await this.queue.enqueue({
-        idempotencyKey: `EMAIL:WELCOME:${employee.id}`,
-        provider: 'EMAIL',
-        eventType: 'EMPLOYEE_WELCOME_EMAIL',
-        resourceId: employee.id,
-        payloadJson: {
-          to: employee.email,
-          employeeId: employee.employeeId,
-          fullName: employee.fullName,
-          role: employee.role,
-          workspaceId: actor.workspaceId ?? null,
-          subject: rendered.subject,
-          message: rendered.message,
-          html: rendered.html,
-          mustChangePassword: true,
-        },
-      });
-      await (this.prisma as any).notification?.create({
-        data: {
-          userId: employee.id,
-          actorId: actor.id,
-          type: 'SYSTEM',
-          title: 'Welcome to Shiftly',
-          titleAr: 'مرحباً بك في شفتلي',
-          body: `Your Shiftly account (${employee.employeeId}) is ready. Please change your temporary password on first sign-in.`,
-          bodyAr: `تم إعداد حسابك في شفتلي (${employee.employeeId}). يرجى تغيير كلمة المرور المؤقتة عند تسجيل الدخول الأول.`,
-          dataJson: { action: 'EMPLOYEE_CREATED', emailQueued: true },
-        },
-      });
-    } catch {
-      // Non-blocking in unit-test mocks
-    }
 
     const { passwordHash: _, ...safeUser } = employee;
     return { employee: safeUser, temporaryPassword, emailNotificationDispatched: true };
@@ -701,39 +697,36 @@ export class EmployeesService {
         },
         tx,
       );
+      // R1: reset-email outbox row + notification inside the credential
+      // transaction; session revocation stays post-commit below.
+        await this.queue.enqueue({
+          idempotencyKey: `EMAIL:ADMIN_PWD_RESET:${id}:${passwordHash.slice(-12)}`,
+          provider: 'EMAIL',
+          eventType: 'EMPLOYEE_PASSWORD_RESET_EMAIL',
+          resourceId: id,
+          payloadJson: {
+            userId: id,
+            workspaceId: wsId,
+            subject: 'Shiftly — Your Password Has Been Reset by HR',
+            message: `Your Shiftly account password has been reset.\n\nTemporary password: ${temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`,
+            mustChangePassword: true,
+          },
+        }, tx);
+        await (tx as any).notification?.create({
+          data: {
+            userId: id,
+            actorId: actor.id,
+            type: 'SYSTEM', // NotificationType has no SECURITY value; this create silently failed before R1
+            title: 'Password Reset by HR',
+            titleAr: 'تمت إعادة تعيين كلمة المرور من قبل الموارد البشرية',
+            body: 'Your password was reset by HR. Use your temporary password and update it on next sign-in.',
+            bodyAr: 'تمت إعادة تعيين كلمة المرور الخاصة بك. استخدم كلمة المرور المؤقتة وقم بتحديثها عند الدخول القادم.',
+            dataJson: { action: 'EMPLOYEE_PASSWORD_RESET', emailQueued: true },
+          },
+        });
     });
 
     await this.sessionService.revokeAllForUser(id, 'ADMIN_REVOKE');
-
-    try {
-      await this.queue.enqueue({
-        idempotencyKey: `EMAIL:ADMIN_PWD_RESET:${id}:${passwordHash.slice(-12)}`,
-        provider: 'EMAIL',
-        eventType: 'EMPLOYEE_PASSWORD_RESET_EMAIL',
-        resourceId: id,
-        payloadJson: {
-          userId: id,
-          workspaceId: wsId,
-          subject: 'Shiftly — Your Password Has Been Reset by HR',
-          message: `Your Shiftly account password has been reset.\n\nTemporary password: ${temporaryPassword}\n\nAll active sessions were signed out. Please sign in and choose a new password immediately.`,
-          mustChangePassword: true,
-        },
-      });
-      await (this.prisma as any).notification?.create({
-        data: {
-          userId: id,
-          actorId: actor.id,
-          type: 'SECURITY',
-          title: 'Password Reset by HR',
-          titleAr: 'تمت إعادة تعيين كلمة المرور من قبل الموارد البشرية',
-          body: 'Your password was reset by HR. Use your temporary password and update it on next sign-in.',
-          bodyAr: 'تمت إعادة تعيين كلمة المرور الخاصة بك. استخدم كلمة المرور المؤقتة وقم بتحديثها عند الدخول القادم.',
-          dataJson: { action: 'EMPLOYEE_PASSWORD_RESET', emailQueued: true },
-        },
-      });
-    } catch {
-      // Non-blocking in unit-test mocks
-    }
 
     return { temporaryPassword, emailNotificationDispatched: true };
   }

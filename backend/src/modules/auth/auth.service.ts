@@ -607,6 +607,8 @@ export class AuthService {
           resetToken,
           expiresInMinutes: 15,
         });
+        // R1: reset-email outbox row + notification in one transaction.
+        await this.prisma.$transaction(async (tx) => {
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:PWD_RESET:${user.id}:${resetToken.slice(-12)}`,
           provider: 'EMAIL',
@@ -619,17 +621,18 @@ export class AuthService {
             html: rendered.html,
             expiresInMinutes: 15,
           },
-        });
-        await (this.prisma as any).notification?.create({
+        }, tx);
+        await (tx as any).notification?.create({
           data: {
             userId: user.id,
-            type: 'SECURITY',
+            type: 'SYSTEM', // NotificationType has no SECURITY value; this create silently failed before R1
             title: 'Password Reset Requested',
             titleAr: 'طلب إعادة تعيين كلمة المرور',
             body: 'A password reset link was requested for your Shiftly account (valid for 15 minutes).',
             bodyAr: 'تم طلب رابط إعادة تعيين كلمة المرور لحسابك في شفتلي (صالح لمدة 15 دقيقة).',
             dataJson: { action: 'FORGOT_PASSWORD' },
           },
+        });
         });
       } catch {
         // Non-blocking in unit-test or offline environments
