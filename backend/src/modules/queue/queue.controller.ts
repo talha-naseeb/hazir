@@ -106,8 +106,12 @@ export class QueueController {
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Run one queue pass now (production and tests)' })
-  async drain() {
-    return this.worker.drainOnce();
+  @ApiOperation({ summary: 'Run one queue pass now, scoped to the caller workspace (operator: platform-wide)' })
+  async drain(@CurrentUser() user: AuthenticatedUser) {
+    // R8: the web-admin Payroll page exposes this button to tenant HR
+    // admins, so — like R2's retry-all — it is scoped to the caller's
+    // workspace instead of draining every tenant's due jobs. The platform
+    // operator keeps the platform-wide pass.
+    return this.worker.drainOnce(this.outboxScope(user));
   }
 }

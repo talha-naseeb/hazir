@@ -63,33 +63,20 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
     return res.body;
   }
 
-  it('provisions default Macquires workspace on login and executes idempotent backfill', async () => {
+  it('provisions default Macquires workspace on login', async () => {
     const loginBody = await loginAs(ownerUser.email);
     expect(loginBody.workspace.slug).toBe('macquires');
     expect(loginBody.membership.role).toBe('OWNER');
     expect(loginBody.entitlements.payroll).toBe(true);
 
+    // R8: the legacy POST /workspaces/backfill migration endpoint was
+    // removed (no client ever called it); it must stay gone even for the
+    // platform operator.
     const platformLogin = await loginAs(platformAdmin.email);
-    // Backfill claims pre-tenant legacy records; seed one unassigned branch
-    // because the fixture branch already lives in the default workspace.
-    await testPrisma.branch.create({
-      data: {
-        name: 'Legacy Dammam',
-        nameAr: 'الدمام',
-        city: 'Dammam',
-        cityAr: 'الدمام',
-        latitude: 26.4207,
-        longitude: 50.0888,
-      },
-    });
-    const backfillRes = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/workspaces/backfill')
       .set('Authorization', `Bearer ${platformLogin.accessToken}`)
-      .expect(201);
-
-    expect(backfillRes.body.slug).toBe('macquires');
-    expect(backfillRes.body.membershipsBackfilled).toBe(4);
-    expect(backfillRes.body.domainRecordsUpdated.branches).toBeGreaterThanOrEqual(1);
+      .expect(404);
   });
 
   it('supports PERSONAL workspace signup, blocks invites on PERSONAL, and converts PERSONAL -> BUSINESS', async () => {

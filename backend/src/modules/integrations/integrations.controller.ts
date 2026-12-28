@@ -11,6 +11,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IntegrationProvider } from '@prisma/client';
 import { IntegrationsService } from './integrations.service';
+import { UpdateIntegrationConfigDto } from './dto/integrations.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { parseListQueryOptions } from '../../common/utils/pagination.util';
 import { Roles, UserRole } from '../../common/decorators/roles.decorator';
@@ -48,13 +49,7 @@ export class IntegrationsController {
   @ApiOperation({ summary: 'Enable/disable or configure an integration provider' })
   async updateConfig(
     @Param('provider') provider: IntegrationProvider,
-    @Body()
-    body: {
-      enabled?: boolean;
-      webhookUrl?: string | null;
-      tenantId?: string | null;
-      simulateFailure?: boolean;
-    },
+    @Body() body: UpdateIntegrationConfigDto,
     @CurrentUser() actor?: AuthenticatedUser,
   ) {
     return this.integrationsService.updateConfig(provider, body, actor?.id, actor?.workspaceId);

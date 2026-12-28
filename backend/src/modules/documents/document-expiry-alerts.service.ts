@@ -50,6 +50,8 @@ export class DocumentExpiryAlertsService
 
   /** Days-until-expiry values that trigger an alert. */
   static readonly UPCOMING_WINDOWS = [60, 30, 7, 1, 0];
+  /** R4: documents loaded per page during a scan (bounds scan memory). */
+  static readonly SCAN_BATCH_SIZE = 500;
   static readonly INITIAL_DELAY_MS = 5 * 60 * 1000;
   static readonly INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -108,60 +110,79 @@ export class DocumentExpiryAlertsService
     return daysUntilExpiry % 7 === 0 ? 'EXPIRED' : null;
   }
 
-  /** One scan. Safe to call directly from tests or an operator endpoint. */
-  async runOnce(now: Date = new Date()): Promise<ExpiryAlertRunResult> {
-    const docs = await this.prisma.employeeDocument.findMany({
-      where: { expiryDateIso: { not: null } },
-      select: {
-        id: true,
-        userId: true,
-        documentType: true,
-        title: true,
-        expiryDateIso: true,
-      },
-      orderBy: { expiryDateIso: 'asc' },
-    });
-
+  /**
+   * One scan. Safe to call directly from tests or an operator endpoint.
+   * R4: the document query is cursor-paged (expiryDateIso, id) in batches
+   * so scan memory/duration are O(batch), not O(platform documents).
+   * Per-document alert/dedupe semantics are unchanged.
+   */
+  async runOnce(
+    now: Date = new Date(),
+    batchSize: number = DocumentExpiryAlertsService.SCAN_BATCH_SIZE,
+  ): Promise<ExpiryAlertRunResult> {
+    let scanned = 0;
     let alerted = 0;
     let skippedDuplicate = 0;
     let skippedNoWindow = 0;
+    let cursorId: string | undefined;
 
-    for (const doc of docs) {
-      const daysUntilExpiry = this.daysUntilExpiry(doc.expiryDateIso!, now);
-      const window = this.windowFor(daysUntilExpiry);
-      if (!window) {
-        skippedNoWindow += 1;
-        continue;
-      }
-      if (await this.alreadyAlerted(doc.userId, doc.id, doc.expiryDateIso!, window)) {
-        skippedDuplicate += 1;
-        continue;
-      }
-
-      const statusLabel =
-        daysUntilExpiry < 0
-          ? 'has expired'
-          : daysUntilExpiry === 0
-            ? `expires today (${doc.expiryDateIso})`
-            : `expires in ${daysUntilExpiry} day(s) on ${doc.expiryDateIso}`;
-
-      await this.notifications.createNotification({
-        userId: doc.userId,
-        type: NotificationType.SYSTEM,
-        title: `Document Expiry Reminder: ${doc.title}`,
-        titleAr: `تذكير بانتهاء صلاحية المستند: ${doc.title}`,
-        body: `Your ${doc.title} (${doc.documentType}) ${statusLabel}. Please upload a renewed copy in your Document Vault.`,
-        dataJson: {
-          documentId: doc.id,
-          documentType: doc.documentType,
-          expiryDateIso: doc.expiryDateIso,
-          expiryAlertWindow: window,
+    for (;;) {
+      const docs = await this.prisma.employeeDocument.findMany({
+        where: { expiryDateIso: { not: null } },
+        select: {
+          id: true,
+          userId: true,
+          documentType: true,
+          title: true,
+          expiryDateIso: true,
         },
+        orderBy: [{ expiryDateIso: 'asc' }, { id: 'asc' }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
       });
-      alerted += 1;
+      if (docs.length === 0) break;
+      scanned += docs.length;
+      cursorId = docs[docs.length - 1].id;
+
+      for (const doc of docs) {
+        const daysUntilExpiry = this.daysUntilExpiry(doc.expiryDateIso!, now);
+        const window = this.windowFor(daysUntilExpiry);
+        if (!window) {
+          skippedNoWindow += 1;
+          continue;
+        }
+        if (await this.alreadyAlerted(doc.userId, doc.id, doc.expiryDateIso!, window)) {
+          skippedDuplicate += 1;
+          continue;
+        }
+
+        const statusLabel =
+          daysUntilExpiry < 0
+            ? 'has expired'
+            : daysUntilExpiry === 0
+              ? `expires today (${doc.expiryDateIso})`
+              : `expires in ${daysUntilExpiry} day(s) on ${doc.expiryDateIso}`;
+
+        await this.notifications.createNotification({
+          userId: doc.userId,
+          type: NotificationType.SYSTEM,
+          title: `Document Expiry Reminder: ${doc.title}`,
+          titleAr: `تذكير بانتهاء صلاحية المستند: ${doc.title}`,
+          body: `Your ${doc.title} (${doc.documentType}) ${statusLabel}. Please upload a renewed copy in your Document Vault.`,
+          dataJson: {
+            documentId: doc.id,
+            documentType: doc.documentType,
+            expiryDateIso: doc.expiryDateIso,
+            expiryAlertWindow: window,
+          },
+        });
+        alerted += 1;
+      }
+
+      if (docs.length < batchSize) break;
     }
 
-    return { scanned: docs.length, alerted, skippedDuplicate, skippedNoWindow };
+    return { scanned, alerted, skippedDuplicate, skippedNoWindow };
   }
 
   /** Whole days from `now` (UTC) to an ISO calendar date, as in DocumentsService. */

@@ -152,13 +152,22 @@ export class OutboxQueueService {
     return created.count;
   }
 
-  /** Claims up to `batchSize` due rows. Rows returned here are owned by this caller. */
-  async claimDue(batchSize?: number): Promise<IntegrationOutboxEvent[]> {
+  /**
+   * Claims up to `batchSize` due rows. Rows returned here are owned by this
+   * caller. R8: `workspaceId` scopes the claim to one tenant (the manual
+   * drain endpoint derives it from the caller's session); undefined keeps
+   * the background worker's platform-wide claim.
+   */
+  async claimDue(
+    batchSize?: number,
+    workspaceId?: string,
+  ): Promise<IntegrationOutboxEvent[]> {
     const settings = this.settings();
     const due = await this.prisma.integrationOutboxEvent.findMany({
       where: {
         status: { in: CLAIMABLE_STATUSES },
         runAt: { lte: new Date() },
+        ...(workspaceId ? { workspaceId } : {}),
       },
       orderBy: { runAt: 'asc' },
       take: batchSize ?? settings.batchSize,
@@ -222,12 +231,19 @@ export class OutboxQueueService {
     });
   }
 
-  /** Frees rows left RUNNING by a worker that died mid-delivery. */
-  async releaseStaleLocks(): Promise<number> {
+  /**
+   * Frees rows left RUNNING by a worker that died mid-delivery.
+   * R8: `workspaceId` scopes the release to one tenant, matching claimDue.
+   */
+  async releaseStaleLocks(workspaceId?: string): Promise<number> {
     const settings = this.settings();
     const cutoff = new Date(Date.now() - settings.staleLockMs);
     const released = await this.prisma.integrationOutboxEvent.updateMany({
-      where: { status: 'RUNNING', lockedAt: { lt: cutoff } },
+      where: {
+        status: 'RUNNING',
+        lockedAt: { lt: cutoff },
+        ...(workspaceId ? { workspaceId } : {}),
+      },
       data: { status: 'FAILED', lockedAt: null },
     });
     return released.count;

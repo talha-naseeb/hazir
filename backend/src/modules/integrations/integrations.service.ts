@@ -564,6 +564,13 @@ export class IntegrationsService {
         html: payload.html ?? undefined,
         data: payload,
       }),
+      // R5: a hung webhook must fail the delivery (outbox retry/DEAD),
+      // not stall a worker slot until stale-lock recovery.
+      signal:
+        typeof AbortSignal !== 'undefined' &&
+        typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(10_000)
+          : undefined,
     });
     if (!res.ok) {
       throw new Error(`Email transport returned HTTP ${res.status}`);

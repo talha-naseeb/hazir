@@ -139,7 +139,7 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       .expect(201);
   });
 
-  it('enforces PlatformAdminGuard on workspace creation, SSO, and backfill while keeping Client Admin Company & Team endpoints accessible', async () => {
+  it('enforces PlatformAdminGuard on workspace creation and SSO while keeping Client Admin Company & Team endpoints accessible', async () => {
     const platformLogin = await request(app.getHttpServer())
       .post('/api/auth/admin/login')
       .send({ email: platformAdmin.email, password: TEST_PASSWORD })
@@ -230,19 +230,18 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
         .expect(403);
       expect(mappingsRes.body.message).toBe('Platform operator privileges are required.');
 
-      const backfillRes = await request(app.getHttpServer())
+      // R8: legacy backfill endpoint removed — gone for everyone.
+      await request(app.getHttpServer())
         .post('/api/workspaces/backfill')
         .set('Authorization', `Bearer ${nonPlatformToken}`)
-        .expect(403);
-      expect(backfillRes.body.message).toBe('Platform operator privileges are required.');
+        .expect(404);
     }
 
-    // Platform Admin (isPlatformAdmin: true) succeeds on all 5 platform-restricted workspace endpoints
-    const backfillRes = await request(app.getHttpServer())
+    // Platform Admin (isPlatformAdmin: true) succeeds on the platform-restricted workspace endpoints
+    await request(app.getHttpServer())
       .post('/api/workspaces/backfill')
       .set('Authorization', `Bearer ${platformToken}`)
-      .expect(201);
-    expect(backfillRes.body.slug).toBe('macquires');
+      .expect(404);
 
     const createWorkspaceRes = await request(app.getHttpServer())
       .post('/api/workspaces')

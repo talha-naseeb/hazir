@@ -202,10 +202,4 @@ export class WorkspacesController {
     );
   }
 
-  @Post('backfill')
-  @UseGuards(PlatformAdminGuard)
-  @ApiOperation({ summary: 'Idempotently backfill legacy single-company data into Macquires workspace' })
-  backfill() {
-    return this.workspacesService.backfillDefaultWorkspace();
-  }
 }

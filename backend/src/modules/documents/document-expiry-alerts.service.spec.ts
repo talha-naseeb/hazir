@@ -138,6 +138,45 @@ describe('DocumentExpiryAlertsService (Phase C — automated expiry alerts)', ()
     expect(windows).toEqual(expect.arrayContaining(['D0', 'EXPIRED']));
   });
 
+  it('R4: cursor-pages the scan in batches and still processes every document', async () => {
+    const allDocs = [1, 2, 3, 4, 5].map((n) => ({
+      ...docExpiringIn30,
+      id: `doc-page-${n}`,
+      userId: `emp-${n}`,
+    }));
+    // Honour take/cursor/skip the way Prisma would over the ordered rows.
+    prisma.employeeDocument.findMany.mockImplementation(
+      async (args: any) => {
+        let start = 0;
+        if (args.cursor?.id) {
+          start =
+            allDocs.findIndex((d) => d.id === args.cursor.id) +
+            (args.skip ?? 0);
+        }
+        return allDocs.slice(start, start + args.take);
+      },
+    );
+
+    const result = await service.runOnce(now, 2);
+
+    expect(result).toEqual({
+      scanned: 5,
+      alerted: 5,
+      skippedDuplicate: 0,
+      skippedNoWindow: 0,
+    });
+    // 5 docs at batch size 2 = 3 pages (2 + 2 + 1), each bounded by take.
+    expect(prisma.employeeDocument.findMany).toHaveBeenCalledTimes(3);
+    for (const call of prisma.employeeDocument.findMany.mock.calls) {
+      expect(call[0].take).toBe(2);
+      expect(call[0].orderBy).toEqual([
+        { expiryDateIso: 'asc' },
+        { id: 'asc' },
+      ]);
+    }
+    expect(notifications.createNotification).toHaveBeenCalledTimes(5);
+  });
+
   describe('windowFor', () => {
     it('maps day counts to windows', () => {
       expect(service.windowFor(60)).toBe('D60');

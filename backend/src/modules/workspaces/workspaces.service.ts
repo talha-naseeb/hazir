@@ -79,10 +79,6 @@ export class WorkspacesService {
     return this.lifecycle.ensureDefaultWorkspaceAndMembership(userId);
   }
 
-  async backfillDefaultWorkspace() {
-    return this.lifecycle.backfillDefaultWorkspace();
-  }
-
   async getSeatSummary(workspaceId: string): Promise<WorkspaceSeatSummary> {
     return this.lifecycle.getSeatSummary(workspaceId);
   }

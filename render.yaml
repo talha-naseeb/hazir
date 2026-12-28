@@ -13,6 +13,12 @@ services:
     # the readiness probe.
     healthCheckPath: /api/health/live
     envVars:
+      # R8 (backend review L7): NODE_ENV=production is load-bearing — the
+      # config module refuses to boot in production with dev secrets, but a
+      # mis-set environment would silently boot with the compiled-in dev
+      # JWT secret and localhost DATABASE_URL fallbacks. Never remove or
+      # override this on any deploy target; verify it in the dashboard
+      # after every environment change (runbook §5).
       - key: NODE_ENV
         value: production
       # Phase E (WS7): pin the runtime — previously unpinned, so Render

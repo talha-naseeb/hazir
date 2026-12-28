@@ -95,3 +95,4 @@ Run immediately after every production deploy:
 4. Log in as a client HR Admin → Dashboard, Employees, Attendance, Leaves, Payroll, and Performance views load cleanly in **EN** and **AR (RTL)**.
 5. Log in on mobile as an employee → Dashboard, Attendance status, Leaves, and Performance load cleanly.
 6. Confirm CORS rejects an unauthorized origin (e.g., `Origin: https://evil.example`) and allows `https://shiftly-admin-center.vercel.app`.
+7. Confirm `NODE_ENV=production` in the Render dashboard environment (pinned in `render.yaml`). The config refuses to boot in production with dev secrets, but that safety net only exists when `NODE_ENV` is actually `production` — a mis-set value silently boots with compiled-in dev fallbacks.

@@ -16,6 +16,7 @@ import {
 import { Response } from 'express';
 import { IsIn, IsNumber, Min } from 'class-validator';
 import { PayrollService } from './payroll.service';
+import { CreatePayrollRunDto } from './dto/payroll.dto';
 import { parseListQueryOptions } from '../../common/utils/pagination.util';
 import { AuditService } from '../../common/services/audit.service';
 import {
@@ -118,7 +119,7 @@ export class PayrollController {
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Prepare or re-prepare a period payroll run (PREPARED)' })
   async prepareRun(
-    @Body() body: { period?: string; notes?: string },
+    @Body() body: CreatePayrollRunDto,
     @CurrentUser() actor?: AuthenticatedUser,
   ) {
     return this.payrollService.preparePayrollRun(

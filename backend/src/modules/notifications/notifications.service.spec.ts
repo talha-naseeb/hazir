@@ -105,6 +105,29 @@ describe('NotificationsService', () => {
     }
   });
 
+  it('R5: bounds the Expo push fetch with an abort signal; a timeout rejects for outbox retry', async () => {
+    prisma.deviceToken.findMany.mockResolvedValue([
+      { id: 'tok-1', token: 'ExponentPushToken[one]' },
+    ]);
+    const timeoutError = new Error('The operation timed out');
+    timeoutError.name = 'TimeoutError';
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValueOnce(timeoutError);
+
+    try {
+      await expect(
+        service.dispatchPush({
+          payloadJson: { userId: 'user-1', title: 'Title', body: 'Body' },
+        } as any),
+      ).rejects.toThrow('timed out');
+      const init = fetchSpy.mock.calls[0][1] as RequestInit;
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('drops a device token Expo says is no longer registered', async () => {
     prisma.deviceToken.findMany.mockResolvedValueOnce([
       { id: 'tok-1', token: 'ExponentPushToken[dead]' },

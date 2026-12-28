@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -201,7 +203,16 @@ export class OfflinePunchItemDto {
 }
 
 export class SyncOfflinePunchesDto {
-  @ApiProperty({ type: [OfflinePunchItemDto] })
+  @ApiProperty({ type: [OfflinePunchItemDto], maxItems: 500 })
+  @IsArray()
+  // R8: explicit per-request batch cap. The mobile app sends its whole
+  // pending queue in one request; a real queue is a few punches a day
+  // inside the 72h sync window, so 500 is generous headroom while making
+  // the bound intentional (the 100kb body limit alone gave a bare 413).
+  @ArrayMaxSize(500, {
+    message:
+      'punches must contain at most 500 items per offline-sync request; split the queue into smaller batches.',
+  })
   @ValidateNested({ each: true })
   @Type(() => OfflinePunchItemDto)
   punches: OfflinePunchItemDto[];

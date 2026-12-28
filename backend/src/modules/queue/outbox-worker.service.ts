@@ -57,15 +57,23 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
     return this.config.get<{ workerEnabled?: boolean }>('queue')?.workerEnabled ?? true;
   }
 
-  /** One pass: free rows abandoned by a dead worker, then deliver everything due. */
-  async drainOnce(): Promise<DrainResult> {
-    if (this.draining) {
+  /**
+   * One pass: free rows abandoned by a dead worker, then deliver everything
+   * due. R8: `workspaceScope` mirrors the queue controller's outboxScope —
+   * undefined = platform operator / background timer (platform-wide), a
+   * workspace id = only that tenant's rows, null = no workspace context
+   * (fail closed: drain nothing).
+   */
+  async drainOnce(
+    workspaceScope?: string | null,
+  ): Promise<DrainResult> {
+    if (workspaceScope === null || this.draining) {
       return { released: 0, claimed: 0, delivered: 0, failed: 0 };
     }
     this.draining = true;
     try {
-      const released = await this.queue.releaseStaleLocks();
-      const rows = await this.queue.claimDue();
+      const released = await this.queue.releaseStaleLocks(workspaceScope);
+      const rows = await this.queue.claimDue(undefined, workspaceScope);
       let delivered = 0;
       let failed = 0;
       for (const row of rows) {

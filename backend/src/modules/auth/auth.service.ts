@@ -1018,6 +1018,15 @@ export class AuthService {
     try {
       const response = await fetch(
         `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/discovery/v2.0/keys`,
+        {
+          // R5: a hung JWKS endpoint must not hang an SSO login on cache
+          // miss; the catch below turns a timeout into a clean 401.
+          signal:
+            typeof AbortSignal !== 'undefined' &&
+            typeof AbortSignal.timeout === 'function'
+              ? AbortSignal.timeout(5_000)
+              : undefined,
+        },
       );
       if (!response.ok) throw new Error(`JWKS request failed: ${response.status}`);
       const body = (await response.json()) as { keys?: Array<Record<string, unknown>> };

@@ -30,6 +30,40 @@ describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
     return { prisma, queue, service };
   }
 
+  it('R5: bounds the email webhook fetch with an abort signal; a timeout rejects for outbox retry', async () => {
+    const prisma = { integrationOutboxEvent: { findMany: jest.fn(), count: jest.fn() } };
+    const config = {
+      get: jest.fn().mockReturnValue({
+        webhookUrl: 'https://mailer.example.test/hook',
+        from: 'noreply@shiftly.app',
+      }),
+    };
+    const service = new IntegrationsService(
+      prisma as any,
+      {} as any,
+      {} as any,
+      config as any,
+    );
+    const timeoutError = new Error('The operation timed out');
+    timeoutError.name = 'TimeoutError';
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValueOnce(timeoutError);
+
+    try {
+      await expect(
+        (service as any).sendEmail(
+          { eventType: 'EMPLOYEE_WELCOME_EMAIL', resourceId: 'emp-1' },
+          { to: 'emp@clientco.sa', subject: 'Welcome' },
+        ),
+      ).rejects.toThrow('timed out');
+      const init = fetchSpy.mock.calls[0][1] as RequestInit;
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('scopes the outbox list to the caller workspace', async () => {
     const { prisma, service } = buildService();
 
