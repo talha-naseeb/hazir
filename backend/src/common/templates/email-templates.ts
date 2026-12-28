@@ -58,23 +58,6 @@ function credentialCode(value: string): string {
   return `<code style="font-size:14px;font-weight:700;color:${PALETTE.codeInk};">${escapeHtml(value)}</code>`;
 }
 
-/**
- * Gulf skyline / castle silhouette strip for the header base.
- * Email-safe: nested table, bottom-aligned cells, inline styles only
- * (no SVG/background-image, which Outlook/Gmail strip). Tower heights
- * vary like a Gulf skyline; the accent top edge reads as lit rooflines.
- */
-function skylineStrip(): string {
-  const towers = [10, 20, 12, 30, 16, 38, 14, 24, 10, 34, 18, 26, 12, 20];
-  const cells = towers
-    .map(
-      (h, i) =>
-        `<td valign="bottom" style="padding:0;"><div style="height:${h}px;line-height:${h}px;font-size:0;background-color:${i % 2 ? '#12365E' : PALETTE.headerNavyLight};border-top:2px solid ${PALETTE.accent};">&nbsp;</div></td>`,
-    )
-    .join('');
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;"><tr>${cells}</tr></table>`;
-}
-
 function wrapShiftlyEmail(params: {
   preheader: string;
   badgeEn: string;
@@ -115,28 +98,32 @@ function wrapShiftlyEmail(params: {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(titleEn)}</title>
+  <style>
+    @media only screen and (max-width:600px) {
+      .hdr-pad { padding:10px 14px !important; }
+      .hdr-logo { width:112px !important; }
+      .hdr-label { font-size:9px !important; }
+      .body-pad { padding:22px 18px !important; }
+    }
+  </style>
 </head>
 <body style="margin:0;padding:24px 12px;background-color:${PALETTE.canvas};font-family:${FONT_STACK};color:${PALETTE.ink};">
   <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</span>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background-color:${PALETTE.card};border:1px solid ${PALETTE.border};border-radius:16px;overflow:hidden;">
     <tr>
-      <td bgcolor="${PALETTE.headerNavy}" style="background-color:${PALETTE.headerNavy};padding:20px 28px 14px;">
+      <td class="hdr-pad" bgcolor="${PALETTE.headerNavy}" background="https://hazir.online/brand/email-skyline.png" style="background-color:${PALETTE.headerNavy};background-image:url('https://hazir.online/brand/email-skyline.png');background-position:right bottom;background-repeat:no-repeat;background-size:62% auto;padding:10px 18px;border-bottom:3px solid ${PALETTE.primary};">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
           <tr>
-            <td style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;">
-              <img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="180" height="90" style="display:block;width:180px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;font-size:18px;font-weight:800;" />
-              <div style="margin-top:6px;font-size:11px;font-weight:700;color:${PALETTE.accent};letter-spacing:0.04em;"><span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;background-color:${PALETTE.headerNavyLight};border:1px solid rgba(56,189,248,0.35);border-radius:6px;color:${PALETTE.accent};font-size:11px;font-weight:800;vertical-align:middle;">ح</span>&nbsp;&nbsp;<span lang="ar">حاضر</span> · Smart Attendance</div>
+            <td valign="middle" style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;">
+              <img class="hdr-logo" src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="126" height="63" style="display:block;width:126px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#FFFFFF;font-size:18px;font-weight:800;" />
             </td>
-            <td align="right" style="font-size:11px;font-weight:700;color:${PALETTE.accent};text-transform:uppercase;letter-spacing:0.06em;">${escapeHtml(badgeEn)}</td>
+            <td class="hdr-label" align="right" valign="middle" style="font-size:10px;font-weight:800;color:#BAE6FD;text-transform:uppercase;letter-spacing:0.09em;line-height:1.45;">${escapeHtml(badgeEn)}</td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
-      <td bgcolor="${PALETTE.headerNavy}" style="background-color:${PALETTE.headerNavy};padding:0;line-height:0;font-size:0;">${skylineStrip()}</td>
-    </tr>
-    <tr>
-      <td style="padding:28px;">
+      <td class="body-pad" style="padding:28px;">
         <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:${PALETTE.ink};">${escapeHtml(titleEn)}</h1>
         <div style="font-size:14px;line-height:1.6;color:${PALETTE.secondary};">${bodyHtmlEn}</div>${ctaHtml}
         <hr style="border:none;border-top:1px solid ${PALETTE.border};margin:24px 0;" />

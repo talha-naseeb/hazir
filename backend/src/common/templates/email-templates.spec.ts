@@ -125,7 +125,7 @@ describe('email-templates', () => {
   });
 
 
-  it('carries the hosted Hazir Concept 2 logo with ح badge fallback in every template', () => {
+  it('carries compact Design B header (logo, faint Saudi skyline, accent line) in every template', () => {
     const rendered = buildEmployeeWelcomeEmail({
       fullName: 'Maha Alqahtani',
       employeeId: 'ANH-002',
@@ -133,11 +133,13 @@ describe('email-templates', () => {
       temporaryPassword: 'EmpPassword123!',
     });
     expect(rendered.html).toContain(
-      '<img src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="180"',
+      '<img class="hdr-logo" src="https://hazir.online/brand/hazir-logo-navy.png" alt="Hazir حاضر — Smart Attendance" width="126"',
     );
-    expect(rendered.html).toContain('ح');
-    expect(rendered.html).toContain('حاضر</span> · Smart Attendance');
-    expect(rendered.html).toContain('border-top:2px solid #38BDF8'); // skyline strip
+    expect(rendered.html).toContain('https://hazir.online/brand/email-skyline.png');
+    expect(rendered.html).toContain('background-size:62% auto');
+    expect(rendered.html).toContain('border-bottom:3px solid #0284C7');
+    expect(rendered.html).toContain('@media only screen and (max-width:600px)');
+    expect(rendered.html).not.toContain('· Smart Attendance</div>');
   });
 
   it('uses Arctic Ice & Midnight Navy palette, not the retired Emerald+Sand', () => {
