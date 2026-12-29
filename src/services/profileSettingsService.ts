@@ -169,6 +169,7 @@ export interface EditableEmployeeProfile {
   avatarInitials: string;
   avatarPresetId: AvatarPresetId;
   avatarColor: string;
+  avatarUrl?: string | null;
 }
 
 export interface ProfileUpdateDraft {
@@ -176,13 +177,47 @@ export interface ProfileUpdateDraft {
   fullNameAr?: string;
   phone?: string;
   avatarPresetId?: AvatarPresetId;
+  avatarUrl?: string | null;
 }
+
+export type ProfileFieldError =
+  | 'EMPTY_NAME'
+  | 'NAME_TOO_SHORT'
+  | 'NAME_INVALID_CHARS'
+  | 'EMPTY_PHONE'
+  | 'INVALID_PHONE';
 
 export interface ProfileUpdateResult {
   valid: boolean;
-  error?: 'EMPTY_NAME';
+  error?: ProfileFieldError;
+  fieldErrors: { fullName?: ProfileFieldError; phone?: ProfileFieldError };
   updatedProfile: EditableEmployeeProfile;
   detectedPhone: DetectedPhoneState;
+}
+
+const NAME_PATTERN = /^[\p{L}][\p{L}\s.'-]*$/u;
+
+/** Full name: required, at least 3 chars, letters/spaces only. */
+export function validateProfileName(raw: string): ProfileFieldError | null {
+  const name = raw.trim().replace(/\s+/g, ' ');
+  if (!name) return 'EMPTY_NAME';
+  if (name.length < 3) return 'NAME_TOO_SHORT';
+  if (!NAME_PATTERN.test(name)) return 'NAME_INVALID_CHARS';
+  return null;
+}
+
+/** Phone: required and a valid international number (libphonenumber). */
+export function validateProfilePhone(raw: string): ProfileFieldError | null {
+  const cleaned = raw.replace(/[^\d+]/g, '');
+  if (!cleaned) return 'EMPTY_PHONE';
+  const normalized = cleaned.startsWith('+')
+    ? cleaned
+    : cleaned.startsWith('00')
+      ? '+' + cleaned.slice(2)
+      : '+' + cleaned;
+  const parsed = parsePhoneNumberFromString(normalized, 'SA');
+  if (!parsed || !parsed.isValid()) return 'INVALID_PHONE';
+  return null;
 }
 
 export function deriveAvatarInitials(fullName: string): string {
@@ -221,10 +256,18 @@ export function validateAndApplyProfileChanges(
     draft.phone !== undefined ? draft.phone : current.phone
   );
 
-  if (nextFullName.length < 2) {
+  const nameError = validateProfileName(nextFullName);
+  const phoneError = validateProfilePhone(
+    draft.phone !== undefined ? draft.phone : current.phone
+  );
+  if (nameError || phoneError) {
     return {
       valid: false,
-      error: 'EMPTY_NAME',
+      error: nameError ?? phoneError ?? undefined,
+      fieldErrors: {
+        fullName: nameError ?? undefined,
+        phone: phoneError ?? undefined,
+      },
       updatedProfile: current,
       detectedPhone,
     };
@@ -250,10 +293,13 @@ export function validateAndApplyProfileChanges(
     avatarInitials: deriveAvatarInitials(nextFullName),
     avatarPresetId: preset.id,
     avatarColor: preset.backgroundColor,
+    avatarUrl:
+      draft.avatarUrl !== undefined ? draft.avatarUrl : current.avatarUrl,
   };
 
   return {
     valid: true,
+    fieldErrors: {},
     updatedProfile,
     detectedPhone,
   };

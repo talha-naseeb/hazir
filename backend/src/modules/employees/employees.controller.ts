@@ -16,6 +16,7 @@ import {
   CreateEmployeeDto,
   EmploymentStatusDto,
   UpdateEmployeeDto,
+  UpdateMyProfileDto,
 } from './dto/employees.dto';
 import { AdminEmployeeQueryDto } from './dto/employee-admin.dto';
 import { EmploymentChangeDto } from './dto/employment-change.dto';
@@ -203,6 +204,16 @@ export class EmployeesController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.employeesService.create(dto, this.effectiveUser(actor));
+  }
+
+  // Declared above @Patch(':id') so "me" is not matched as an employee id.
+  @Patch('me/profile')
+  @ApiOperation({ summary: 'Update own profile (name, phone, profile picture)' })
+  async updateMyProfile(
+    @Body() dto: UpdateMyProfileDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.employeesService.updateMyProfile(dto, actor);
   }
 
   @Patch(':id')

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  Image,
   Animated,
   Easing,
   Modal,
@@ -20,6 +21,8 @@ import {
 import { TRANSLATIONS } from '../i18n/translations';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText } from '../theme/typography';
+import { ThemePreference } from '../services/themePreference';
+import { ThemePreferenceSelector } from './ThemePreferenceSelector';
 
 export interface ExecutiveSidebarDrawerProps {
   visible: boolean;
@@ -29,7 +32,8 @@ export interface ExecutiveSidebarDrawerProps {
   onClose: () => void;
   onOpenProfileScreen: () => void;
   onOpenSettingsScreen?: () => void;
-  onToggleTheme: () => void;
+  themePreference: ThemePreference;
+  onSelectThemePreference: (preference: ThemePreference) => void;
   onToggleLanguage: () => void;
   onToggleBiometricLock: () => void;
   onOpenQuickRequest: () => void;
@@ -50,7 +54,8 @@ export const ExecutiveSidebarDrawer: React.FC<ExecutiveSidebarDrawerProps> = ({
   onClose,
   onOpenProfileScreen,
   onOpenSettingsScreen,
-  onToggleTheme,
+  themePreference,
+  onSelectThemePreference,
   onToggleLanguage,
   onToggleBiometricLock,
   onOpenQuickRequest,
@@ -198,9 +203,16 @@ export const ExecutiveSidebarDrawer: React.FC<ExecutiveSidebarDrawerProps> = ({
                     },
                   ]}
                 >
-                  <Text style={styles.largeAvatarInitials}>
-                    {profile.avatarInitials}
-                  </Text>
+                  {profile.avatarUrl ? (
+                    <Image
+                      source={{ uri: profile.avatarUrl }}
+                      style={styles.largeAvatarImage}
+                    />
+                  ) : (
+                    <Text style={styles.largeAvatarInitials}>
+                      {profile.avatarInitials}
+                    </Text>
+                  )}
                   <View
                     style={[
                       styles.avatarEditDot,
@@ -316,49 +328,32 @@ export const ExecutiveSidebarDrawer: React.FC<ExecutiveSidebarDrawerProps> = ({
                   </Text>
                 </TouchableOpacity>
 
-                {/* 3. Dark Mode */}
-                <TouchableOpacity
-                  style={[styles.cleanMenuItem, rtlRow(isRTL)]}
-                  onPress={onToggleTheme}
-                >
-                  <Feather
-                    name={colors.isDark ? 'sun' : 'moon'}
-                    size={20}
-                    color={colors.primaryBright}
-                  />
-                  <Text
-                    style={[
-                      styles.cleanMenuLabel,
-                      { color: colors.textPrimary },
-                      rtlText(isRTL),
-                    ]}
-                  >
-                    {isRTL ? 'الوضع الداكن' : 'Dark Mode'}
-                  </Text>
+                {/* 3. Theme: Light / Dark / System (saved preference) */}
+                <View style={{ paddingHorizontal: 4, paddingVertical: 10 }}>
                   <View
                     style={[
-                      styles.rightAccentPill,
-                      {
-                        backgroundColor: colors.isDark
-                          ? MACQUIRES_PALETTE.orangePantone
-                          : colors.background,
-                      },
+                      { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 10 },
+                      rtlRow(isRTL),
                     ]}
                   >
+                    <Feather name="moon" size={20} color={colors.primaryBright} />
                     <Text
                       style={[
-                        styles.rightAccentPillText,
-                        {
-                          color: colors.isDark
-                            ? MACQUIRES_PALETTE.white
-                            : colors.textPrimary,
-                        },
+                        styles.cleanMenuLabel,
+                        { color: colors.textPrimary },
+                        rtlText(isRTL),
                       ]}
                     >
-                      {colors.isDark ? 'On' : 'Off'}
+                      {isRTL ? 'المظهر' : 'Theme'}
                     </Text>
                   </View>
-                </TouchableOpacity>
+                  <ThemePreferenceSelector
+                    colors={colors}
+                    lang={lang}
+                    value={themePreference}
+                    onSelect={onSelectThemePreference}
+                  />
+                </View>
 
                 {/* 4. Language */}
                 <TouchableOpacity
@@ -572,6 +567,7 @@ const styles = StyleSheet.create({
     width: 78,
     height: 78,
     borderRadius: 39,
+    overflow: 'hidden',
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -583,6 +579,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '800',
   },
+  largeAvatarImage: { width: '100%', height: '100%', borderRadius: 39 },
   avatarEditDot: {
     position: 'absolute',
     bottom: 0,

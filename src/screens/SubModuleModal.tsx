@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -30,9 +31,16 @@ import {
   EditableEmployeeProfile,
   getAvatarPresetById,
   validateAndApplyProfileChanges,
+  validateProfileName,
+  validateProfilePhone,
 } from '../services/profileSettingsService';
+import { updateMyProfileApi } from '../services/backendApi';
+import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText } from '../theme/typography';
+import { ThemePreference } from '../services/themePreference';
+import { ThemePreferenceSelector } from '../components/ThemePreferenceSelector';
 import {
   CompanyDocument,
   DirectoryEmployee,
@@ -73,8 +81,10 @@ interface SubModuleModalProps {
   outlookEvents?: OutlookCalendarEvent[];
   offlinePunches?: OfflineAttendancePunch[];
   onClose: () => void;
+  authToken?: string | null;
   onUpdateProfile?: (updated: EditableEmployeeProfile) => void;
-  onToggleTheme?: () => void;
+  themePreference?: ThemePreference;
+  onSelectThemePreference?: (preference: ThemePreference) => void;
   onToggleLanguage?: () => void;
   onToggleBiometricLock?: () => void;
   onSwitchModal?: (modal: SubModalType) => void;
@@ -135,8 +145,10 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
   outlookEvents = [],
   offlinePunches = [],
   onClose,
+  authToken,
   onUpdateProfile,
-  onToggleTheme,
+  themePreference = 'system',
+  onSelectThemePreference,
   onToggleLanguage,
   onToggleBiometricLock,
   onSwitchModal,
@@ -170,6 +182,73 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
   );
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [avatarDraft, setAvatarDraft] = useState<string | null | undefined>(
+    undefined
+  );
+  const [profileSaving, setProfileSaving] = useState(false);
+
+  const nameFieldError = nameTouched ? validateProfileName(nameInput) : null;
+  const phoneFieldError = phoneTouched
+    ? validateProfilePhone(phoneInput)
+    : null;
+  const profileFormValid =
+    !validateProfileName(nameInput) && !validateProfilePhone(phoneInput);
+  const fieldErrorText = (code: string | null): string => {
+    switch (code) {
+      case 'EMPTY_NAME':
+        return isRTL ? 'الاسم الكامل مطلوب' : 'Full name is required.';
+      case 'NAME_TOO_SHORT':
+        return isRTL
+          ? 'يجب أن يكون الاسم 3 أحرف على الأقل'
+          : 'Name must be at least 3 characters.';
+      case 'NAME_INVALID_CHARS':
+        return isRTL
+          ? 'استخدم الحروف والمسافات فقط'
+          : 'Use letters and spaces only.';
+      case 'EMPTY_PHONE':
+        return isRTL ? 'رقم الجوال مطلوب' : 'Phone number is required.';
+      case 'INVALID_PHONE':
+        return isRTL
+          ? 'أدخل رقم جوال صحيحاً مع رمز الدولة'
+          : 'Enter a valid phone number with country code.';
+      default:
+        return '';
+    }
+  };
+  const shownAvatarUrl =
+    avatarDraft !== undefined ? avatarDraft : emp.avatarUrl;
+
+  const pickProfilePicture = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setProfileError(
+        isRTL
+          ? 'يلزم إذن الوصول إلى الصور لتغيير صورة الملف الشخصي'
+          : 'Photo access is needed to change your profile picture.'
+      );
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    // Resize/compress client-side so the upload stays small.
+    const resized = await manipulateAsync(
+      result.assets[0].uri,
+      [{ resize: { width: 256, height: 256 } }],
+      { compress: 0.7, format: SaveFormat.JPEG, base64: true }
+    );
+    if (resized.base64) {
+      setAvatarDraft(`data:image/jpeg;base64,${resized.base64}`);
+      setProfileSaved(false);
+      setProfileError(null);
+    }
+  };
 
   const detectedPhone = detectCountryFromPhoneInput(phoneInput);
 
@@ -180,6 +259,9 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
       setSelectedPresetId(emp.avatarPresetId);
       setProfileError(null);
       setProfileSaved(false);
+      setNameTouched(false);
+      setPhoneTouched(false);
+      setAvatarDraft(undefined);
     }
   }, [activeModal, isRTL, emp.fullName, emp.fullNameAr, emp.phone, emp.avatarPresetId]);
 
@@ -851,10 +933,32 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                         },
                       ]}
                     >
-                      <Text style={styles.profileLargeAvatarText}>
-                        {deriveAvatarInitials(nameInput || emp.fullName)}
-                      </Text>
+                      {shownAvatarUrl ? (
+                        <Image
+                          source={{ uri: shownAvatarUrl }}
+                          style={styles.profileLargeAvatarImage}
+                        />
+                      ) : (
+                        <Text style={styles.profileLargeAvatarText}>
+                          {deriveAvatarInitials(nameInput || emp.fullName)}
+                        </Text>
+                      )}
                     </View>
+                    <TouchableOpacity
+                      onPress={pickProfilePicture}
+                      style={styles.changePictureBtn}
+                    >
+                      <Feather name="camera" size={14} color={colors.accent} />
+                      <Text
+                        style={{
+                          color: colors.accent,
+                          fontSize: 13,
+                          fontWeight: '800',
+                        }}
+                      >
+                        {isRTL ? 'تغيير الصورة' : 'Change profile picture'}
+                      </Text>
+                    </TouchableOpacity>
                     <Text
                       style={[styles.profileName, { color: colors.textPrimary }]}
                       numberOfLines={1}
@@ -955,12 +1059,14 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                         flexDirection: 'row',
                         alignItems: 'center',
                         backgroundColor: colors.background,
-                        borderColor: colors.border,
+                        borderColor: nameFieldError
+                          ? colors.badgeRed
+                          : colors.border,
                         borderWidth: 1,
                         borderRadius: 12,
                         paddingHorizontal: 14,
                         height: 48,
-                        marginBottom: 14,
+                        marginBottom: nameFieldError ? 6 : 14,
                         gap: 10,
                       },
                       row,
@@ -973,7 +1079,12 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                     />
                     <TextInput
                       value={nameInput}
-                      onChangeText={setNameInput}
+                      onChangeText={(text) => {
+                        setNameInput(text);
+                        setNameTouched(true);
+                        setProfileSaved(false);
+                      }}
+                      onBlur={() => setNameTouched(true)}
                       placeholder={isRTL ? 'الاسم الكامل' : 'Full Name'}
                       placeholderTextColor={colors.textMuted}
                       style={[
@@ -988,6 +1099,22 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                       ]}
                     />
                   </View>
+
+                  {nameFieldError && (
+                    <Text
+                      style={[
+                        {
+                          color: colors.badgeRed,
+                          fontSize: 12,
+                          fontWeight: '700',
+                          marginBottom: 10,
+                        },
+                        txt,
+                      ]}
+                    >
+                      {fieldErrorText(nameFieldError)}
+                    </Text>
+                  )}
 
                   {/* Phone Number Field (Synchronized Rounded Input Box + Auto Flag via libphonenumber-js) */}
                   <Text
@@ -1005,12 +1132,14 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                         flexDirection: 'row',
                         alignItems: 'center',
                         backgroundColor: colors.background,
-                        borderColor: colors.border,
+                        borderColor: phoneFieldError
+                          ? colors.badgeRed
+                          : colors.border,
                         borderWidth: 1,
                         borderRadius: 12,
                         paddingHorizontal: 14,
                         height: 48,
-                        marginBottom: 14,
+                        marginBottom: phoneFieldError ? 6 : 14,
                         gap: 10,
                       },
                       row,
@@ -1019,7 +1148,10 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                     <Text style={{ fontSize: 19 }}>{detectedPhone.flag}</Text>
                     <TextInput
                       value={phoneInput}
+                      onBlur={() => setPhoneTouched(true)}
                       onChangeText={(text) => {
+                        setPhoneTouched(true);
+                        setProfileSaved(false);
                         const auto = detectCountryFromPhoneInput(
                           text,
                           detectedPhone.iso2
@@ -1045,6 +1177,22 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                       ]}
                     />
                   </View>
+
+                  {phoneFieldError && (
+                    <Text
+                      style={[
+                        {
+                          color: colors.badgeRed,
+                          fontSize: 12,
+                          fontWeight: '700',
+                          marginBottom: 10,
+                        },
+                        txt,
+                      ]}
+                    >
+                      {fieldErrorText(phoneFieldError)}
+                    </Text>
+                  )}
 
                   {profileError && (
                     <Text
@@ -1081,36 +1229,65 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                   )}
 
                   <TouchableOpacity
+                    disabled={!profileFormValid || profileSaving}
                     style={[
                       styles.submitSmallBtn,
-                      { backgroundColor: colors.accent },
+                      {
+                        backgroundColor: colors.accent,
+                        opacity: !profileFormValid || profileSaving ? 0.45 : 1,
+                      },
                     ]}
-                    onPress={() => {
+                    onPress={async () => {
+                      setNameTouched(true);
+                      setPhoneTouched(true);
                       const res = validateAndApplyProfileChanges(emp, {
                         fullName: isRTL ? emp.fullName : nameInput,
                         fullNameAr: isRTL ? nameInput : emp.fullNameAr,
                         phone: phoneInput,
                         avatarPresetId: selectedPresetId,
+                        avatarUrl: shownAvatarUrl ?? null,
                       });
                       if (!res.valid) {
-                        setProfileError(
-                          isRTL
-                            ? 'يرجى إدخال اسم صحيح'
-                            : 'Please enter a valid full name.'
-                        );
+                        setProfileError(fieldErrorText(res.error ?? null));
                         setProfileSaved(false);
                         return;
                       }
-                      setProfileError(null);
-                      setPhoneInput(res.updatedProfile.phone);
-                      if (onUpdateProfile) {
-                        onUpdateProfile(res.updatedProfile);
+                      setProfileSaving(true);
+                      try {
+                        if (authToken) {
+                          await updateMyProfileApi(authToken, {
+                            fullName: res.updatedProfile.fullName,
+                            phone: res.updatedProfile.phone,
+                            avatarUrl: res.updatedProfile.avatarUrl ?? null,
+                          });
+                        }
+                        setProfileError(null);
+                        setPhoneInput(res.updatedProfile.phone);
+                        if (onUpdateProfile) {
+                          onUpdateProfile(res.updatedProfile);
+                        }
+                        setAvatarDraft(undefined);
+                        setProfileSaved(true);
+                      } catch {
+                        setProfileError(
+                          isRTL
+                            ? 'تعذر حفظ الملف الشخصي. حاول مرة أخرى.'
+                            : 'Could not save your profile. Please try again.'
+                        );
+                        setProfileSaved(false);
+                      } finally {
+                        setProfileSaving(false);
                       }
-                      setProfileSaved(true);
                     }}
                   >
                     <Text style={styles.submitSmallBtnText}>
-                      {isRTL ? 'حفظ التغييرات' : 'Save Profile Changes'}
+                      {profileSaving
+                        ? isRTL
+                          ? 'جارٍ الحفظ…'
+                          : 'Saving…'
+                        : isRTL
+                          ? 'حفظ التغييرات'
+                          : 'Save Profile Changes'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1148,23 +1325,16 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                     {isRTL ? 'المظهر واللغة' : 'Appearance & Language'}
                   </Text>
 
-                  {/* Dark / Light Mode Setting */}
-                  <TouchableOpacity
-                    style={[
-                      styles.slipRow,
-                      row,
-                      { paddingVertical: 12 },
-                    ]}
-                    onPress={onToggleTheme}
-                  >
+                  {/* Theme: Light / Dark / System (saved preference) */}
+                  <View style={{ paddingVertical: 12 }}>
                     <View
                       style={[
-                        { flexDirection: 'row', alignItems: 'center', gap: 10 },
+                        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
                         row,
                       ]}
                     >
                       <Feather
-                        name={colors.isDark ? 'sun' : 'moon'}
+                        name="moon"
                         size={19}
                         color={colors.primaryBright}
                       />
@@ -1175,19 +1345,16 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                           txt,
                         ]}
                       >
-                        {colors.isDark ? t.switchLightMode : t.switchDarkMode}
+                        {isRTL ? 'المظهر' : 'Theme'}
                       </Text>
                     </View>
-                    <Text
-                      style={{
-                        color: colors.accent,
-                        fontWeight: '800',
-                        fontSize: 13,
-                      }}
-                    >
-                      {colors.isDark ? 'Dark' : 'Light'}
-                    </Text>
-                  </TouchableOpacity>
+                    <ThemePreferenceSelector
+                      colors={colors}
+                      lang={lang}
+                      value={themePreference}
+                      onSelect={(pref) => onSelectThemePreference?.(pref)}
+                    />
+                  </View>
 
                   <View
                     style={[styles.divider, { backgroundColor: colors.border }]}
@@ -1994,6 +2161,7 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 22,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
@@ -2002,6 +2170,15 @@ const styles = StyleSheet.create({
     color: MACQUIRES_PALETTE.white,
     fontSize: 26,
     fontWeight: '800',
+  },
+  profileLargeAvatarImage: { width: '100%', height: '100%', borderRadius: 22 },
+  changePictureBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   profileName: {
     fontSize: 20,

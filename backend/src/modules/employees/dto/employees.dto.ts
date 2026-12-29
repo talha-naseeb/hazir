@@ -10,8 +10,11 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -137,20 +140,30 @@ export class CreateEmployeeDto {
   initialLeaveBalances?: InitialLeaveBalanceDto[];
 }
 
+export const PERSON_NAME_PATTERN = /^[\p{L}][\p{L}\s.'-]*$/u;
+export const PHONE_PATTERN = /^\+?[0-9][0-9\s-]{6,19}$/;
+
 export class UpdateEmployeeDto {
   @ApiPropertyOptional({ example: 'Ahmed' })
   @IsString()
   @IsOptional()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(PERSON_NAME_PATTERN, { message: 'firstName must contain letters only' })
   firstName?: string;
 
   @ApiPropertyOptional({ example: 'Mansoor' })
   @IsString()
   @IsOptional()
+  @MinLength(2)
+  @MaxLength(50)
+  @Matches(PERSON_NAME_PATTERN, { message: 'lastName must contain letters only' })
   lastName?: string;
 
   @ApiPropertyOptional({ example: '+966 50 999 8888' })
   @IsString()
   @IsOptional()
+  @Matches(PHONE_PATTERN, { message: 'phone must be a valid phone number' })
   phone?: string;
 
   @ApiPropertyOptional({ example: 'Senior DevOps Engineer' })
@@ -194,4 +207,35 @@ export class EmploymentStatusDto {
   @IsString()
   @Length(3, 300)
   reason: string;
+}
+
+/** Self-service profile edit (mobile View Profile): name, phone, picture. */
+export class UpdateMyProfileDto {
+  @ApiPropertyOptional({ example: 'Sara Alotaibi' })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(80)
+  @Matches(PERSON_NAME_PATTERN, {
+    message: 'fullName must contain letters and spaces only',
+  })
+  fullName?: string;
+
+  @ApiPropertyOptional({ example: '+966 50 482 9104' })
+  @IsOptional()
+  @IsString()
+  @Matches(PHONE_PATTERN, { message: 'phone must be a valid phone number' })
+  phone?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Profile picture as a small data URI (jpeg/png/webp, client-resized) or https URL; null clears it',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(90000)
+  @Matches(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+)$/, {
+    message: 'avatarUrl must be a jpeg/png/webp data URI or https URL',
+  })
+  avatarUrl?: string | null;
 }

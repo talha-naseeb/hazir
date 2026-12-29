@@ -14,7 +14,7 @@ import { AuthenticatedUser } from '../../common/decorators/current-user.decorato
 import { OrganizationGuardService } from './organization-guard.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { lockWorkspaceRow } from '../workspaces/seat-consumption';
-import { CreateEmployeeDto, UpdateEmployeeDto } from './dto/employees.dto';
+import { CreateEmployeeDto, UpdateEmployeeDto, UpdateMyProfileDto } from './dto/employees.dto';
 import {
   AdminEmployeeQueryDto,
   EmployeeStatusFilter,
@@ -534,6 +534,34 @@ export class EmployeesService {
 
     const { passwordHash: _, ...safeUser } = employee;
     return { employee: safeUser, temporaryPassword, emailNotificationDispatched: true };
+  }
+
+  /** Self-service profile update: caller can only edit their own record. */
+  async updateMyProfile(dto: UpdateMyProfileDto, actor: AuthenticatedUser) {
+    const wsId = this.requireWorkspaceId(actor.workspaceId);
+    await this.assertUserInWorkspace(actor.id, wsId);
+    const data: Record<string, unknown> = {};
+    if (dto.fullName !== undefined) {
+      const fullName = dto.fullName.trim().replace(/\s+/g, ' ');
+      const parts = fullName.split(' ');
+      data.fullName = fullName;
+      data.firstName = parts[0];
+      data.lastName = parts.slice(1).join(' ') || parts[0];
+    }
+    if (dto.phone !== undefined) data.phone = dto.phone.trim();
+    if (dto.avatarUrl !== undefined) data.avatarUrl = dto.avatarUrl;
+    const updated = await this.prisma.user.update({
+      where: { id: actor.id },
+      data,
+    });
+    await this.audit.record({
+      actorUserId: actor.id,
+      action: 'PROFILE_UPDATED',
+      resource: 'User',
+      details: { employeeId: updated.employeeId, fields: Object.keys(data) },
+    });
+    const { passwordHash, ...safeUser } = updated;
+    return safeUser;
   }
 
   async update(

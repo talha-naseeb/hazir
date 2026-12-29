@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Image,
   FlatList,
   ListRenderItemInfo,
   ScrollView,
@@ -34,6 +35,7 @@ import {
 } from '../services/dashboardOptimizationService';
 import { EditableEmployeeProfile } from '../services/profileSettingsService';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
+import { ThemePreference } from '../services/themePreference';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 import {
   ActionItem,
@@ -64,7 +66,8 @@ interface DashboardScreenProps {
   onUpdateProfile?: (updated: EditableEmployeeProfile) => void;
   onOpenNotifications: () => void;
   onOpenQuickRequest: () => void;
-  onToggleTheme: () => void;
+  themePreference: ThemePreference;
+  onSelectThemePreference: (preference: ThemePreference) => void;
   onToggleLanguage: () => void;
   onBiometricLock?: () => void;
   onToggleBiometricLock: () => void;
@@ -99,7 +102,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onOpenSettings,
   onOpenNotifications,
   onOpenQuickRequest,
-  onToggleTheme,
+  themePreference,
+  onSelectThemePreference,
   onToggleLanguage,
   onToggleBiometricLock,
   onRearrangeActions,
@@ -1140,9 +1144,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               { backgroundColor: employeeProfile.avatarColor },
             ]}
           >
-            <Text style={styles.avatarInitials}>
-              {employeeProfile.avatarInitials}
-            </Text>
+            {employeeProfile.avatarUrl ? (
+              <Image
+                source={{ uri: employeeProfile.avatarUrl }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <Text style={styles.avatarInitials}>
+                {employeeProfile.avatarInitials}
+              </Text>
+            )}
             <View
               style={[
                 styles.onlineDot,
@@ -1314,7 +1325,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         onClose={() => setSidebarOpen(false)}
         onOpenProfileScreen={onOpenProfile}
         onOpenSettingsScreen={onOpenSettings}
-        onToggleTheme={onToggleTheme}
+        themePreference={themePreference}
+        onSelectThemePreference={onSelectThemePreference}
         onToggleLanguage={onToggleLanguage}
         onToggleBiometricLock={onToggleBiometricLock}
         onOpenQuickRequest={onOpenQuickRequest}
@@ -1437,6 +1449,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -1447,6 +1460,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
+  avatarImage: { width: '100%', height: '100%', borderRadius: 27 },
   onlineDot: {
     position: 'absolute',
     bottom: 1,
