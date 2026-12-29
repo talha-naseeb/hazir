@@ -17,7 +17,7 @@ interface ChangePasswordScreenProps {
   onPasswordChanged: (session: UserSession) => void;
   onSignOut: () => void;
   isDark?: boolean;
-  onToggleTheme?: () => void;
+  onToggleTheme?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   isArabic?: boolean;
   onToggleLanguage?: () => void;
 }

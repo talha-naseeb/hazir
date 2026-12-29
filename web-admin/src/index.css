@@ -232,6 +232,46 @@ select:focus-visible {
   transition-duration: 220ms !important;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
+/* Circular "torch flash" theme reveal (View Transitions API): the new
+   theme snapshot sits above the old one and is clipped to a circle
+   expanding from the toggle icon (animated in App.tsx). Disable the
+   default crossfade so only the circle edge moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2147483646;
+  will-change: clip-path;
+}
+/* Returning to light: old (dark) snapshot on top, contracting into the
+   toggle icon over the incoming light theme. */
+html.theme-vt-contract::view-transition-old(root) {
+  z-index: 2147483646;
+  will-change: clip-path;
+}
+html.theme-vt-contract::view-transition-new(root) {
+  z-index: 1;
+}
+/* While the circular reveal runs, kill CSS colour transitions so the
+   snapshot and the live page match the settled theme exactly at
+   teardown (no flash). */
+html.theme-vt-active body,
+html.theme-vt-active *,
+html.theme-vt-active *::before,
+html.theme-vt-active *::after {
+  transition: none !important;
+}
+/* Expanding into dark: incoming snapshot starts clipped to a 0-radius
+   circle at the toggle icon, so no unclipped frame shows before the
+   WAAPI clip animation begins. */
+html.theme-vt-active:not(.theme-vt-contract)::view-transition-new(root) {
+  clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

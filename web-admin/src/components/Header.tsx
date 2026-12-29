@@ -18,7 +18,7 @@ interface HeaderProps {
   currentTab: AdminTab;
   onSelectTab: (tab: AdminTab) => void;
   isDark: boolean;
-  onToggleTheme: () => void;
+  onToggleTheme: (event: React.MouseEvent<HTMLButtonElement>) => void;
   isArabic: boolean;
   onToggleLanguage: () => void;
   onToggleMobileDrawer: () => void;

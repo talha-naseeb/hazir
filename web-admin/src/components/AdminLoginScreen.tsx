@@ -24,7 +24,7 @@ import { inputClassName, labelClassName } from './ui/FormControls';
 interface AdminLoginScreenProps {
   onAuthenticated: (session: UserSession) => void;
   isDark?: boolean;
-  onToggleTheme?: () => void;
+  onToggleTheme?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   isArabic?: boolean;
   onToggleLanguage?: () => void;
   sessionExpiredNotice?: string | null;
@@ -210,6 +210,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
 
   const authInputClassName = cn(
     inputClassName,
+    // Glass inputs so the ح watermark shows through uniformly (no solid fill).
+    'bg-white/40 dark:bg-white/[0.06] border-white/50 dark:border-white/10 backdrop-blur-sm',
     'focus-visible:border-sky-600 focus-visible:ring-sky-600/20 dark:focus-visible:border-sky-400 dark:focus-visible:ring-sky-400/25',
   );
 
@@ -261,6 +263,13 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
       <AuthDeckShowcase isArabic={isArabic} isDark={isDark} />
 
       <div className="relative lg:col-span-6 flex min-h-screen flex-col px-4 py-6 sm:px-8 lg:px-10 bg-surface-canvas auth-login-in">
+        {/* Transparent ح watermark behind the sign-in card (trial) */}
+        <img
+          src="/brand/hazir-mark-transparent.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 w-[min(470px,82%)] -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.10] dark:opacity-[0.08] dark:blur-[6px] dark:saturate-[0.75]"
+        />
         {/* Quiet Top-End Controls */}
         <header className="z-20 flex w-full items-center justify-end gap-1 lg:absolute lg:end-10 lg:top-6 lg:w-auto">
           {onToggleLanguage && (
@@ -296,7 +305,10 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           </div>
 
           <div data-testid="hazir-auth-card" className="w-full max-w-[440px] mx-auto">
-          <div className="rounded-3xl border border-line bg-surface-card shadow-sm px-6 py-7 sm:px-8">
+          {/* Trial: transparent glass card over the ح watermark.
+              Revert: restore "border-line bg-surface-card shadow-sm"
+              and remove the watermark <img> above. */}
+          <div className="relative rounded-3xl border border-white/60 bg-white/35 shadow-[0_24px_60px_-24px_rgba(7,22,43,0.35)] backdrop-blur-xl px-6 py-7 sm:px-8 dark:border-white/10 dark:bg-white/[0.04]">
             {/* Transparent Hazir logo — no repeated header card */}
             <div data-testid="hazir-auth-logo" className="mb-7 flex justify-center bg-transparent">
               <a
@@ -371,7 +383,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
               <button
                 type="button"
                 onClick={() => switchAuthMode('register')}
-                className="w-full min-h-[52px] rounded-full border border-line bg-surface-card text-ink-primary font-semibold text-[15px] inline-flex items-center justify-center gap-2.5 hover:bg-surface-subtle transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                className="w-full min-h-[52px] rounded-full border border-white/50 dark:border-white/10 bg-white/25 dark:bg-white/[0.04] backdrop-blur text-ink-primary font-semibold text-[15px] inline-flex items-center justify-center gap-2.5 hover:bg-white/40 dark:hover:bg-white/[0.08] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
                 <Building2 size={18} aria-hidden="true" />
                 {isArabic ? 'إنشاء مساحة عمل جديدة' : 'Create a workspace'}
@@ -386,7 +398,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
           )}
 
           {(mode !== 'login' || emailExpanded) && (
-          <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7 overflow-hidden auth-caption-in">
+          <section className="rounded-2xl bg-transparent border border-white/40 dark:border-white/10 shadow-none p-6 sm:p-7 overflow-hidden auth-caption-in">
             <form onSubmit={handleSubmit} autoComplete="off">
               <div key={`fields-${mode}`} className={cn('space-y-4', panelSlideClass)}>
               {sessionExpiredNotice && (
@@ -645,7 +657,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
             </form>
 
             {mode === 'login' && (
-              <div className="mt-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2 border border-line bg-surface-subtle text-xs text-ink-secondary">
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2 border border-white/40 dark:border-white/10 bg-white/20 dark:bg-white/[0.03] text-xs text-ink-secondary">
                 <Shield size={14} className="text-sky-700 dark:text-sky-400 flex-shrink-0" aria-hidden="true" />
                 <span>
                   {isArabic

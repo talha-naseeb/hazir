@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Sidebar, AdminTab } from './components/Sidebar';
 import { Header } from './components/Header';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
@@ -100,6 +101,8 @@ export const App: React.FC = () => {
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const [accessKeySeen, setAccessKeySeen] = useState<string | null>(null);
   const hasMountedThemeRef = useRef(false);
+  const themeTransitioningRef = useRef(false);
+  const suppressThemeCrossfadeRef = useRef(false);
 
   // Route-scoped cached slices (loaded lazily only when the active route needs them)
   const [employees, setEmployees] = useState<AdminEmployee[] | null>(null);
@@ -186,6 +189,9 @@ export const App: React.FC = () => {
 
     if (!hasMountedThemeRef.current) {
       hasMountedThemeRef.current = true;
+    } else if (suppressThemeCrossfadeRef.current) {
+      // Circular view-transition reveal is handling this switch.
+      suppressThemeCrossfadeRef.current = false;
     } else {
       rootEl.classList.add('theme-transitioning');
       timer = window.setTimeout(() => {
@@ -208,6 +214,111 @@ export const App: React.FC = () => {
       rootEl.classList.remove('theme-transitioning');
     };
   }, [isDark]);
+
+
+  // Premium circular "torch flash" theme reveal (View Transitions API),
+  // direction-aware: switching to dark spreads the new theme out from the
+  // toggle icon as an expanding circle; switching back to light contracts
+  // the dark theme back into the icon, revealing light underneath. Falls
+  // back to the plain crossfade switch when the API is unavailable or the
+  // user prefers reduced motion.
+  const handleToggleTheme = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    if (themeTransitioningRef.current) return;
+
+    type ViewTransitionLike = { ready: Promise<void>; finished: Promise<void> };
+    const startViewTransition = (
+      document as Document & {
+        startViewTransition?: (update: () => void) => ViewTransitionLike;
+      }
+    ).startViewTransition;
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    if (prefersReducedMotion || typeof startViewTransition !== 'function') {
+      setIsDark((d) => !d);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const nextDark = !document.documentElement.classList.contains('dark');
+    themeTransitioningRef.current = true;
+    // theme-vt-active suppresses every CSS colour transition for the
+    // duration (see index.css) so the snapshot and the live page beneath
+    // it show the settled theme — otherwise elements caught mid-crossfade
+    // in the snapshot jump to their settled colours when the transition
+    // tears down, which reads as a screen flash. The --vt-x/--vt-y vars
+    // give the incoming snapshot its initial 0-radius clip so there is no
+    // unclipped frame before the WAAPI animation starts.
+    document.documentElement.style.setProperty('--vt-x', `${x}px`);
+    document.documentElement.style.setProperty('--vt-y', `${y}px`);
+    document.documentElement.classList.add('theme-vt-active');
+    if (!nextDark) {
+      // Contracting back to light: the old (dark) snapshot must sit on top
+      // so it can shrink into the icon over the incoming light theme.
+      document.documentElement.classList.add('theme-vt-contract');
+    }
+    const transition = startViewTransition.call(document, () => {
+      // The .dark class normally lands in the effect below (after paint),
+      // which is too late for the transition snapshot — apply it
+      // synchronously here; the effect then re-applies it idempotently.
+      // Suppress the 220ms colour crossfade so the snapshot and the live
+      // page show the settled theme, not a mid-crossfade blend.
+      suppressThemeCrossfadeRef.current = true;
+      flushSync(() => setIsDark(nextDark));
+      document.documentElement.classList.toggle('dark', nextDark);
+      document.body.classList.toggle('dark', nextDark);
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: nextDark
+              ? [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ]
+              : [
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                  `circle(0px at ${x}px ${y}px)`,
+                ],
+          },
+          {
+            duration: 600,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            // Hold the final clip until teardown — with fill:none the
+            // contracting (dark) snapshot would un-clip to full-screen
+            // for a frame at animation end: a flash.
+            fill: 'both',
+            pseudoElement: nextDark
+              ? '::view-transition-new(root)'
+              : '::view-transition-old(root)',
+          } as KeyframeAnimationOptions,
+        );
+      })
+      .catch(() => {
+        // Transition skipped (e.g. tab hidden) — theme already switched.
+      });
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        themeTransitioningRef.current = false;
+        document.documentElement.classList.remove(
+          'theme-vt-contract',
+          'theme-vt-active',
+        );
+        document.documentElement.style.removeProperty('--vt-x');
+        document.documentElement.style.removeProperty('--vt-y');
+      });
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('dir', isArabic ? 'rtl' : 'ltr');
@@ -491,7 +602,7 @@ export const App: React.FC = () => {
           setSession(newSession);
         }}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((d) => !d)}
+        onToggleTheme={handleToggleTheme}
         isArabic={isArabic}
         onToggleLanguage={() => setIsArabic((a) => !a)}
         sessionExpiredNotice={sessionExpiredNotice}
@@ -514,7 +625,7 @@ export const App: React.FC = () => {
         }}
         onSignOut={handleLogout}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((d) => !d)}
+        onToggleTheme={handleToggleTheme}
         isArabic={isArabic}
         onToggleLanguage={() => setIsArabic((a) => !a)}
       />
@@ -620,7 +731,7 @@ export const App: React.FC = () => {
           currentTab={currentTab}
           onSelectTab={navigateTab}
           isDark={isDark}
-          onToggleTheme={() => setIsDark(!isDark)}
+          onToggleTheme={handleToggleTheme}
           isArabic={isArabic}
           onToggleLanguage={() => setIsArabic(!isArabic)}
           onToggleMobileDrawer={() => setIsMobileDrawerOpen(true)}
