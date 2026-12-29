@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   Platform,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +32,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { ShiftlyLogo } from './src/components/ShiftlyLogo';
 import { NotchedBottomBar } from './src/components/NotchedBottomBar';
 import { ToastHost } from './src/components/ToastHost';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
 import { clearToasts, showError, showSuccess } from './src/services/toastBus';
 import { AdminOrgPanelModal } from './src/components/AdminOrgPanelModal';
 import { WorkspaceModal } from './src/components/WorkspaceModal';
@@ -94,6 +95,11 @@ import {
   EditableEmployeeProfile,
 } from './src/services/profileSettingsService';
 import { darkColors, lightColors, MACQUIRES_PALETTE, SHIFTLY_PALETTE } from './src/theme/colors';
+import {
+  ThemePreference,
+  loadThemePreference,
+  saveThemePreference,
+} from './src/services/themePreference';
 import { AppLanguage, rtlRow, TYPOGRAPHY } from './src/theme/typography';
 import {
   ActionItem,
@@ -129,9 +135,33 @@ const DEVICE_PLATFORM: 'IOS' | 'ANDROID' | 'WEB' =
   Platform.OS === 'web' ? 'WEB' : Platform.OS === 'android' ? 'ANDROID' : 'IOS';
 
 function MacqHRApp() {
-  const [darkMode, setDarkMode] = useState(false);
+  // In-app theme preference: Light / Dark / System (saved persistently).
+  // The login page is always dark; this applies after sign-in.
+  const [themePreference, setThemePreference] =
+    useState<ThemePreference>('system');
+  const systemScheme = useColorScheme();
+  const darkMode =
+    themePreference === 'dark' ||
+    (themePreference === 'system' && systemScheme === 'dark');
+  const handleSelectThemePreference = useCallback(
+    (preference: ThemePreference) => {
+      setThemePreference(preference);
+      void saveThemePreference(preference);
+    },
+    [],
+  );
+  useEffect(() => {
+    let mounted = true;
+    void loadThemePreference().then((stored) => {
+      if (mounted) setThemePreference(stored);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [lang, setLang] = useState<AppLanguage>('en');
   const [showOpeningSplash, setShowOpeningSplash] = useState(true);
+  const [sessionReady, setSessionReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [userRole, setUserRole] = useState<UserRole>('EMPLOYEE');
@@ -199,6 +229,7 @@ function MacqHRApp() {
   useEffect(() => {
     let mounted = true;
     void (async () => {
+      try {
       const stored = await loadStoredAuthSession({ allowExpired: true });
       if (!mounted || !stored) return;
       const session = isTokenExpiringSoon(stored.token)
@@ -212,6 +243,11 @@ function MacqHRApp() {
       setAssignedBranchId(session.branchId);
       setIsRemoteAllowed(session.isRemoteAllowed);
       setIsAuthenticated(true);
+      } catch {
+        // Session restore failed — splash exits to login via sessionReady.
+      } finally {
+        if (mounted) setSessionReady(true);
+      }
     })();
     return () => {
       mounted = false;
@@ -972,49 +1008,13 @@ function MacqHRApp() {
     };
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowOpeningSplash(false);
-    }, 1800);
-    return () => clearTimeout(timer);
-  }, []);
-
   if (showOpeningSplash) {
     return (
       <SafeAreaProvider>
-        <TouchableOpacity
-          activeOpacity={0.95}
-          onPress={() => setShowOpeningSplash(false)}
-          style={[
-            styles.lockScreen,
-            { backgroundColor: SHIFTLY_PALETTE.brandNavy },
-          ]}
-        >
-          <StatusBar barStyle="light-content" />
-          <ShiftlyLogo
-            colors={darkColors}
-            size="xl"
-            layout="stacked"
-            showWordmark={true}
-            showSubtitle={false}
-            forceLightWordmark={true}
-          />
-          <View style={{ position: 'absolute', bottom: 56, alignItems: 'center' }}>
-            <ActivityIndicator size="small" color={SHIFTLY_PALETTE.brandTeal} />
-            <Text
-              style={{
-                color: '#94A3B8',
-                fontSize: 12,
-                fontWeight: '700',
-                marginTop: 12,
-                letterSpacing: 2,
-                textTransform: 'uppercase',
-              }}
-            >
-              Smart Attendance
-            </Text>
-          </View>
-        </TouchableOpacity>
+        <AnimatedSplash
+          ready={sessionReady}
+          onFinish={() => setShowOpeningSplash(false)}
+        />
       </SafeAreaProvider>
     );
   }
@@ -1026,25 +1026,23 @@ function MacqHRApp() {
           style={[
             styles.webOuterFrame,
             {
-              backgroundColor: darkMode
-                ? SHIFTLY_PALETTE.surfaceCanvasDark
-                : SHIFTLY_PALETTE.borderLight,
+              // Login is always dark, regardless of saved preference.
+              backgroundColor: SHIFTLY_PALETTE.surfaceCanvasDark,
             },
           ]}
         >
           <SafeAreaView
-            style={[styles.root, { backgroundColor: colors.background }]}
+            style={[styles.root, { backgroundColor: darkColors.background }]}
             edges={['top', 'left', 'right', 'bottom']}
           >
-            <StatusBar barStyle={darkMode ? 'light-content' : 'dark-content'} />
+            <StatusBar barStyle="light-content" />
             <LoginScreen
-              colors={colors}
+              colors={darkColors}
               lang={lang}
               onLoginSuccess={handleLoginSuccess}
               onToggleLanguage={() =>
                 setLang((prev) => (prev === 'en' ? 'ar' : 'en'))
               }
-              onToggleTheme={() => setDarkMode((d) => !d)}
             />
           </SafeAreaView>
         </View>
@@ -1211,7 +1209,8 @@ function MacqHRApp() {
                 onUpdateProfile={setEmployeeProfile}
                 onOpenNotifications={() => setActiveSubModal('notifications')}
                 onOpenQuickRequest={() => setRequestTimeOffVisible(true)}
-                onToggleTheme={() => setDarkMode((d) => !d)}
+                themePreference={themePreference}
+                onSelectThemePreference={handleSelectThemePreference}
                 onToggleLanguage={() =>
                   setLang((prev) => (prev === 'en' ? 'ar' : 'en'))
                 }
@@ -1281,8 +1280,10 @@ function MacqHRApp() {
             outlookEvents={outlookEvents}
             offlinePunches={offlinePunches}
             onClose={() => setActiveSubModal(null)}
+            authToken={authToken}
             onUpdateProfile={setEmployeeProfile}
-            onToggleTheme={() => setDarkMode((d) => !d)}
+            themePreference={themePreference}
+            onSelectThemePreference={handleSelectThemePreference}
             onToggleLanguage={() =>
               setLang((prev) => (prev === 'en' ? 'ar' : 'en'))
             }
