@@ -27,12 +27,15 @@ import {
   Sha256,
 } from '../services/punchSignature';
 import { buildSmoothBezierCradleGeometry } from '../services/bottomNavGeometry';
+import { buildOrgTree } from '../services/orgTreeService';
 import { getHazirLogoSpec } from '../services/logoSpec';
 import {
   deriveAvatarInitials,
   detectCountryFromPhoneInput,
   EditableEmployeeProfile,
   validateAndApplyProfileChanges,
+  validateProfileName,
+  validateProfilePhone,
 } from '../services/profileSettingsService';
 import {
   createInitialHydrationMap,
@@ -774,6 +777,27 @@ describeSuite(
 
         assertEqual(res.valid, false);
         assertEqual(res.error, 'EMPTY_NAME');
+        assertEqual(res.updatedProfile.fullName, 'Rahaf Al-Mansoor');
+      }
+    );
+
+    itCase(
+      'TC-8.2b: Rejects invalid name characters and invalid/empty phone with field errors',
+      () => {
+        assertEqual(validateProfileName('Sara123'), 'NAME_INVALID_CHARS');
+        assertEqual(validateProfileName('Al'), 'NAME_TOO_SHORT');
+        assertEqual(validateProfileName('Sara Alotaibi'), null);
+        assertEqual(validateProfilePhone(''), 'EMPTY_PHONE');
+        assertEqual(validateProfilePhone('123'), 'INVALID_PHONE');
+        assertEqual(validateProfilePhone('abc'), 'EMPTY_PHONE');
+        assertEqual(validateProfilePhone('+966 50 482 9104'), null);
+        const res = validateAndApplyProfileChanges(baseProfile, {
+          fullName: 'Sara123',
+          phone: '123',
+        });
+        assertEqual(res.valid, false);
+        assertEqual(res.fieldErrors.fullName, 'NAME_INVALID_CHARS');
+        assertEqual(res.fieldErrors.phone, 'INVALID_PHONE');
         assertEqual(res.updatedProfile.fullName, 'Rahaf Al-Mansoor');
       }
     );
@@ -1807,6 +1831,35 @@ describeSuite('EAS build profiles', () => {
         `${profile} sets EXPO_PUBLIC_API_URL, which no code reads`
       );
     }
+  });
+});
+
+describeSuite('Org Tree (Variant A branching)', () => {
+  itCase('TC-8.3: buildOrgTree nests reports under managers, orphans/cycles become roots', () => {
+    const mk = (id: string, name: string, managerId: string | null) => ({
+      id, name, title: 'T', department: 'D', email: '', phone: '',
+      location: 'HQ', status: 'In Office' as const,
+      avatarInitials: 'XX', avatarColor: '#000', managerId,
+    });
+    const roots = buildOrgTree([
+      mk('sara', 'Sara', null),
+      mk('khalid', 'Khalid', 'sara'),
+      mk('omar', 'Omar', 'sara'),
+      mk('noura', 'Noura', 'khalid'),
+      mk('orphan', 'Orphan', 'missing-manager'),
+      mk('cycle-a', 'Cycle A', 'cycle-b'),
+      mk('cycle-b', 'Cycle B', 'cycle-a'),
+    ]);
+    const sara = roots.find((r) => r.emp.id === 'sara');
+    assertTrue(!!sara, 'Sara is a root');
+    assertTrue(sara!.children.length === 2, 'Sara has 2 direct reports');
+    const khalid = sara!.children.find((c) => c.emp.id === 'khalid');
+    assertTrue(khalid!.children[0]?.emp.id === 'noura', 'Noura reports to Khalid');
+    assertTrue(roots.some((r) => r.emp.id === 'orphan'), 'orphan surfaces as root');
+    const flat: string[] = [];
+    const walk = (n: (typeof roots)[number]) => { flat.push(n.emp.id); n.children.forEach(walk); };
+    roots.forEach(walk);
+    assertTrue(new Set(flat).size === 7, 'all 7 people appear exactly once');
   });
 });
 

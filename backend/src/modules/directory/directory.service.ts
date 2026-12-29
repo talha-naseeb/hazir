@@ -42,13 +42,65 @@ export class DirectoryService {
       orderBy: { startDate: 'asc' },
     });
 
-    return activeLeaves.map((l) => ({
+    const leaveEntries = activeLeaves.map((l) => ({
+      id: l.id,
       employee: l.user,
       leaveType: l.type,
       startDate: l.startDate,
       endDate: l.endDate,
       daysCount: l.daysCount,
     }));
+
+    // Working remotely today: approved remote-work requests covering today.
+    // (Previously only leave rows were returned, so the mobile "Remote"
+    // filter could never populate.)
+    const todayIso = startOfToday.toISOString().slice(0, 10);
+    const remoteRequests = await this.prisma.remoteWorkRequest.findMany({
+      where: {
+        status: 'APPROVED',
+        startDateIso: { lte: todayIso },
+        endDateIso: { gte: todayIso },
+        user: {
+          isActive: true,
+          memberships: { some: { workspaceId, status: 'ACTIVE' } },
+        },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+            jobTitle: true,
+            department: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { startDateIso: 'asc' },
+    });
+
+    const remoteEntries = remoteRequests.map((r) => {
+      const startDate = new Date(`${r.startDateIso}T00:00:00.000Z`);
+      const endDate = new Date(`${r.endDateIso}T00:00:00.000Z`);
+      return {
+        id: r.id,
+        employee: r.user,
+        leaveType: 'REMOTE_WORK',
+        startDate,
+        endDate,
+        daysCount:
+          Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1,
+      };
+    });
+
+    // One entry per person: leave wins over remote if both somehow apply.
+    const seen = new Set(leaveEntries.map((e) => e.employee.id));
+    return [
+      ...leaveEntries,
+      ...remoteEntries.filter((e) => !seen.has(e.employee.id)),
+    ];
   }
 
   async getDirectory(workspaceId?: string | null) {
@@ -68,8 +120,13 @@ export class DirectoryService {
         email: true,
         phone: true,
         jobTitle: true,
+        titleAr: true,
         department: true,
+        departmentAr: true,
+        fullNameAr: true,
         avatarUrl: true,
+        avatarColor: true,
+        managerId: true,
         role: true,
         branch: {
           select: { name: true, nameAr: true, code: true },

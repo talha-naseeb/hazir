@@ -149,6 +149,12 @@ export interface DirectoryEmployee {
   status: 'In Office' | 'Remote' | 'On Leave';
   avatarInitials: string;
   avatarColor: string;
+  managerId?: string | null;
+  avatarUrl?: string | null;
+  nameAr?: string;
+  titleAr?: string;
+  departmentAr?: string;
+  role?: string;
 }
 
 export interface CompanyDocument {

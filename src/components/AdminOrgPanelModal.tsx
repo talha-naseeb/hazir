@@ -13,6 +13,7 @@ import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 import { UserRole } from '../services/dashboardOptimizationService';
 import { MobileBranchSummary } from '../services/backendApi';
 import { ApprovalItem, DirectoryEmployee } from '../types/zenhr';
+import { OrgTreeView } from './OrgTreeView';
 
 interface AdminOrgPanelModalProps {
   visible: boolean;
@@ -41,7 +42,6 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<AdminPanelTab>('hierarchy');
   const [pipelineFilter, setPipelineFilter] = useState<'all' | 'pending' | 'approved'>('all');
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   const isRTL = lang === 'ar';
 
@@ -193,136 +193,11 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
         </View>
 
         {/* Tab Contents */}
+        {activeTab === 'hierarchy' ? (
+          <OrgTreeView directory={directory} colors={colors} lang={lang} />
+        ) : (
         <ScrollView contentContainerStyle={styles.contentScroll} showsVerticalScrollIndicator={false}>
-          {/* TAB 1: ORG HIERARCHY TREE */}
-          {activeTab === 'hierarchy' && (
-            <View style={styles.tabBody}>
-              <View style={[styles.infoBanner, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border }]}>
-                <Feather name="info" size={16} color={colors.accent} />
-                <Text style={[styles.infoBannerText, { color: colors.textSecondary }]}>
-                  {isRTL
-                    ? 'مسار الموافقات المعتمد: يقدم الموظفون الطلبات للمدير المباشر، ثم تُعتمد نهائياً لدى الموارد البشرية.'
-                    : 'Two-Stage Approval Flow: Employees submit requests to their Direct Manager, followed by HR Admin finalization.'}
-                </Text>
-              </View>
-
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }, rtlText(isRTL)]}>
-                {isRTL ? `فريق العمل والهيكل (${directory.length})` : `Organization Directory (${directory.length})`}
-              </Text>
-
-              {directory.length === 0 ? (
-                <View style={[styles.infoBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <Text style={[styles.infoBannerText, { color: colors.textMuted }]}>
-                    {isRTL ? 'لا يوجد موظفون في مساحة العمل الحالية.' : 'No team members loaded for this workspace.'}
-                  </Text>
-                </View>
-              ) : (
-                directory.map((emp) => {
-                  const isSelected = selectedNodeId === emp.id;
-                  const isRemote = emp.status === 'Remote';
-                  return (
-                    <TouchableOpacity
-                      key={emp.id}
-                      style={[
-                        styles.nodeCard,
-                        {
-                          backgroundColor: colors.surface,
-                          borderColor: isSelected ? colors.primary : colors.border,
-                        },
-                      ]}
-                      onPress={() => setSelectedNodeId(isSelected ? null : emp.id)}
-                      activeOpacity={0.85}
-                    >
-                      <View style={[styles.nodeTopRow, rtlRow(isRTL)]}>
-                        <View style={[styles.avatarCircle, { backgroundColor: emp.avatarColor }]}>
-                          <Text style={styles.avatarText}>{emp.avatarInitials}</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={[styles.nameTagRow, rtlRow(isRTL)]}>
-                            <Text style={[styles.nodeName, { color: colors.textPrimary }]}>
-                              {emp.name}
-                            </Text>
-                            <View
-                              style={[
-                                styles.workBadge,
-                                {
-                                  backgroundColor: isRemote
-                                    ? 'rgba(16, 185, 129, 0.15)'
-                                    : colors.primarySoft,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.workBadgeText,
-                                  { color: isRemote ? '#10B981' : colors.primary },
-                                ]}
-                              >
-                                {emp.location}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text style={[styles.nodeTitle, { color: colors.textSecondary }]}>
-                            {emp.title}
-                          </Text>
-                          <Text style={[styles.nodeDept, { color: colors.textMuted }]}>
-                            {emp.department}
-                          </Text>
-                        </View>
-                        <Feather
-                          name={isSelected ? 'chevron-up' : 'chevron-down'}
-                          size={18}
-                          color={colors.textMuted}
-                        />
-                      </View>
-
-                      {isSelected && (
-                        <View
-                          style={[
-                            styles.nodeExpandedDetails,
-                            { borderTopColor: colors.border, backgroundColor: colors.surfaceSubtle },
-                          ]}
-                        >
-                          <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                            <Feather name="mail" size={13} color={colors.accent} />
-                            <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                              {isRTL ? 'البريد الإلكتروني:' : 'Email:'}
-                            </Text>
-                            <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                              {emp.email}
-                            </Text>
-                          </View>
-
-                          {Boolean(emp.phone) && (
-                            <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                              <Feather name="phone" size={13} color={colors.accent} />
-                              <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                                {isRTL ? 'الهاتف:' : 'Phone:'}
-                              </Text>
-                              <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                                {emp.phone}
-                              </Text>
-                            </View>
-                          )}
-
-                          <View style={[styles.detailItemRow, rtlRow(isRTL)]}>
-                            <Feather name="map-pin" size={13} color={colors.accent} />
-                            <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
-                              {isRTL ? 'الحالة:' : 'Status:'}
-                            </Text>
-                            <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
-                              {emp.status}
-                            </Text>
-                          </View>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })
-              )}
-            </View>
-          )}
-
+          <>
           {/* TAB 2: BRANCHES & ATTENDANCE */}
           {activeTab === 'branches' && (
             <View style={styles.tabBody}>
@@ -583,7 +458,9 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
               )}
             </View>
           )}
+          </>
         </ScrollView>
+        )}
       </View>
     </Modal>
   );

@@ -706,6 +706,31 @@ async function seedAttendance(ctx: BizCtx) {
     });
   }
 
+  // Approved remote work covering TODAY so "Working Remotely" populates.
+  const remoteTodayUser = ctx.users.get('emp-09')!;
+  const todayIso = isoDay(new Date());
+  const existingRemoteToday = await prisma.remoteWorkRequest.findFirst({
+    where: {
+      userId: remoteTodayUser.id,
+      status: RemoteRequestStatus.APPROVED,
+      startDateIso: { lte: todayIso },
+      endDateIso: { gte: todayIso },
+    },
+  });
+  if (!existingRemoteToday) {
+    await prisma.remoteWorkRequest.create({
+      data: {
+        userId: remoteTodayUser.id,
+        startDateIso: todayIso,
+        endDateIso: isoDay(new Date(Date.now() + 86400000)),
+        reason: 'Working remotely today (demo)',
+        status: RemoteRequestStatus.APPROVED,
+        decidedById: mgrOf('emp-09').id,
+        decidedAt: new Date(Date.now() - 86400000),
+      },
+    });
+  }
+
   // A saved location for the remote fan.
   const locExists = await prisma.savedLocation.findFirst({
     where: { userId: remoteFan.id, label: 'Home Office' },
@@ -746,6 +771,9 @@ async function seedLeaves(ctx: BizCtx) {
     { userKey: 'emp-03', type: 'ANNUAL', startIn: -30, days: 4, state: 'APPROVED', reason: 'Annual vacation (demo)' },
     { userKey: 'emp-05', type: 'SICK', startIn: -7, days: 1, state: 'APPROVED', reason: 'Flu (demo)' },
     { userKey: 'emp-06', type: 'ANNUAL', startIn: 21, days: 6, state: 'REJECTED', reason: 'Long trip (demo)' },
+    // Covering TODAY so the dashboard Who's Off section always has data.
+    { userKey: 'emp-07', type: 'ANNUAL', startIn: -1, days: 4, state: 'APPROVED', reason: 'Annual vacation — away today (demo)' },
+    { userKey: 'emp-08', type: 'SICK', startIn: 0, days: 2, state: 'APPROVED', reason: 'Sick leave — away today (demo)' },
   ];
 
   const usedAnnual = new Map<string, number>();
@@ -766,9 +794,24 @@ async function seedLeaves(ctx: BizCtx) {
         pendingAnnual.set(s.userKey, (pendingAnnual.get(s.userKey) ?? 0) + s.days);
     }
 
-    let req = await prisma.leaveRequest.findFirst({
-      where: { userId: u.id, type: s.type, startDate },
-    });
+    // Relative-date specs move daily; for approved leave covering today,
+    // match any existing approved row covering today so re-seeding stays
+    // idempotent instead of stacking duplicates.
+    const coversToday = s.state === 'APPROVED' && s.startIn <= 0 && s.startIn + s.days > 0;
+    let req = coversToday
+      ? await prisma.leaveRequest.findFirst({
+          where: {
+            userId: u.id,
+            type: s.type,
+            status: 'APPROVED',
+            reason: s.reason,
+            startDate: { lte: inDays(0) },
+            endDate: { gte: inDays(0) },
+          },
+        })
+      : await prisma.leaveRequest.findFirst({
+          where: { userId: u.id, type: s.type, startDate },
+        });
     if (!req) {
       const base = {
         workspaceId: ctx.workspaceId,

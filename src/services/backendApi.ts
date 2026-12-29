@@ -133,7 +133,26 @@ function toProfile(user: BackendUser): EditableEmployeeProfile {
     avatarInitials: user.avatarInitials || deriveAvatarInitials(fullName),
     avatarPresetId,
     avatarColor: user.avatarColor || MACQUIRES_PALETTE.prussianBlue,
+    avatarUrl: user.avatarUrl ?? null,
   };
+}
+
+export interface MyProfileUpdate {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string | null;
+}
+
+/** Persist own profile (name / phone / picture) to the backend. */
+export async function updateMyProfileApi(
+  token: string,
+  update: MyProfileUpdate,
+): Promise<BackendUser> {
+  return request<BackendUser>(
+    '/employees/me/profile',
+    { method: 'PATCH', body: JSON.stringify(update) },
+    token,
+  );
 }
 
 function formatDate(value: string | Date): string {
@@ -230,8 +249,14 @@ interface RawDirectoryEmployee {
   email: string;
   phone: string | null;
   jobTitle: string;
+  titleAr?: string | null;
   department: string;
+  departmentAr?: string | null;
+  fullNameAr?: string | null;
   avatarUrl: string | null;
+  avatarColor?: string | null;
+  managerId?: string | null;
+  role?: string;
   branch: { name: string } | null;
   presenceStatus: 'OFFLINE' | 'PRESENT_ON_SITE' | 'CHECKED_OUT' | 'ON_LEAVE';
 }
@@ -485,7 +510,13 @@ function mapDirectory(employees: RawDirectoryEmployee[]): DirectoryEmployee[] {
           ? 'In Office'
           : 'Remote',
       avatarInitials: deriveAvatarInitials(fullName),
-      avatarColor: MACQUIRES_PALETTE.prussianBlue,
+      avatarColor: employee.avatarColor || MACQUIRES_PALETTE.prussianBlue,
+      managerId: employee.managerId ?? null,
+      avatarUrl: employee.avatarUrl ?? null,
+      nameAr: employee.fullNameAr || undefined,
+      titleAr: employee.titleAr || undefined,
+      departmentAr: employee.departmentAr || undefined,
+      role: employee.role,
     };
   });
 }
