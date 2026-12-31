@@ -7,6 +7,11 @@ export interface DrawerShellProps {
   onClose: () => void;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  /**
+   * Custom header block (e.g. Employee Drawer A cover + tabs) replacing
+   * the default title row. `title` still names the dialog for AT.
+   */
+  header?: React.ReactNode;
   widthClass?: string;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -25,6 +30,7 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
   onClose,
   title,
   subtitle,
+  header,
   widthClass = 'max-w-xl',
   footer,
   children,
@@ -111,6 +117,14 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
           widthClass,
         )}
       >
+        {header ? (
+          <>
+            <h3 id={titleId} className="sr-only">
+              {title}
+            </h3>
+            {header}
+          </>
+        ) : (
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-line">
           <div className="min-w-0">
             <h3
@@ -132,6 +146,7 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
             <X size={18} aria-hidden="true" />
           </button>
         </div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
 

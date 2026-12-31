@@ -2,20 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowDown,
-  ArrowRightLeft,
   ArrowUp,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  KeyRound,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
-  UserCheck,
   Users,
-  UserX,
 } from 'lucide-react';
 import type { AdminBranch, AdminEmployee } from '../data/mockAdminData';
 import { fetchEmployees, getEmployeePendingApprovals, resetEmployeePassword } from '../api/employeesApi';
@@ -41,7 +35,7 @@ import { ModalShell } from './ui/ModalShell';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { DataTable, compactTableClassName } from './ui/DataTable';
 import { Avatar } from './ui/Avatar';
-import { DetailDrawer } from './ui/DetailDrawer';
+import { EmployeeProfileDrawer } from './EmployeeProfileDrawer';
 import { inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -794,210 +788,19 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       )}
 
       {drawer === 'profile' && selected && (
-        <DetailDrawer
-          open={true}
-          onClose={closeOverlay}
+        <EmployeeProfileDrawer
+          employee={selected}
+          isArabic={isArabic}
           interactionSuspended={checklistTarget !== null || temporaryPassword !== null}
-          closeLabel={isArabic ? 'إغلاق الملف' : 'Close profile'}
-          title={
-            <span className="flex items-center gap-3">
-              <Avatar name={selected.name} size="lg" />
-              <span className="min-w-0">
-                <span className="block truncate">{selected.name}</span>
-                <span className="block truncate text-xs font-medium text-ink-muted tabular-nums">
-                  {selected.jobTitle} · {selected.employeeId}
-                </span>
-              </span>
-            </span>
-          }
-          footer={
-            /* Design C: every former row/menu action, solid + prominent.
-               Handlers are exactly the ones the row menu / mobile card used. */
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="primary"
-                size="md"
-                className="flex-1 min-w-[130px] font-semibold"
-                onClick={() => setDrawer('edit')}
-              >
-                <Pencil size={14} aria-hidden="true" />
-                {isArabic ? 'تعديل الملف' : 'Edit profile'}
-              </Button>
-              <Button
-                variant="navy"
-                size="md"
-                className="flex-1 min-w-[150px] font-semibold"
-                onClick={() => setDrawer('change')}
-              >
-                <ArrowRightLeft size={14} aria-hidden="true" />
-                {isArabic ? 'تغيير التوظيف' : 'Employment change'}
-              </Button>
-              <Button
-                variant="warning"
-                size="md"
-                className="flex-1 min-w-[130px] font-semibold"
-                title={isArabic ? 'قائمة المهام' : 'Onboarding / Offboarding Checklist'}
-                onClick={() => void openChecklist(selected)}
-              >
-                <ClipboardCheck size={14} aria-hidden="true" />
-                {isArabic ? 'قائمة المهام' : 'Checklist'}
-              </Button>
-              <Button
-                variant="warning"
-                size="md"
-                className="flex-1 min-w-[140px] font-semibold"
-                title={isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}
-                loading={isMutating(selected)}
-                disabled={pendingRowId !== null}
-                onClick={() => void handleResetPassword(selected)}
-              >
-                {!isMutating(selected) && <KeyRound size={14} aria-hidden="true" />}
-                {isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}
-              </Button>
-              <Button
-                variant={selected.status === 'INACTIVE' ? 'success' : 'danger'}
-                size="md"
-                className="flex-1 min-w-[130px] font-semibold"
-                aria-label={
-                  selected.status === 'INACTIVE'
-                    ? isArabic
-                      ? `إعادة تنشيط ${selected.name}`
-                      : `Reactivate ${selected.name}`
-                    : isArabic
-                      ? `إلغاء تنشيط ${selected.name}`
-                      : `Deactivate ${selected.name}`
-                }
-                onClick={() => void openStatusDialog(selected)}
-              >
-                {selected.status === 'INACTIVE' ? (
-                  <UserCheck size={14} aria-hidden="true" />
-                ) : (
-                  <UserX size={14} aria-hidden="true" />
-                )}
-                {selected.status === 'INACTIVE'
-                  ? isArabic
-                    ? 'إعادة التنشيط'
-                    : 'Reactivate'
-                  : isArabic
-                    ? 'إلغاء التنشيط'
-                    : 'Deactivate'}
-              </Button>
-            </div>
-          }
-        >
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className={`rounded-full font-semibold ${rolePillClass(selected.role)}`}>
-                {selected.role}
-              </Badge>
-              <Badge className={`rounded-full font-semibold ${statusPillClass(selected)}`}>
-                {employeeStatusLabel(selected, isArabic)}
-              </Badge>
-              <Badge className={`rounded-full font-semibold ${remotePillClass(selected)}`}>
-                {selected.isRemoteAllowed
-                  ? isArabic
-                    ? 'العمل عن بُعد مسموح'
-                    : 'Remote allowed'
-                  : isArabic
-                    ? 'العمل عن بُعد غير مسموح'
-                    : 'Remote not allowed'}
-              </Badge>
-            </div>
-
-            {(
-              [
-                {
-                  title: isArabic ? 'بيانات العمل' : 'Work details',
-                  rows: [
-                    [isArabic ? 'الرقم الوظيفي' : 'Employee ID', selected.employeeId],
-                    [isArabic ? 'البريد الإلكتروني' : 'Email', selected.email],
-                    [isArabic ? 'الهاتف' : 'Phone', selected.phone],
-                    [isArabic ? 'المسمى الوظيفي' : 'Job title', selected.jobTitle],
-                    [isArabic ? 'القسم' : 'Department', selected.department],
-                    [isArabic ? 'الفرع' : 'Branch', selected.branchName],
-                    [
-                      isArabic ? 'المدير المباشر' : 'Reporting manager',
-                      selected.managerName ?? '—',
-                    ],
-                  ],
-                },
-                {
-                  title: isArabic ? 'الهوية' : 'Identity',
-                  rows: [
-                    [
-                      isArabic ? 'الجنسية' : 'Nationality',
-                      selected.isSaudi
-                        ? isArabic
-                          ? 'سعودي'
-                          : 'Saudi citizen'
-                        : isArabic
-                          ? 'غير سعودي'
-                          : 'Non-Saudi',
-                    ],
-                    [
-                      selected.isSaudi
-                        ? isArabic
-                          ? 'رقم الهوية الوطنية'
-                          : 'National ID'
-                        : isArabic
-                          ? 'رقم الإقامة'
-                          : 'Iqama number',
-                      selected.nationalOrIqamaId,
-                    ],
-                  ],
-                },
-                {
-                  title: isArabic ? 'الراتب (ر.س)' : 'Salary (SAR)',
-                  rows: [
-                    [
-                      isArabic ? 'الراتب الأساسي' : 'Basic salary',
-                      selected.basicSalarySar.toLocaleString(),
-                    ],
-                    [
-                      isArabic ? 'بدل السكن' : 'Housing allowance',
-                      selected.housingAllowanceSar.toLocaleString(),
-                    ],
-                    [
-                      isArabic ? 'بدل النقل' : 'Transport allowance',
-                      selected.transportAllowanceSar.toLocaleString(),
-                    ],
-                    [
-                      isArabic ? 'خصم التأمينات (الموظف)' : 'GOSI deduction (employee)',
-                      selected.gosiEmployeeDeductionSar.toLocaleString(),
-                    ],
-                    [
-                      isArabic ? 'مساهمة التأمينات (صاحب العمل)' : 'GOSI contribution (employer)',
-                      selected.gosiEmployerContributionSar.toLocaleString(),
-                    ],
-                    [
-                      isArabic ? 'صافي الراتب' : 'Net salary',
-                      selected.netSalarySar.toLocaleString(),
-                    ],
-                  ],
-                },
-              ] as { title: string; rows: [string, string][] }[]
-            ).map((section) => (
-              <section key={section.title}>
-                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  {section.title}
-                </h4>
-                <dl className="divide-y divide-line rounded-xl border border-line">
-                  {section.rows.map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="flex items-center justify-between gap-4 px-4 py-2.5"
-                    >
-                      <dt className="text-xs font-medium text-ink-secondary">{label}</dt>
-                      <dd className="text-[13px] font-semibold text-ink-primary text-end tabular-nums">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ))}
-          </div>
-        </DetailDrawer>
+          resettingPassword={isMutating(selected)}
+          mutationPending={pendingRowId !== null}
+          onClose={closeOverlay}
+          onEdit={() => setDrawer('edit')}
+          onEmploymentChange={() => setDrawer('change')}
+          onChecklist={() => void openChecklist(selected)}
+          onResetPassword={() => void handleResetPassword(selected)}
+          onStatusDialog={() => void openStatusDialog(selected)}
+        />
       )}
 
       {drawer === 'edit' && selected && (
