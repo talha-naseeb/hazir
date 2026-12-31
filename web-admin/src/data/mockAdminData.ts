@@ -263,7 +263,7 @@ export interface AdminEmployee {
   gosiEmployeeDeductionSar: number;
   gosiEmployerContributionSar: number;
   netSalarySar: number;
-  status: 'ACTIVE' | 'REMOTE' | 'INACTIVE';
+  status: 'ACTIVE' | 'INACTIVE';
   branchId?: string | null;
   managerId?: string | null;
   managerName?: string | null;
@@ -371,6 +371,8 @@ export const INITIAL_EMPLOYEES: AdminEmployee[] = [
     gosiEmployeeDeductionSar: 0,
     gosiEmployerContributionSar: 450,
     netSalarySar: 24000,
-    status: 'REMOTE',
+    status: 'ACTIVE',
+    isActive: true,
+    isRemoteAllowed: true,
   },
 ];

@@ -11,6 +11,7 @@ import { Avatar } from '../ui/Avatar';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { formatCompactDate } from '../../utils/compactDate';
+import { formatEnumLabel } from '../../utils/format';
 import { cn } from '../ui/cn';
 
 type InviteStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED';
@@ -26,7 +27,7 @@ function InviteStatusPill({ status }: { status: InviteStatus }) {
       tone={status === 'ACCEPTED' ? 'success' : status === 'REVOKED' ? 'danger' : 'warning'}
       className="rounded-full"
     >
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 }
@@ -48,7 +49,7 @@ function InviteRolePill({ role }: { role: WorkspaceMemberRole }) {
         tone,
       )}
     >
-      {role}
+      {formatEnumLabel(role)}
     </span>
   );
 }
@@ -268,10 +269,10 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
                   onChange={(e) => setInviteRole(e.target.value as WorkspaceMemberRole)}
                   className="w-full"
                 >
-                  <option value="EMPLOYEE">EMPLOYEE</option>
-                  <option value="MANAGER">MANAGER</option>
-                  {isOwner && <option value="HR_ADMIN">HR_ADMIN</option>}
-                  {isOwner && <option value="OWNER">OWNER</option>}
+                  <option value="EMPLOYEE">Employee</option>
+                  <option value="MANAGER">Manager</option>
+                  {isOwner && <option value="HR_ADMIN">HR Admin</option>}
+                  {isOwner && <option value="OWNER">Owner</option>}
                 </Select>
               </FormField>
 

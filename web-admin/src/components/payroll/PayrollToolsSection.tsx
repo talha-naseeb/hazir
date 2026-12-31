@@ -5,6 +5,7 @@ import { IntegrationConfigItem, OutboxJobRecord, OutboxQueueStats } from '../../
 import { EosbResult, PayrollAnomalyReport } from '../../api/copilotApi';
 import { PayrollRunRecord } from '../../api/client';
 import { formatCompactDate } from '../../utils/compactDate';
+import { formatEnumLabel, formatPeriodLabel } from '../../utils/format';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -203,7 +204,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
         meta: { label: isArabic ? 'المزوّد' : 'Provider' },
         cell: ({ row }) => (
           <Pill className={PROVIDER_PILL_CLASSES[row.original.provider]}>
-            {row.original.provider}
+            {formatEnumLabel(row.original.provider)}
           </Pill>
         ),
       },
@@ -216,11 +217,11 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
         cell: ({ row }) =>
           row.original.enabled ? (
             <Pill className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
-              {isArabic ? 'مفعّل' : 'ENABLED'}
+              {isArabic ? 'مفعّل' : 'Enabled'}
             </Pill>
           ) : (
             <Pill className="bg-slate-500/15 text-slate-700 dark:text-slate-300">
-              {isArabic ? 'معطّل' : 'DISABLED'}
+              {isArabic ? 'معطّل' : 'Disabled'}
             </Pill>
           ),
       },
@@ -272,7 +273,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
         meta: { label: isArabic ? 'المزوّد' : 'Provider' },
         cell: ({ row }) => (
           <Pill className={PROVIDER_PILL_CLASSES[row.original.provider]}>
-            {row.original.provider}
+            {formatEnumLabel(row.original.provider)}
           </Pill>
         ),
       },
@@ -290,7 +291,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             className="truncate font-semibold text-ink-primary"
             title={row.original.eventType}
           >
-            {row.original.eventType}
+            {formatEnumLabel(row.original.eventType)}
           </p>
         ),
       },
@@ -305,10 +306,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             {row.original.status === 'DEAD'
               ? isArabic
                 ? 'متوقفة'
-                : 'DEAD'
+                : 'Dead'
               : isArabic
                 ? 'فاشلة'
-                : 'FAILED'}
+                : 'Failed'}
           </Pill>
         ),
       },
@@ -391,7 +392,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
         meta: { label: isArabic ? 'الخطورة' : 'Severity' },
         cell: ({ row }) => (
           <Pill className={SEVERITY_PILL_CLASSES[row.original.severity]}>
-            {row.original.severity}
+            {formatEnumLabel(row.original.severity)}
           </Pill>
         ),
       },
@@ -413,7 +414,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
               <div className="flex flex-col min-w-0">
                 <span className="font-semibold text-ink-primary truncate">{name}</span>
                 <span className="text-[11px] text-ink-muted truncate">
-                  {row.original.code}
+                  {formatEnumLabel(row.original.code)}
                 </span>
               </div>
             </div>
@@ -473,7 +474,14 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                 variant="secondary"
                 size="sm"
                 loading={busyKey === 'retry-outbox'}
-                disabled={busyKey !== null || failedJobs.length === 0}
+                disabled={busyKey !== null || !queueStats || queueStats.pending === 0}
+                title={
+                  queueStats && queueStats.pending === 0
+                    ? isArabic
+                      ? 'لا توجد مهام قيد الانتظار'
+                      : 'Nothing pending in the queue'
+                    : undefined
+                }
                 onClick={() => void onRetryOutbox()}
               >
                 {busyKey !== 'retry-outbox' && <RefreshCw size={13} aria-hidden="true" />}
@@ -493,8 +501,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                   onClick={() => setSelectedProvider(cfg.provider)}
                   aria-label={
                     isArabic
-                      ? `فتح تفاصيل تكامل ${cfg.provider}`
-                      : `Open ${cfg.provider} integration details`
+                      ? `فتح تفاصيل تكامل ${formatEnumLabel(cfg.provider)}`
+                      : `Open ${formatEnumLabel(cfg.provider)} integration details`
                   }
                   className={cn(
                     'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
@@ -505,15 +513,15 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <Pill className={cn('shrink-0', PROVIDER_PILL_CLASSES[cfg.provider])}>
-                        {cfg.provider}
+                        {formatEnumLabel(cfg.provider)}
                       </Pill>
                       {cfg.enabled ? (
                         <Pill className="shrink-0 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
-                          {isArabic ? 'مفعّل' : 'ENABLED'}
+                          {isArabic ? 'مفعّل' : 'Enabled'}
                         </Pill>
                       ) : (
                         <Pill className="shrink-0 bg-slate-500/15 text-slate-700 dark:text-slate-300">
-                          {isArabic ? 'معطّل' : 'DISABLED'}
+                          {isArabic ? 'معطّل' : 'Disabled'}
                         </Pill>
                       )}
                     </span>
@@ -562,9 +570,13 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                   variant="secondary"
                   size="sm"
                   loading={drainingQueue}
-                  disabled={
-                    !queueStats ||
-                    queueStats.pending + queueStats.failed + queueStats.dead === 0
+                  disabled={!queueStats || queueStats.pending === 0}
+                  title={
+                    queueStats && queueStats.pending === 0
+                      ? isArabic
+                        ? 'لا توجد مهام قيد الانتظار'
+                        : 'Nothing pending in the queue'
+                      : undefined
                   }
                   onClick={() => void onDrainQueue()}
                 >
@@ -590,8 +602,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                         onClick={() => setSelectedJobId(job.id)}
                         aria-label={
                           isArabic
-                            ? `فتح تفاصيل مهمة ${job.provider} ${job.eventType}`
-                            : `Open ${job.provider} ${job.eventType} job details`
+                            ? `فتح تفاصيل مهمة ${formatEnumLabel(job.provider)} ${formatEnumLabel(job.eventType)}`
+                            : `Open ${formatEnumLabel(job.provider)} ${formatEnumLabel(job.eventType)} job details`
                         }
                         className={cn(
                           'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
@@ -603,10 +615,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                             <Pill
                               className={cn('shrink-0', PROVIDER_PILL_CLASSES[job.provider])}
                             >
-                              {job.provider}
+                              {formatEnumLabel(job.provider)}
                             </Pill>
                             <span className="truncate text-sm font-semibold text-ink-primary">
-                              {job.eventType}
+                              {formatEnumLabel(job.eventType)}
                             </span>
                           </span>
                           <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
@@ -618,10 +630,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                               {job.status === 'DEAD'
                                 ? isArabic
                                   ? 'متوقفة'
-                                  : 'DEAD'
+                                  : 'Dead'
                                 : isArabic
                                   ? 'فاشلة'
-                                  : 'FAILED'}
+                                  : 'Failed'}
                             </Pill>
                           </span>
                         </span>
@@ -694,8 +706,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                       ? 'لا توجد مؤشرات شذوذ — آمن للقفل.'
                       : 'No anomalies detected — safe to lock.'
                     : isArabic
-                      ? `تم العثور على ${anomalyReport.anomalyCount} تنبيهات للفترة ${anomalyReport.period}:`
-                      : `${anomalyReport.anomalyCount} flag(s) found for ${anomalyReport.period}:`}
+                      ? `تم العثور على ${anomalyReport.anomalyCount} تنبيهات للفترة ${formatPeriodLabel(anomalyReport.period)}:`
+                      : `${anomalyReport.anomalyCount} flag(s) found for ${formatPeriodLabel(anomalyReport.period)}:`}
                 </p>
                 {anomalyReport.anomalies.length > 0 && (
                   <>
@@ -731,7 +743,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                                     SEVERITY_PILL_CLASSES[anomaly.severity],
                                   )}
                                 >
-                                  {anomaly.severity}
+                                  {formatEnumLabel(anomaly.severity)}
                                 </Pill>
                               </span>
                               <span className="mt-0.5 block truncate text-[11px] text-ink-muted">
@@ -888,7 +900,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           title={
             <span className="flex items-center gap-2">
               <Pill className={PROVIDER_PILL_CLASSES[selectedIntegration.provider]}>
-                {selectedIntegration.provider}
+                {formatEnumLabel(selectedIntegration.provider)}
               </Pill>
               <span className="truncate">
                 {isArabic ? 'تكامل' : 'Integration'}
@@ -934,15 +946,15 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Pill className={PROVIDER_PILL_CLASSES[selectedIntegration.provider]}>
-                {selectedIntegration.provider}
+                {formatEnumLabel(selectedIntegration.provider)}
               </Pill>
               {selectedIntegration.enabled ? (
                 <Pill className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
-                  {isArabic ? 'مفعّل' : 'ENABLED'}
+                  {isArabic ? 'مفعّل' : 'Enabled'}
                 </Pill>
               ) : (
                 <Pill className="bg-slate-500/15 text-slate-700 dark:text-slate-300">
-                  {isArabic ? 'معطّل' : 'DISABLED'}
+                  {isArabic ? 'معطّل' : 'Disabled'}
                 </Pill>
               )}
             </div>
@@ -973,9 +985,9 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           title={
             <span className="flex items-center gap-2">
               <Pill className={PROVIDER_PILL_CLASSES[selectedJob.provider]}>
-                {selectedJob.provider}
+                {formatEnumLabel(selectedJob.provider)}
               </Pill>
-              <span className="truncate">{selectedJob.eventType}</span>
+              <span className="truncate" title={selectedJob.eventType}>{formatEnumLabel(selectedJob.eventType)}</span>
             </span>
           }
           footer={
@@ -997,16 +1009,16 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Pill className={PROVIDER_PILL_CLASSES[selectedJob.provider]}>
-                {selectedJob.provider}
+                {formatEnumLabel(selectedJob.provider)}
               </Pill>
               <Pill className={JOB_STATUS_PILL_CLASSES[selectedJob.status]}>
                 {selectedJob.status === 'DEAD'
                   ? isArabic
                     ? 'متوقفة'
-                    : 'DEAD'
+                    : 'Dead'
                   : isArabic
                     ? 'فاشلة'
-                    : 'FAILED'}
+                    : 'Failed'}
               </Pill>
               <Badge tone="neutral" className="rounded-full tabular-nums">
                 {selectedJob.attempts}/{selectedJob.maxAttempts}
@@ -1014,7 +1026,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             </div>
             <DetailFieldGrid>
               <DetailField label={isArabic ? 'الحدث' : 'Event'}>
-                <span className="break-all">{selectedJob.eventType}</span>
+                <span className="break-words" title={selectedJob.eventType}>{formatEnumLabel(selectedJob.eventType)}</span>
               </DetailField>
               <DetailField label={isArabic ? 'المحاولات' : 'Attempts'}>
                 <span className="tabular-nums">
@@ -1059,10 +1071,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
               />
               <span className="min-w-0">
                 <span className="block truncate">
-                  {selectedAnomaly.employeeName || selectedAnomaly.code}
+                  {selectedAnomaly.employeeName || formatEnumLabel(selectedAnomaly.code)}
                 </span>
                 <span className="block text-xs font-medium text-ink-muted">
-                  {selectedAnomaly.code} · {anomalyReport.period}
+                  {formatEnumLabel(selectedAnomaly.code)} · {formatPeriodLabel(anomalyReport.period)}
                 </span>
               </span>
             </span>
@@ -1071,10 +1083,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Pill className={SEVERITY_PILL_CLASSES[selectedAnomaly.severity]}>
-                {selectedAnomaly.severity}
+                {formatEnumLabel(selectedAnomaly.severity)}
               </Pill>
               <Badge tone="neutral" className="rounded-full tabular-nums">
-                {anomalyReport.period}
+                {formatPeriodLabel(anomalyReport.period)}
               </Badge>
             </div>
             <DetailField label={isArabic ? 'التنبيه' : 'Flag'}>
@@ -1084,10 +1096,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             </DetailField>
             <DetailFieldGrid>
               <DetailField label={isArabic ? 'الرمز' : 'Code'}>
-                {selectedAnomaly.code}
+                {formatEnumLabel(selectedAnomaly.code)}
               </DetailField>
               <DetailField label={isArabic ? 'الفترة' : 'Period'}>
-                <span className="tabular-nums">{anomalyReport.period}</span>
+                <span className="tabular-nums">{formatPeriodLabel(anomalyReport.period)}</span>
               </DetailField>
             </DetailFieldGrid>
           </div>

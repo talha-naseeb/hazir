@@ -5,6 +5,7 @@ import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
 import { Badge } from '../ui/Badge';
 import { safeExternalHref } from '../../utils/safeUrl';
 import { formatCompactDate } from '../../utils/compactDate';
+import { formatEnumLabel, formatPeriodLabel } from '../../utils/format';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
@@ -147,7 +148,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5 flex-nowrap">
             <Pill className={CATEGORY_PILL_CLASSES[row.original.category]}>
-              {row.original.category}
+              {formatEnumLabel(row.original.category)}
             </Pill>
             {row.original.isPrivateMedical && (
               <Badge tone="brand" className="rounded-full">
@@ -166,7 +167,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           label: isArabic ? 'الفترة' : 'Period',
           cellClassName: 'font-mono tabular-nums text-ink-secondary whitespace-nowrap',
         },
-        cell: ({ row }) => row.original.period,
+        cell: ({ row }) => formatPeriodLabel(row.original.period),
       },
       {
         accessorKey: 'amountSar',
@@ -193,7 +194,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
           <Pill className={STATUS_PILL_CLASSES[row.original.status]}>
-            {row.original.status}
+            {formatEnumLabel(row.original.status)}
           </Pill>
         ),
       },
@@ -272,7 +273,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         meta: { label: isArabic ? 'نوع المستند' : 'Document Type' },
         cell: ({ row }) => (
           <Pill className={DOCUMENT_TYPE_PILL_CLASSES[row.original.documentType]}>
-            {row.original.documentType}
+            {formatEnumLabel(row.original.documentType)}
           </Pill>
         ),
       },
@@ -350,7 +351,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
           <Pill className={STATUS_PILL_CLASSES[row.original.status]}>
-            {row.original.status}
+            {formatEnumLabel(row.original.status)}
           </Pill>
         ),
       },
@@ -436,16 +437,16 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                           {employeeName(claim)}
                         </span>
                         <Pill className={cn('shrink-0', CATEGORY_PILL_CLASSES[claim.category])}>
-                          {claim.category}
+                          {formatEnumLabel(claim.category)}
                         </Pill>
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
-                        {employeeSubline(claim)} · {claim.period} ·{' '}
+                        {employeeSubline(claim)} · {formatPeriodLabel(claim.period)} ·{' '}
                         {formatMoneySar(claim.amountSar)}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Pill className={STATUS_PILL_CLASSES[claim.status]}>
-                          {claim.status}
+                          {formatEnumLabel(claim.status)}
                         </Pill>
                         {claim.isPrivateMedical && (
                           <Badge tone="brand" className="rounded-full">
@@ -550,7 +551,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                             DOCUMENT_TYPE_PILL_CLASSES[doc.documentType],
                           )}
                         >
-                          {doc.documentType}
+                          {formatEnumLabel(doc.documentType)}
                         </Pill>
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
@@ -560,7 +561,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                           : ''}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Pill className={STATUS_PILL_CLASSES[doc.status]}>{doc.status}</Pill>
+                        <Pill className={STATUS_PILL_CLASSES[doc.status]}>{formatEnumLabel(doc.status)}</Pill>
                         {doc.isExpiringSoon && (
                           <Badge tone="warning" className="rounded-full">
                             {isArabic
@@ -652,10 +653,10 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Pill className={CATEGORY_PILL_CLASSES[selectedClaim.category]}>
-                {selectedClaim.category}
+                {formatEnumLabel(selectedClaim.category)}
               </Pill>
               <Pill className={STATUS_PILL_CLASSES[selectedClaim.status]}>
-                {selectedClaim.status}
+                {formatEnumLabel(selectedClaim.status)}
               </Pill>
               {selectedClaim.isPrivateMedical && (
                 <Badge tone="brand" className="rounded-full">
@@ -679,10 +680,10 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                 ) : null}
               </DetailField>
               <DetailField label={isArabic ? 'الفترة' : 'Period'}>
-                <span className="tabular-nums">{selectedClaim.period}</span>
+                <span className="tabular-nums">{formatPeriodLabel(selectedClaim.period)}</span>
               </DetailField>
               <DetailField label={isArabic ? 'المرحلة' : 'Stage'}>
-                {selectedClaim.stage}
+                {formatEnumLabel(selectedClaim.stage)}
                 {selectedClaim.routedDirectlyToHr
                   ? isArabic
                     ? ' · تحويل مباشر للموارد البشرية'
@@ -796,10 +797,10 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Pill className={DOCUMENT_TYPE_PILL_CLASSES[selectedDocument.documentType]}>
-                {selectedDocument.documentType}
+                {formatEnumLabel(selectedDocument.documentType)}
               </Pill>
               <Pill className={STATUS_PILL_CLASSES[selectedDocument.status]}>
-                {selectedDocument.status}
+                {formatEnumLabel(selectedDocument.status)}
               </Pill>
               {selectedDocument.isExpiringSoon && (
                 <Badge tone="warning" className="rounded-full">

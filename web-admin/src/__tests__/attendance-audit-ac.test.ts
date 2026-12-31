@@ -203,7 +203,7 @@ describe('Design A+C: Attendance + Audit Logs drawers', () => {
     const accept = findButton(container, 'Accept (Justified)');
     expect(accept).toBeTruthy();
     expect(findButton(container, 'Escalate')).toBeTruthy();
-    expect(container.textContent).toContain('420m away from Riyadh HQ');
+    expect(container.textContent).toContain('420 m away from Riyadh HQ');
 
     await act(async () => {
       accept?.click();
@@ -251,7 +251,7 @@ describe('Design A+C: Attendance + Audit Logs drawers', () => {
     expect(findButton(container, 'Inspect JSON')).toBeUndefined();
 
     const row = container.querySelector(
-      'button[aria-label="Open audit details for EMPLOYEE_CREATED"]',
+      'button[aria-label="Open audit details for Employee Created"]',
     ) as HTMLButtonElement;
     expect(row).toBeTruthy();
     await act(async () => {

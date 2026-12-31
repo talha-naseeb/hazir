@@ -29,6 +29,16 @@ import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/Da
 import { Avatar } from './ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { formatCompactDate } from '../utils/compactDate';
+import {
+  formatAccuracyMeters,
+  formatDistanceMeters,
+  formatEnumLabel,
+} from '../utils/format';
+import {
+  countOnApprovedLeaveToday,
+  punchesOnDay,
+  summariseTodayAttendance,
+} from '../utils/dashboardMetrics';
 import { cn } from './ui/cn';
 import { EmptyState } from './ui/StateNotice';
 
@@ -66,9 +76,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [selectedDeptName, setSelectedDeptName] = useState<string | null>(null);
 
-  const checkedIn = new Set(
-    attendance.filter((entry) => entry.type === 'CHECK_IN').map((entry) => entry.employeeId),
-  ).size;
+  // M1: every "today" figure is scoped to today. `attendance` is the
+  // last-100 punches ever (not today); the ranged trend fetch covers
+  // today with a higher limit, so prefer it when present.
+  const todayIso = toLocalIsoDate(new Date());
+  const todaySource = attendanceTrend.length > 0 ? attendanceTrend : attendance;
+  const todayAttendance = punchesOnDay(todaySource, todayIso);
+  const { checkedIn, verifiedPunchesCount, flaggedPunchesCount } =
+    summariseTodayAttendance(todaySource, todayIso);
   const onSiteRate = employees.length ? Math.round((checkedIn / employees.length) * 100) : 0;
   const pendingLeaves = leaves.filter(
     (request) =>
@@ -78,13 +93,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   ).length;
 
   const activeEmployeeIds = new Set(employees.map((employee) => employee.employeeId));
-  const approvedLeaves = leaves.filter(
-    (request) =>
-      request.status === 'APPROVED' && activeEmployeeIds.has(request.employeeId),
-  ).length;
-
-  const verifiedPunchesCount = attendance.filter((a) => a.status === 'VERIFIED').length;
-  const flaggedPunchesCount = attendance.length - verifiedPunchesCount;
+  // Who's off = approved leave covering today, not all approved history.
+  const onLeaveToday = countOnApprovedLeaveToday(leaves, todayIso, activeEmployeeIds);
 
   const recentAttendance = useMemo(() => attendance.slice(0, 5), [attendance]);
 
@@ -186,10 +196,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           return (
             <>
               <span className="font-semibold text-ink-primary">
-                {log.distanceMeters}m {isArabic ? 'عن الفرع' : 'from HQ'}
+                {formatDistanceMeters(log.distanceMeters, isArabic)} {isArabic ? 'عن الفرع' : 'from HQ'}
               </span>
               <span className="block text-xs text-ink-muted">
-                {isArabic ? 'دقة' : 'Acc'} ±{log.accuracyMeters}m
+                {isArabic ? 'دقة' : 'Acc'} {formatAccuracyMeters(log.accuracyMeters, isArabic)}
               </span>
             </>
           );
@@ -283,9 +293,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         ...summariseDay(attendanceTrend.filter((record) => record.dateIso === iso)),
       });
     }
-    days.push({ en: 'Today', ar: 'اليوم', ...summariseDay(attendance) });
+    days.push({ en: 'Today', ar: 'اليوم', ...summariseDay(todayAttendance) });
     return days;
-  }, [attendance, attendanceTrend]);
+  }, [todayAttendance, attendanceTrend, todayIso]);
 
   // SVG coordinates for the 7-day area chart (width 640, height 190)
   const chartGeom = useMemo(() => {
@@ -401,7 +411,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return (
         <Badge tone="success" className="gap-1 rounded-full">
           <ShieldCheck size={11} aria-hidden="true" />
-          <span>{isArabic ? 'مُعتمد' : 'PASSED'}</span>
+          <span>{isArabic ? 'مُعتمد' : 'Passed'}</span>
         </Badge>
       );
     }
@@ -409,7 +419,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return (
         <Badge tone="danger" className="gap-1 rounded-full">
           <XCircle size={11} aria-hidden="true" />
-          <span>{isArabic ? 'مرفوض' : 'REJECTED'}</span>
+          <span>{isArabic ? 'مرفوض' : 'Rejected'}</span>
         </Badge>
       );
     }
@@ -417,7 +427,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <Badge tone="warning" className="gap-1 rounded-full">
         <AlertTriangle size={11} aria-hidden="true" />
         <span>
-          {isArabic ? 'مُبلغ' : 'FLAGGED'}
+          {isArabic ? 'مُبلغ' : 'Flagged'}
           {log.securityFlags.length > 0 ? ` (${log.securityFlags.length})` : ''}
         </span>
       </Badge>
@@ -519,8 +529,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
               <p className="text-xs text-ink-muted mt-1 tabular-nums">
                 {isArabic
-                  ? `${verifiedPunchesCount} بصمة موثقة · ${flaggedPunchesCount} تنبيه`
-                  : `${verifiedPunchesCount} verified · ${flaggedPunchesCount} flagged`}
+                  ? `${verifiedPunchesCount} بصمة موثقة اليوم · ${flaggedPunchesCount} تنبيه اليوم`
+                  : `${verifiedPunchesCount} verified punches today · ${flaggedPunchesCount} flagged today`}
               </p>
             </div>
             <svg width="42" height="42" viewBox="0 0 42 42" className="-rotate-90 shrink-0" aria-hidden="true">
@@ -566,7 +576,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-ink-primary tabular-nums">
-                  {approvedLeaves}
+                  {onLeaveToday}
                 </span>
                 <span className="text-xs font-medium text-amber-700 dark:text-amber-400 tabular-nums">
                   {isArabic ? `${pendingLeaves} بانتظار الاعتماد` : `${pendingLeaves} pending`}
@@ -574,8 +584,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
               <p className="text-xs text-ink-muted mt-1 tabular-nums">
                 {isArabic
-                  ? `${remoteEligibleCount} موظف عمل عن بُعد`
-                  : `${remoteEligibleCount} remote-enabled staff`}
+                  ? 'في إجازة معتمدة اليوم'
+                  : 'on approved leave today'}
               </p>
             </div>
             <div className="flex items-end gap-1 h-8 shrink-0" aria-hidden="true">
@@ -869,7 +879,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <div className="mt-3 pt-3 border-t border-line grid grid-cols-3 gap-3 text-center">
             <div className="p-2.5 rounded-xl bg-surface-subtle/70">
               <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wide">
-                {isArabic ? 'بصمات موثقة (6 طبقات)' : '6-Layer Verified'}
+                {isArabic ? 'بصمات موثقة اليوم (6 طبقات)' : '6-Layer Verified Today'}
               </p>
               <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                 {verifiedPunchesCount}
@@ -885,7 +895,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
             <div className="p-2.5 rounded-xl bg-surface-subtle/70">
               <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wide">
-                {isArabic ? 'حالات التزييف المحجوبة' : 'Spoofing Flags'}
+                {isArabic ? 'تنبيهات اليوم' : 'Spoofing Flags Today'}
               </p>
               <p className="text-sm font-extrabold text-amber-700 dark:text-amber-400 mt-0.5 tabular-nums">
                 {flaggedPunchesCount}
@@ -1190,16 +1200,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary tabular-nums">
                         <span className="flex items-center gap-1">
                           <MapPin size={11} className="text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                          {b.geofenceRadiusMeters}m {isArabic ? 'نطاق' : 'radius'}
+                          {formatDistanceMeters(b.geofenceRadiusMeters, isArabic)} {isArabic ? 'نطاق' : 'radius'}
                         </span>
                         <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                           {b.todayPunchesCount}/{b.activeEmployeesCount}{' '}
-                          {isArabic ? 'متواجد' : 'on-site'} ({occPct}%)
+                          {isArabic ? 'حاضر في الفرع اليوم' : 'on-site today'} ({occPct}%)
                         </span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-line/60 overflow-hidden">
                         <div
-                          style={{ width: `${Math.max(8, occPct)}%` }}
+                          style={{ width: `${occPct}%` }}
                           className="h-full bg-emerald-500 rounded-full transition-all"
                         />
                       </div>
@@ -1385,13 +1395,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </DetailField>
               <DetailField label={isArabic ? 'المسافة والدقة' : 'Distance & GPS'}>
                 <span className="tabular-nums">
-                  {selectedPunch.distanceMeters}m {isArabic ? 'عن الفرع' : 'from HQ'} •{' '}
-                  {isArabic ? 'دقة' : 'Acc'} ±{selectedPunch.accuracyMeters}m
+                  {formatDistanceMeters(selectedPunch.distanceMeters, isArabic)} {isArabic ? 'عن الفرع' : 'from HQ'} •{' '}
+                  {isArabic ? 'دقة' : 'Acc'} {formatAccuracyMeters(selectedPunch.accuracyMeters, isArabic)}
                 </span>
               </DetailField>
               {selectedPunch.workMode && (
                 <DetailField label={isArabic ? 'نمط العمل' : 'Work mode'}>
-                  {selectedPunch.workMode}
+                  {formatEnumLabel(selectedPunch.workMode)}
                 </DetailField>
               )}
             </DetailFieldGrid>
@@ -1485,7 +1495,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {selectedBranch.city}
               </DetailField>
               <DetailField label={isArabic ? 'النطاق الجغرافي' : 'Geofence radius'}>
-                <span className="tabular-nums">{selectedBranch.geofenceRadiusMeters}m</span>
+                <span className="tabular-nums">{formatDistanceMeters(selectedBranch.geofenceRadiusMeters, isArabic)}</span>
               </DetailField>
               <DetailField label={isArabic ? 'المتواجدون اليوم' : 'On-site today'}>
                 <span className="tabular-nums">

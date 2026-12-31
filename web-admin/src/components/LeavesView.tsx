@@ -29,6 +29,7 @@ import { Avatar } from './ui/Avatar';
 import { LeaveTypePill } from './ui/LeaveTypePill';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
+import { formatEnumLabel } from '../utils/format';
 import { FormField, textareaClassName } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -660,8 +661,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
           subtitle={
             <span className="tabular-nums">
               {isArabic
-                ? `أنت على وشك رفض طلب إجازة ${rejectingItem.employeeName} (${rejectingItem.type} - ${rejectingItem.daysCount} أيام).`
-                : `You are rejecting ${rejectingItem.employeeName}'s ${rejectingItem.type} request (${rejectingItem.daysCount} days).`}
+                ? `أنت على وشك رفض طلب إجازة ${rejectingItem.employeeName} (${formatEnumLabel(rejectingItem.type)} - ${rejectingItem.daysCount} أيام).`
+                : `You are rejecting ${rejectingItem.employeeName}'s ${formatEnumLabel(rejectingItem.type)} request (${rejectingItem.daysCount} days).`}
             </span>
           }
           footer={

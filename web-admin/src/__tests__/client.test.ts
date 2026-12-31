@@ -44,6 +44,8 @@ describe('mapEmployee', () => {
       isRemoteAllowed: true,
     });
 
-    expect(mapped.status).toBe('REMOTE');
+    // M7: remote eligibility is separate from employment status.
+    expect(mapped.status).toBe('ACTIVE');
+    expect(mapped.isRemoteAllowed).toBe(true);
   });
 });

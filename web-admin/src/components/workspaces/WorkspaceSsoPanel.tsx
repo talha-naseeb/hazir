@@ -374,8 +374,8 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
               onChange={(e) => setSsoProvider(e.target.value as 'MICROSOFT' | 'GOOGLE')}
               className="w-full"
             >
-              <option value="MICROSOFT">MICROSOFT</option>
-              <option value="GOOGLE">GOOGLE</option>
+              <option value="MICROSOFT">Microsoft</option>
+              <option value="GOOGLE">Google</option>
             </Select>
           </FormField>
 
@@ -403,10 +403,10 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
               }
               className="w-full"
             >
-              <option value="NOT_CONFIGURED">NOT_CONFIGURED</option>
-              <option value="DRAFT">DRAFT</option>
-              <option value="VERIFIED">VERIFIED</option>
-              <option value="ERROR">ERROR</option>
+              <option value="NOT_CONFIGURED">Not configured</option>
+              <option value="DRAFT">Draft</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="ERROR">Error</option>
             </Select>
           </FormField>
 
@@ -491,8 +491,8 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
               disabled={!isOwner}
               onChange={(e) => setSsoDefaultRole(e.target.value as WorkspaceMemberRole)}
             >
-              <option value="EMPLOYEE">EMPLOYEE</option>
-              <option value="MANAGER">MANAGER</option>
+              <option value="EMPLOYEE">Employee</option>
+              <option value="MANAGER">Manager</option>
             </Select>
           </div>
         </div>
@@ -572,9 +572,9 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                 }
                 className="w-full"
               >
-                <option value="EMPLOYEE">EMPLOYEE</option>
-                <option value="MANAGER">MANAGER</option>
-                {ssoAllowHrMapping && <option value="HR_ADMIN">HR_ADMIN</option>}
+                <option value="EMPLOYEE">Employee</option>
+                <option value="MANAGER">Manager</option>
+                {ssoAllowHrMapping && <option value="HR_ADMIN">HR Admin</option>}
               </Select>
               {isOwner && (
                 <Button

@@ -13,6 +13,7 @@ import {
 import { AdminTab } from './Sidebar';
 import { UserSession } from '../api/client';
 import { CopilotModal } from './CopilotModal';
+import { formatEnumLabel } from '../utils/format';
 
 interface HeaderProps {
   currentTab: AdminTab;
@@ -114,9 +115,9 @@ export const Header: React.FC<HeaderProps> = ({
   const routeTitle = getTabTitle(currentTab, session.user.isPlatformAdmin, isArabic);
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-surface-card/90 backdrop-blur-md border-b border-line px-4 sm:px-6 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-30 h-14 bg-surface-card/90 backdrop-blur-md border-b border-line px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
       {/* Start: Mobile Drawer Trigger & Clean Breadcrumb */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleMobileDrawer}
@@ -128,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         <nav
           aria-label={isArabic ? 'مسار التنقل' : 'Breadcrumb'}
-          className="flex items-center gap-2 min-w-0 text-sm"
+          className="flex items-center gap-2 min-w-0 flex-1 text-sm"
         >
           {currentTab !== 'overview' ? (
             <>
@@ -142,12 +143,18 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="hidden sm:inline shrink-0 text-ink-muted/60 select-none" aria-hidden="true">
                 /
               </span>
-              <span className="font-semibold text-ink-primary whitespace-nowrap">
+              <span
+                className="min-w-0 truncate font-semibold text-ink-primary"
+                title={routeTitle}
+              >
                 {routeTitle}
               </span>
             </>
           ) : (
-            <span className="font-semibold text-ink-primary truncate">
+            <span
+              className="min-w-0 truncate font-semibold text-ink-primary"
+              title={routeTitle}
+            >
               {routeTitle}
             </span>
           )}
@@ -165,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
             setCopilotOpen(true);
           }}
           title="Hazir AI Copilot"
-          className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-brand-600 dark:hover:text-brand-400 hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+          className="inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-brand-600 dark:hover:text-brand-400 hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
         >
           <Sparkles size={15} aria-hidden="true" />
           <span className="hidden sm:inline">{isArabic ? 'المساعد' : 'Copilot'}</span>
@@ -177,7 +184,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onToggleLanguage}
           aria-label={isArabic ? 'Switch to English' : 'التبديل إلى العربية'}
           title="Switch Language / تبديل اللغة"
-          className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+          className="inline-flex items-center gap-1.5 min-h-[34px] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
         >
           <Languages size={15} aria-hidden="true" />
           <span>{isArabic ? 'EN' : 'عربي'}</span>
@@ -269,7 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+        <span className="mx-1 hidden h-4 w-px bg-line sm:block" aria-hidden="true" />
 
         {/* Profile */}
         <div className="relative" ref={profileRef}>
@@ -317,7 +324,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </p>
                 <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
                   <span className="inline-flex shrink-0 items-center rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-600 dark:bg-brand-400/15 dark:text-brand-400">
-                    {session.user.role}
+                    {formatEnumLabel(session.user.role)}
                   </span>
                   {session.workspace && (
                     <span className="text-[11px] text-ink-secondary truncate">

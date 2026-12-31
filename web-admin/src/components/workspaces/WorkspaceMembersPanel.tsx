@@ -16,6 +16,7 @@ import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/D
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
 import { isFormDirty } from '../../utils/dirtyForm';
+import { formatEnumLabel } from '../../utils/format';
 
 export type MemberDraftMap = Record<
   string,
@@ -39,7 +40,7 @@ function RolePill({ role }: { role: WorkspaceMemberRole }) {
         tone,
       )}
     >
-      {role}
+      {formatEnumLabel(role)}
     </span>
   );
 }
@@ -51,7 +52,7 @@ function MemberStatusPill({ status }: { status: WorkspaceMemberStatus }) {
       tone={status === 'ACTIVE' ? 'success' : status === 'SUSPENDED' ? 'danger' : 'warning'}
       className="rounded-full"
     >
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 }
@@ -441,13 +442,13 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                   className="w-full"
                 >
                   {(isOwner || selectedMember.role === 'OWNER') && (
-                    <option value="OWNER">OWNER</option>
+                    <option value="OWNER">Owner</option>
                   )}
                   {(isOwner || selectedMember.role === 'HR_ADMIN') && (
-                    <option value="HR_ADMIN">HR_ADMIN</option>
+                    <option value="HR_ADMIN">HR Admin</option>
                   )}
-                  <option value="MANAGER">MANAGER</option>
-                  <option value="EMPLOYEE">EMPLOYEE</option>
+                  <option value="MANAGER">Manager</option>
+                  <option value="EMPLOYEE">Employee</option>
                 </Select>
               </div>
               <div>
@@ -473,8 +474,8 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                   }
                   className="w-full"
                 >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="SUSPENDED">SUSPENDED</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="SUSPENDED">Suspended</option>
                 </Select>
               </div>
               <div>
@@ -505,7 +506,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                     .filter((other) => other.id !== selectedMember.id)
                     .map((other) => (
                       <option key={other.id} value={other.id}>
-                        {other.user.firstName} {other.user.lastName} ({other.role})
+                        {other.user.firstName} {other.user.lastName} ({formatEnumLabel(other.role)})
                       </option>
                     ))}
                 </Select>

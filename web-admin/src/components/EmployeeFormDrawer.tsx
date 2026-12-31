@@ -10,6 +10,7 @@ import { FormField, inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 import { isFormDirty } from '../utils/dirtyForm';
+import { formatEnumLabel } from '../utils/format';
 
 interface EmployeeFormDrawerProps {
   mode: 'create' | 'edit';
@@ -335,12 +336,12 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
             >
               {!roleOptions.includes(draft.role) && (
                 <option value={draft.role} disabled>
-                  {draft.role}
+                  {formatEnumLabel(draft.role)}
                 </option>
               )}
               {roleOptions.map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {formatEnumLabel(role)}
                 </option>
               ))}
             </Select>

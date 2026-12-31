@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './cn';
+import { formatEnumLabel } from '../../utils/format';
 
 /**
  * LeaveTypePill — one distinct soft colour per leave type, shared by the
@@ -68,6 +69,6 @@ export const LeaveTypePill: React.FC<{
       className,
     )}
   >
-    {type}
+    {formatEnumLabel(type)}
   </span>
 );

@@ -13,6 +13,7 @@ import { Avatar } from '../ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
 import { isFormDirty } from '../../utils/dirtyForm';
+import { formatEnumLabel } from '../../utils/format';
 import {
   APPROVAL_POLICIES,
   PLAN_LABELS,
@@ -228,7 +229,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                   {isArabic ? 'مساحة العمل النشطة حالياً' : 'Current Active Workspace'}
                 </span>
                 <Badge tone="brand">
-                  {current.workspace.type} ·{' '}
+                  {formatEnumLabel(current.workspace.type)} ·{' '}
                   {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode}
                 </Badge>
               </div>
@@ -636,7 +637,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 </span>
               </DetailField>
               <DetailField label={isArabic ? 'النوع' : 'Type'}>
-                {selectedWorkspace.workspace.type}
+                {formatEnumLabel(selectedWorkspace.workspace.type)}
               </DetailField>
               {selectedWorkspace.membership.jobTitle && (
                 <DetailField label={isArabic ? 'المسمى الوظيفي' : 'Job title'}>

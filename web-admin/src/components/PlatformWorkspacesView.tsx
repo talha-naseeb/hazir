@@ -30,6 +30,7 @@ import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/Da
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { isFormDirty } from '../utils/dirtyForm';
 import { formatCompactDate } from '../utils/compactDate';
+import { formatEnumLabel } from '../utils/format';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 import { PLAN_LABELS, PLANS } from './workspaces/planLabels';
@@ -84,13 +85,13 @@ function TenantStatusPill({ status }: { status: PlatformWorkspaceStatus }) {
   if (status === 'ARCHIVED') {
     return (
       <span className="inline-flex items-center rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-violet-700 dark:text-violet-300">
-        {status}
+        {formatEnumLabel(status)}
       </span>
     );
   }
   return (
     <Badge tone={tenantStatusTone(status)} className="rounded-full">
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 }
@@ -425,7 +426,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   )}
                 </span>
                 <span className="text-[11px] text-ink-muted truncate">
-                  {tenant.slug} · {tenant.type}
+                  {tenant.slug} · {formatEnumLabel(tenant.type)}
                 </span>
               </div>
             </div>
@@ -1012,7 +1013,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                     {isArabic ? 'الحالة' : 'Status'}
                   </dt>
                   <dd className="text-xs font-semibold text-ink-primary">
-                    <Badge tone="success">ACTIVE</Badge>
+                    <Badge tone="success">Active</Badge>
                   </dd>
                 </div>
               </dl>
@@ -1248,7 +1249,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
               <span className="min-w-0">
                 <span className="block truncate">{selectedTenant.name}</span>
                 <span className="block text-xs font-medium text-ink-muted truncate">
-                  {selectedTenant.slug} · {selectedTenant.type}
+                  {selectedTenant.slug} · {formatEnumLabel(selectedTenant.type)}
                 </span>
               </span>
             </span>

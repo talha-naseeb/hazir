@@ -32,6 +32,11 @@ import {
   textareaClassName,
 } from './ui/FormControls';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
+import {
+  currentQuarterPeriod,
+  formatEnumLabel,
+  formatPeriodLabel,
+} from '../utils/format';
 import { DateRangePicker } from './ui/DatePickers';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
@@ -110,7 +115,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
 
   const statusPill = (status: PerformanceCycleStatus) => (
     <Badge className={`rounded-full font-semibold ${STATUS_PILL_CLASSES[status]}`}>
-      {status}
+      {formatEnumLabel(status)}
     </Badge>
   );
 
@@ -205,7 +210,9 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
 
   const [goalLevel, setGoalLevel] = useState<PerformanceGoalLevel>('COMPANY');
   const [goalTitle, setGoalTitle] = useState('');
-  const [goalPeriod, setGoalPeriod] = useState('');
+  // M3: prefill the current quarter so the field never looks filled
+  // while empty; the hint under the form names anything still missing.
+  const [goalPeriod, setGoalPeriod] = useState(() => currentQuarterPeriod());
   const [goalDepartment, setGoalDepartment] = useState('');
   const [goalOwnerId, setGoalOwnerId] = useState('');
   const [creatingGoal, setCreatingGoal] = useState(false);
@@ -268,7 +275,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         periodStart: `${periodStart}T00:00:00.000Z`,
         periodEnd: `${periodEnd}T00:00:00.000Z`,
       });
-      toast.success(t(`Cycle "${created.name}" created as DRAFT.`, `تم إنشاء الدورة "${created.name}" كمسودة.`));
+      toast.success(t(`Cycle "${created.name}" created as a draft.`, `تم إنشاء الدورة "${created.name}" كمسودة.`));
       setCycleName('');
       setPeriodStart('');
       setPeriodEnd('');
@@ -290,7 +297,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     try {
       const updated = await advancePerformanceCycle(cycle.id, next);
       toast.success(
-        t(`Cycle moved to ${updated.status}.`, `انتقلت الدورة إلى ${updated.status}.`),
+        t(`Cycle moved to ${formatEnumLabel(updated.status)}.`, `انتقلت الدورة إلى ${formatEnumLabel(updated.status)}.`),
       );
       await load();
       if (selectedCycle?.id === cycle.id) {
@@ -358,7 +365,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
       });
       toast.success(t('Goal created.', 'تم إنشاء الهدف.'));
       setGoalTitle('');
-      setGoalPeriod('');
+      setGoalPeriod(currentQuarterPeriod());
       setGoalDepartment('');
       setGoalOwnerId('');
       await load();
@@ -475,7 +482,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 {row.original.title}
               </span>
               <span className="text-[11px] text-ink-muted tabular-nums truncate">
-                {row.original.period}
+                {formatPeriodLabel(row.original.period)}
               </span>
             </div>
           </div>
@@ -491,7 +498,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           <Badge
             className={`rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[row.original.level]}`}
           >
-            {row.original.level}
+            {formatEnumLabel(row.original.level)}
           </Badge>
         ),
       },
@@ -533,7 +540,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           <Badge
             className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[row.original.status]}`}
           >
-            {row.original.status}
+            {formatEnumLabel(row.original.status)}
           </Badge>
         ),
       },
@@ -549,7 +556,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
       <PageHeader
         title={t('Performance', 'الأداء')}
         subtitle={t(
-          `Review cycles, goals and calibration for ${session.workspace?.name ?? 'this workspace'}. Results reach employees only when a cycle is RELEASED.`,
+          `Review cycles, goals and calibration for ${session.workspace?.name ?? 'this workspace'}. Results reach employees only when a cycle is released.`,
           'دورات التقييم والأهداف والمعايرة. تصل النتائج إلى الموظفين فقط عند نشر الدورة.',
         )}
       />
@@ -563,7 +570,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
       <Card>
         <CardHeader
           title={t('Review cycles', 'دورات التقييم')}
-          subtitle={t('DRAFT → SELF_REVIEW → MANAGER_REVIEW → CALIBRATION → RELEASED → CLOSED', 'مسودة ← تقييم ذاتي ← تقييم المدير ← معايرة ← نشر ← إغلاق')}
+          subtitle={t('Draft → Self Review → Manager Review → Calibration → Released → Closed', 'مسودة ← تقييم ذاتي ← تقييم المدير ← معايرة ← نشر ← إغلاق')}
         />
         <CardContent className="space-y-4">
           {/* Config/form exception: cycle creation stays compact inline —
@@ -614,7 +621,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
             <EmptyState
               icon={<ClipboardList size={20} aria-hidden="true" />}
               title={t('No review cycles yet', 'لا توجد دورات تقييم بعد')}
-              description={t('Create the first cycle above; it starts as a DRAFT.', 'أنشئ أول دورة أعلاه؛ تبدأ كمسودة.')}
+              description={t('Create the first cycle above; it starts as a draft.', 'أنشئ أول دورة أعلاه؛ تبدأ كمسودة.')}
             />
           ) : (
             <>
@@ -689,7 +696,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
             subtitle={
               selectedCycle.status === 'CALIBRATION'
                 ? t('Calibration is open: set the final rating per employee, then release the cycle.', 'المعايرة مفتوحة: حدد التقييم النهائي لكل موظف ثم انشر الدورة.')
-                : t('Self and manager ratings for this cycle. Employees see these only after RELEASED.', 'التقييمات الذاتية وتقييمات المدير لهذه الدورة. لا يراها الموظفون إلا بعد النشر.')
+                : t('Self and manager ratings for this cycle. Employees see these only after release.', 'التقييمات الذاتية وتقييمات المدير لهذه الدورة. لا يراها الموظفون إلا بعد النشر.')
             }
           />
           <CardContent>
@@ -845,7 +852,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 className={inputClassName}
                 value={goalPeriod}
                 onChange={(e) => setGoalPeriod(e.target.value)}
-                placeholder="2026-Q1"
+                placeholder={currentQuarterPeriod()}
               />
             </label>
             <Button
@@ -863,6 +870,27 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               {t('Add goal', 'إضافة هدف')}
             </Button>
           </div>
+          {(!goalTitle.trim() ||
+            !goalPeriod.trim() ||
+            (goalLevel === 'TEAM' && !goalDepartment.trim()) ||
+            (goalLevel === 'INDIVIDUAL' && !goalOwnerId)) && (
+            <p className="text-xs text-ink-muted" role="note">
+              {t('To add a goal, fill in: ', 'لإضافة هدف، أكمل: ')}
+              {[
+                !goalTitle.trim() ? t('Title', 'العنوان') : null,
+                goalLevel === 'TEAM' && !goalDepartment.trim()
+                  ? t('Department', 'القسم')
+                  : null,
+                goalLevel === 'INDIVIDUAL' && !goalOwnerId
+                  ? t('Owner', 'المالك')
+                  : null,
+                !goalPeriod.trim() ? t('Period', 'الفترة') : null,
+              ]
+                .filter(Boolean)
+                .join(isArabic ? '، ' : ', ')}
+              .
+            </p>
+          )}
 
           {goals.length === 0 ? (
             <EmptyState
@@ -898,11 +926,11 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                         <Badge
                           className={`shrink-0 rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[goal.level]}`}
                         >
-                          {goal.level}
+                          {formatEnumLabel(goal.level)}
                         </Badge>
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
-                        {goal.period}
+                        {formatPeriodLabel(goal.period)}
                         {goal.owner ? ` · ${goal.owner.fullName}` : ''}
                         {goal.department ? ` · ${goal.department}` : ''}
                         {` · ${goalProgress(goal)}`}
@@ -911,7 +939,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                         <Badge
                           className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[goal.status]}`}
                         >
-                          {goal.status}
+                          {formatEnumLabel(goal.status)}
                         </Badge>
                       </span>
                     </span>
@@ -1239,7 +1267,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               <span className="min-w-0">
                 <span className="block truncate">{selectedGoal.title}</span>
                 <span className="block text-xs font-medium text-ink-muted tabular-nums">
-                  {selectedGoal.period}
+                  {formatPeriodLabel(selectedGoal.period)}
                 </span>
               </span>
             </span>
@@ -1250,12 +1278,12 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               <Badge
                 className={`rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[selectedGoal.level]}`}
               >
-                {selectedGoal.level}
+                {formatEnumLabel(selectedGoal.level)}
               </Badge>
               <Badge
                 className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[selectedGoal.status]}`}
               >
-                {selectedGoal.status}
+                {formatEnumLabel(selectedGoal.status)}
               </Badge>
             </div>
 
@@ -1269,7 +1297,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
 
             <DetailFieldGrid>
               <DetailField label={t('Period', 'الفترة')}>
-                <span className="tabular-nums">{selectedGoal.period}</span>
+                <span className="tabular-nums">{formatPeriodLabel(selectedGoal.period)}</span>
               </DetailField>
               <DetailField label={t('Progress', 'التقدم')}>
                 <span className="tabular-nums">{goalProgress(selectedGoal)}</span>

@@ -53,11 +53,6 @@ describe('employeeStatusLabel', () => {
     expect(employeeStatusLabel({ status: 'ACTIVE' }, true)).toBe('نشط');
   });
 
-  it('labels a remote employee in both languages', () => {
-    expect(employeeStatusLabel({ status: 'REMOTE' }, false)).toBe('Remote');
-    expect(employeeStatusLabel({ status: 'REMOTE' }, true)).toBe('عن بُعد');
-  });
-
   it('labels an inactive employee in both languages', () => {
     expect(employeeStatusLabel({ status: 'INACTIVE' }, false)).toBe('Inactive');
     expect(employeeStatusLabel({ status: 'INACTIVE' }, true)).toBe('غير نشط');

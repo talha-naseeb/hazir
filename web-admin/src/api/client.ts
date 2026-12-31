@@ -362,7 +362,9 @@ export function mapEmployee(employee: RawEmployee): AdminEmployee {
     gosiEmployeeDeductionSar: gosiEmployee,
     gosiEmployerContributionSar: gosiEmployer,
     netSalarySar: gross - gosiEmployee,
-    status: !employee.isActive ? 'INACTIVE' : employee.isRemoteAllowed ? 'REMOTE' : 'ACTIVE',
+    // Status is employment state only; remote eligibility is its own
+    // field/column (M7) and must not masquerade as a status.
+    status: employee.isActive ? 'ACTIVE' : 'INACTIVE',
     branchId: employee.branch?.id ?? null,
     managerId: employee.manager?.id ?? null,
     managerName: employee.manager ? `${employee.manager.firstName} ${employee.manager.lastName}` : null,

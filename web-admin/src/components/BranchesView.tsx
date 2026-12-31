@@ -27,6 +27,7 @@ import { firstBranchError, validateBranchDraft } from '../services/branchForm';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { isFormDirty } from '../utils/dirtyForm';
+import { formatDistanceMeters } from '../utils/format';
 
 interface BranchesViewProps {
   isArabic: boolean;
@@ -237,7 +238,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
   const activePill = (
     <Badge className="rounded-full font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
       <CheckCircle2 size={11} aria-hidden="true" />
-      <span>{isArabic ? 'نطاق نشط' : 'ACTIVE ANCHOR'}</span>
+      <span>{isArabic ? 'نطاق نشط' : 'Active anchor'}</span>
     </Badge>
   );
 
@@ -300,7 +301,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
           return (
             <span className="flex flex-col">
               <span className="font-medium text-ink-primary">
-                {b.geofenceRadiusMeters} {isArabic ? 'متر' : 'm'}
+                {formatDistanceMeters(b.geofenceRadiusMeters, isArabic)}
               </span>
               <span className="text-[11px] font-mono text-ink-muted">
                 {b.latitude.toFixed(4)}, {b.longitude.toFixed(4)}
@@ -439,8 +440,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
                     <span className="shrink-0">{wifiPill(b)}</span>
                   </span>
                   <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
-                    {b.code} · {b.city} · {b.geofenceRadiusMeters}
-                    {isArabic ? ' متر' : 'm'} · {b.activeEmployeesCount}{' '}
+                    {b.code} · {b.city} · {formatDistanceMeters(b.geofenceRadiusMeters, isArabic)} · {b.activeEmployeesCount}{' '}
                     {isArabic ? 'موظف' : 'staff'} · {b.todayPunchesCount}{' '}
                     {isArabic ? 'حاضر اليوم' : 'present'}
                   </span>
@@ -564,8 +564,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
                     aria-hidden="true"
                   />
                   <strong>
-                    {selectedBranch.geofenceRadiusMeters}{' '}
-                    {isArabic ? 'متر' : 'meters'}
+                    {formatDistanceMeters(selectedBranch.geofenceRadiusMeters, isArabic)}
                   </strong>
                 </span>
               </DetailField>

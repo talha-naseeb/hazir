@@ -40,6 +40,11 @@ import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/Da
 import { Avatar } from './ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
+import {
+  formatAccuracyMeters,
+  formatDistanceMeters,
+  formatEnumLabel,
+} from '../utils/format';
 import { FormField, inputClassName, Select } from './ui/FormControls';
 import { ShiftTimePicker } from './ui/DatePickers';
 import { cn } from './ui/cn';
@@ -224,12 +229,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       .filter(Boolean)
       .join(' · ');
 
-  // Humanize a raw SCREAMING_SNAKE enum for display; the raw value stays
-  // available via the pill title where one is set.
-  const humanizeEnum = (value: string) => {
-    const words = value.trim().toLowerCase().replace(/_/g, ' ');
-    return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
-  };
+  // Shared display humaniser (M4); raw values stay in pill titles.
+  const humanizeEnum = formatEnumLabel;
 
   const renderPunchStatusBadge = (log: LivePunchLog) => {
     const label = isArabic
@@ -410,7 +411,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
 
   const exceptionDetailText = (ex: AttendanceExceptionItem) =>
     ex.detailsJson?.distanceMeters
-      ? `${ex.detailsJson.distanceMeters}m away from ${ex.detailsJson.branchName || 'branch'}`
+      ? `${formatDistanceMeters(ex.detailsJson.distanceMeters, isArabic)} away from ${ex.detailsJson.branchName || 'branch'}`
       : 'Non-standard punch telemetry';
 
   // Compact local date + time for dense rows; the drawer shows the full value.
@@ -603,7 +604,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           label: isArabic ? 'المسافة' : 'Distance',
           cellClassName: 'font-mono font-semibold text-ink-primary tabular-nums',
         },
-        cell: ({ row }) => `${row.original.distanceMeters}m`,
+        cell: ({ row }) => formatDistanceMeters(row.original.distanceMeters, isArabic),
       },
       {
         accessorKey: 'accuracyMeters',
@@ -617,7 +618,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           label: isArabic ? 'دقة GPS' : 'Accuracy',
           cellClassName: 'font-mono text-ink-secondary tabular-nums',
         },
-        cell: ({ row }) => `±${row.original.accuracyMeters.toFixed(1)}m`,
+        cell: ({ row }) => formatAccuracyMeters(row.original.accuracyMeters, isArabic),
       },
       {
         accessorKey: 'status',
@@ -886,7 +887,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
             ? 'مراقبة التحقق الجغرافي ذي الـ 6 طبقات والاستثناءات وطلبات العمل عن بُعد والورديات'
             : '6-layer anti-spoofing telemetry, exceptions review, remote requests, and shifts'
         }
-        badge={<Badge tone="success">LIVE</Badge>}
+        badge={<Badge tone="success">Live</Badge>}
         actions={
           <Button variant="outline" size="sm" onClick={() => void loadExtras()}>
             <RefreshCw size={14} aria-hidden="true" />
@@ -1082,7 +1083,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                             log.employeeId,
                             log.branchName,
                             formatPunchTime(log),
-                            `${log.distanceMeters}m`,
+                            formatDistanceMeters(log.distanceMeters, isArabic),
                           )}
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-1">
@@ -1384,11 +1385,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 {selectedPunch.branchName}
               </DetailField>
               <DetailField label={isArabic ? 'المسافة' : 'Distance'}>
-                <span className="tabular-nums">{selectedPunch.distanceMeters}m</span>
+                <span className="tabular-nums">{formatDistanceMeters(selectedPunch.distanceMeters, isArabic)}</span>
               </DetailField>
               <DetailField label={isArabic ? 'دقة GPS' : 'GPS accuracy'}>
                 <span className="tabular-nums">
-                  ±{selectedPunch.accuracyMeters.toFixed(1)}m
+                  {formatAccuracyMeters(selectedPunch.accuracyMeters, isArabic)}
                 </span>
               </DetailField>
             </DetailFieldGrid>
@@ -1451,8 +1452,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       : 'Layer 2: GPS Accuracy Radius (≤ 50m)'}
                   </span>
                   <span className="text-xs text-ink-secondary block tabular-nums">
-                    {isArabic ? 'نصف القطر المسجل:' : 'Recorded radius:'} ±
-                    {selectedPunch.accuracyMeters.toFixed(1)}m
+                    {isArabic ? 'نصف القطر المسجل:' : 'Recorded radius:'}{' '}
+                    {formatAccuracyMeters(selectedPunch.accuracyMeters, isArabic)}
                   </span>
                 </div>
               </div>
@@ -1538,12 +1539,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 <div className="min-w-0">
                   <span className="text-xs font-semibold text-ink-primary block truncate tabular-nums">
                     {isArabic
-                      ? `الطبقة 5: النطاق الجغرافي للفرع (≤ ${branchRadiusMeters}م)`
-                      : `Layer 5: Office Geofence Radius (≤ ${branchRadiusMeters}m)`}
+                      ? `الطبقة 5: النطاق الجغرافي للفرع (≤ ${formatDistanceMeters(branchRadiusMeters, true)})`
+                      : `Layer 5: Office Geofence Radius (≤ ${formatDistanceMeters(branchRadiusMeters)})`}
                   </span>
                   <span className="text-xs text-ink-secondary block tabular-nums">
                     {isArabic ? 'المسافة عن المركز:' : 'Distance from branch center:'}{' '}
-                    {selectedPunch.distanceMeters}m
+                    {formatDistanceMeters(selectedPunch.distanceMeters, isArabic)}
                   </span>
                 </div>
               </div>
@@ -1700,7 +1701,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               {selectedException.detailsJson?.geofenceRadiusMeters != null && (
                 <DetailField label={isArabic ? 'نصف قطر النطاق' : 'Geofence radius'}>
                   <span className="tabular-nums">
-                    {selectedException.detailsJson.geofenceRadiusMeters}m
+                    {formatDistanceMeters(
+                      selectedException.detailsJson.geofenceRadiusMeters,
+                      isArabic,
+                    )}
                   </span>
                 </DetailField>
               )}

@@ -24,6 +24,7 @@ import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/Da
 import { Avatar } from './ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { formatCompactDate } from '../utils/compactDate';
+import { formatEnumLabel } from '../utils/format';
 import { inputClassName, Select } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
@@ -148,7 +149,7 @@ const RESOURCE_PRESENTATION: Record<
 function resourcePill(resource: string, isArabic: boolean) {
   const presentation = RESOURCE_PRESENTATION[resource];
   if (!presentation) {
-    return compactPill(resource, 'bg-surface-subtle text-ink-secondary', resource);
+    return compactPill(formatEnumLabel(resource), 'bg-surface-subtle text-ink-secondary', resource);
   }
   return compactPill(
     isArabic ? presentation.labelAr : presentation.label,
@@ -320,7 +321,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                 </span>
                 <span className="text-[11px] text-ink-muted tabular-nums truncate">
                   {item.actor
-                    ? `${item.actor.employeeId} · ${item.actor.role}`
+                    ? `${item.actor.employeeId} · ${formatEnumLabel(item.actor.role)}`
                     : systemActorLabel}
                 </span>
               </div>
@@ -649,8 +650,8 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                 onClick={() => openLog(item)}
                 aria-label={
                   isArabic
-                    ? `فتح تفاصيل سجل ${item.action}`
-                    : `Open audit details for ${item.action}`
+                    ? `فتح تفاصيل سجل ${formatEnumLabel(item.action)}`
+                    : `Open audit details for ${formatEnumLabel(item.action)}`
                 }
                 className={cn(
                   'flex w-full items-center gap-2.5 px-4 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
@@ -666,12 +667,12 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                     <span className="shrink-0">{resourcePill(item.resource, isArabic)}</span>
                   </span>
                   <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
-                    {item.actor ? `${item.actor.employeeId} · ${item.actor.role} · ` : ''}
+                    {item.actor ? `${item.actor.employeeId} · ${formatEnumLabel(item.actor.role)} · ` : ''}
                     {formatCompactDateTime(item.createdAt, isArabic)}
                     {item.ipAddress ? ` · ${item.ipAddress}` : ''}
                   </span>
                   <span className="mt-1 block max-w-full">
-                    {compactPill(item.action, actionPillClassName(item.action))}
+                    {compactPill(formatEnumLabel(item.action), actionPillClassName(item.action), item.action)}
                   </span>
                 </span>
                 <ChevronRight
@@ -880,7 +881,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                 </span>
                 <span className="block text-xs font-medium text-ink-muted tabular-nums">
                   {selectedLog.actor
-                    ? `${selectedLog.actor.employeeId} · ${selectedLog.actor.role}`
+                    ? `${selectedLog.actor.employeeId} · ${formatEnumLabel(selectedLog.actor.role)}`
                     : systemActorLabel}
                 </span>
               </span>
@@ -923,13 +924,13 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         >
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              {compactPill(selectedLog.action, actionPillClassName(selectedLog.action))}
+              {compactPill(formatEnumLabel(selectedLog.action), actionPillClassName(selectedLog.action), selectedLog.action)}
               {resourcePill(selectedLog.resource, isArabic)}
             </div>
 
             <DetailFieldGrid>
               <DetailField label={isArabic ? 'المورد' : 'Resource'}>
-                <span className="font-semibold">{selectedLog.resource}</span>
+                <span className="font-semibold" title={selectedLog.resource}>{formatEnumLabel(selectedLog.resource)}</span>
               </DetailField>
               <DetailField label={isArabic ? 'التوقيت' : 'Timestamp'}>
                 <span className="tabular-nums">

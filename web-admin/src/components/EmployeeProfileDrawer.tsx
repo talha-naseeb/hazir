@@ -20,6 +20,7 @@ import {
 } from '../api/client';
 import { getEmployeeChecklist, type ChecklistTask } from '../api/copilotApi';
 import { employeeStatusLabel } from '../services/employeeForm';
+import { formatEnumLabel } from '../utils/format';
 import {
   checklistProgress,
   documentStatusPillClass,
@@ -250,9 +251,7 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
   const statusPill =
     employee.status === 'ACTIVE'
       ? 'bg-emerald-500 text-white'
-      : employee.status === 'REMOTE'
-        ? 'bg-cyan-500 text-white'
-        : 'bg-rose-500 text-white';
+      : 'bg-rose-500 text-white';
 
   const segments = salarySegments(employee);
   const segmentLabel = (key: string): string =>
@@ -353,7 +352,7 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
                 {nationality}
               </span>
               <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-sky-50 ring-1 ring-inset ring-white/25">
-                {employee.role}
+                {formatEnumLabel(employee.role)}
               </span>
             </div>
           </div>
@@ -791,7 +790,7 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
                       tone={task.flow === 'OFFBOARDING' ? 'warning' : 'info'}
                       className="shrink-0"
                     >
-                      {task.flow}
+                      {formatEnumLabel(task.flow)}
                     </Badge>
                   </li>
                 ))}
@@ -850,9 +849,9 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
                 className="absolute -start-5 top-1.5 h-[11px] w-[11px] rounded-full border-2 border-surface-card bg-brand-500 dark:bg-sky-400"
               />
               <p className="text-[13px] font-semibold text-ink-primary">
-                {item.action.replace(/_/g, ' ')}
+                {formatEnumLabel(item.action)}
                 <span className="ms-2 text-xs font-medium text-ink-muted">
-                  {item.resource}
+                  {formatEnumLabel(item.resource)}
                 </span>
               </p>
               <p className="mt-0.5 text-xs text-ink-muted tabular-nums">

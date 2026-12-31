@@ -8,6 +8,7 @@ import { FormField, inputClassName, Select, textareaClassName } from './ui/FormC
 import { DatePicker } from './ui/DatePickers';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
+import { formatEnumLabel } from '../utils/format';
 
 type ChangeType =
   | 'TRANSFER'
@@ -552,12 +553,12 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
             >
               {!roleOptions.includes(role) && (
                 <option value={role} disabled>
-                  {role}
+                  {formatEnumLabel(role)}
                 </option>
               )}
               {roleOptions.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {formatEnumLabel(option)}
                 </option>
               ))}
             </Select>

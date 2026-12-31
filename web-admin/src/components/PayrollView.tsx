@@ -52,6 +52,7 @@ import { PageHeader } from './ui/PageHeader';
 import { EmptyState, NoticeTone } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
 import { cn } from './ui/cn';
+import { formatEnumLabel } from '../utils/format';
 import { ClaimsAndVaultSection } from './payroll/ClaimsAndVaultSection';
 import { PayrollToolsSection } from './payroll/PayrollToolsSection';
 
@@ -89,7 +90,7 @@ const RunStatusPill: React.FC<{ status: string }> = ({ status }) => (
       RUN_STATUS_PILL_CLASSES[status] ?? 'bg-surface-subtle text-ink-secondary',
     )}
   >
-    {status}
+    {formatEnumLabel(status)}
   </span>
 );
 

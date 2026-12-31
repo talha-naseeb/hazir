@@ -16,6 +16,7 @@ import { fetchEmployees, getEmployeePendingApprovals, resetEmployeePassword } fr
 import type { EmployeeListQuery } from '../api/employeesApi';
 import { mapEmployee } from '../api/client';
 import { employeeStatusLabel } from '../services/employeeForm';
+import { formatEnumLabel } from '../utils/format';
 import { EmployeeFormDrawer } from './EmployeeFormDrawer';
 import { EmploymentChangeDrawer } from './EmploymentChangeDrawer';
 import { DeactivateEmployeeDialog } from './DeactivateEmployeeDialog';
@@ -303,9 +304,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const statusPillClass = (employee: AdminEmployee): string =>
     employee.status === 'ACTIVE'
       ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-      : employee.status === 'REMOTE'
-        ? 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300'
-        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
 
   const remotePillClass = (employee: AdminEmployee): string =>
     employee.isRemoteAllowed
@@ -421,7 +420,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         meta: { label: isArabic ? 'الصلاحية' : 'Role' },
         cell: ({ row }) => (
           <Badge className={`rounded-full font-semibold ${rolePillClass(row.original.role)}`}>
-            {row.original.role}
+            {formatEnumLabel(row.original.role)}
           </Badge>
         ),
       },
@@ -523,7 +522,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 flex-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-[minmax(170px,1.5fr)_minmax(140px,1.2fr)_1fr_1fr_1fr_0.9fr] gap-2 flex-1">
             <Select
               value={query.department}
               onChange={(event) => updateQuery({ department: event.target.value })}
@@ -693,7 +692,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 </span>
                 <span className="mt-1 block">
                   <Badge className={`rounded-full font-semibold ${rolePillClass(employee.role)}`}>
-                    {employee.role}
+                    {formatEnumLabel(employee.role)}
                   </Badge>
                 </span>
               </span>
@@ -907,8 +906,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 onChange={(e) => setNewTaskFlow(e.target.value as 'ONBOARDING' | 'OFFBOARDING')}
                 aria-label={isArabic ? 'نوع المسار' : 'Checklist flow'}
               >
-                <option value="ONBOARDING">ONBOARDING</option>
-                <option value="OFFBOARDING">OFFBOARDING</option>
+                <option value="ONBOARDING">{isArabic ? 'تهيئة' : 'Onboarding'}</option>
+                <option value="OFFBOARDING">{isArabic ? 'إنهاء الخدمة' : 'Offboarding'}</option>
               </Select>
               <Button
                 type="submit"
@@ -991,7 +990,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     </span>
                   </div>
                   <Badge tone={task.flow === 'OFFBOARDING' ? 'warning' : 'info'}>
-                    {task.flow}
+                    {formatEnumLabel(task.flow)}
                   </Badge>
                 </label>
               ))}

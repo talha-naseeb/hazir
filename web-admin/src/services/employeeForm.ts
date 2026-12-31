@@ -55,7 +55,6 @@ const EMPLOYEE_STATUS_LABELS: Record<
   { en: string; ar: string }
 > = {
   ACTIVE: { en: 'Active', ar: 'نشط' },
-  REMOTE: { en: 'Remote', ar: 'عن بُعد' },
   INACTIVE: { en: 'Inactive', ar: 'غير نشط' },
 };
 

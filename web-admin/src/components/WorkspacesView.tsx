@@ -36,6 +36,7 @@ import { PageHeader } from './ui/PageHeader';
 import { StateNotice } from './ui/StateNotice';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
+import { formatEnumLabel } from '../utils/format';
 import { WorkspaceInvitesPanel } from './workspaces/WorkspaceInvitesPanel';
 import { MemberDraftMap, WorkspaceMembersPanel } from './workspaces/WorkspaceMembersPanel';
 import { OverviewPartition, WorkspaceOverviewPanel } from './workspaces/WorkspaceOverviewPanel';
@@ -593,7 +594,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         }
         badge={
           <Badge tone={isPlatformAdmin ? 'brand' : 'info'}>
-            {isPlatformAdmin ? 'Platform Owner' : currentRole}
+            {isPlatformAdmin ? 'Platform Owner' : formatEnumLabel(currentRole)}
           </Badge>
         }
         actions={
