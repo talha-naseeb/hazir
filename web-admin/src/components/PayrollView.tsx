@@ -774,8 +774,10 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
   const pendingClaimsCount = claims.filter((claim) =>
     claim.status.startsWith('PENDING'),
   ).length;
+  // Badge counts expired AND expiring-soon documents (both need action);
+  // isExpiringSoon alone hid already-expired documents from the badge.
   const expiringDocumentsCount = documents.filter(
-    (doc) => doc.isExpiringSoon,
+    (doc) => doc.isExpired || doc.isExpiringSoon,
   ).length;
   const failedJobsCount = failedJobs.length;
 
@@ -816,12 +818,29 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
 
             <Card padding="md">
               <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block mb-1">
-                {isArabic ? 'صافي مسير الرواتب المودع' : 'Net Disbursed via Bank'}
+                {activeRun?.status === 'LOCKED'
+                  ? isArabic
+                    ? 'صافي مسير الرواتب المودع'
+                    : 'Net Disbursed via Bank'
+                  : isArabic
+                    ? 'الصافي المتوقع (غير مودع بعد)'
+                    : 'Projected Net (not disbursed)'}
               </span>
               <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                 {displayTotals.totalNetDisbursedSar.toLocaleString()}{' '}
                 <span className="text-xs font-semibold text-ink-muted">SAR</span>
               </span>
+              {activeRun?.status !== 'LOCKED' && (
+                <span className="mt-0.5 block text-[11px] text-ink-muted">
+                  {activeRun
+                    ? isArabic
+                      ? 'يُودع بعد قفل المسير'
+                      : 'Disbursed after the run is locked'
+                    : isArabic
+                      ? 'المسير غير مُجهّز — تقدير من الرواتب'
+                      : 'Run not prepared — projected from salaries'}
+                </span>
+              )}
             </Card>
           </div>
   );

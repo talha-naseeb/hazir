@@ -212,7 +212,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         header: () => (isArabic ? 'التفاصيل' : 'Details'),
         meta: {
           label: isArabic ? 'التفاصيل' : 'Details',
-          cellClassName: 'max-w-[240px]',
+          headerClassName: 'hidden min-[1440px]:table-cell',
+          cellClassName: 'hidden min-[1440px]:table-cell max-w-[240px]',
         },
         cell: ({ row }) => (
           <p className="truncate text-ink-secondary" title={row.original.description}>
@@ -326,7 +327,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: {
           label: isArabic ? 'تاريخ الانتهاء' : 'Expiry Date',
-          cellClassName: 'tabular-nums text-ink-secondary whitespace-nowrap',
+          headerClassName: 'hidden min-[1440px]:table-cell',
+          cellClassName: 'hidden min-[1440px]:table-cell tabular-nums text-ink-secondary whitespace-nowrap',
         },
         cell: ({ row }) => {
           const doc = row.original;
@@ -482,7 +484,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                 pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
-                tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
                 onRowClick={(claim) => setSelectedClaimId(claim.id)}
                 rowClassName={(claim) =>
                   selectedClaimId === claim.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
@@ -600,7 +602,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                 pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
-                tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
                 onRowClick={(doc) => setSelectedDocumentId(doc.id)}
                 rowClassName={(doc) =>
                   selectedDocumentId === doc.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''

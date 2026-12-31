@@ -43,11 +43,15 @@ class CreateShiftDto {
   name!: string;
 
   @IsOptional()
-  @Matches(/^\d{2}:\d{2}$/)
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'startTime must be a valid 24-hour time (HH:mm)',
+  })
   startTime?: string;
 
   @IsOptional()
-  @Matches(/^\d{2}:\d{2}$/)
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'endTime must be a valid 24-hour time (HH:mm)',
+  })
   endTime?: string;
 
   @IsOptional()

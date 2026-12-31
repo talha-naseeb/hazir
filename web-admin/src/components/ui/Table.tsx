@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from './cn';
 
 export interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> {
@@ -6,18 +6,71 @@ export interface TableProps extends React.TableHTMLAttributes<HTMLTableElement> 
 }
 
 export const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, wrapperClassName, ...props }, ref) => (
-    <div className={cn('relative w-full overflow-x-auto', wrapperClassName)}>
-      <table
-        ref={ref}
-        className={cn(
-          'w-full caption-bottom text-start text-xs sm:text-[13px] border-collapse',
-          className,
+  ({ className, wrapperClassName, ...props }, ref) => {
+    const wrapRef = useRef<HTMLDivElement | null>(null);
+    // Scroll affordance: when the table is wider than its card, fade the
+    // edge(s) that hide columns so horizontal scroll is discoverable
+    // instead of columns looking silently cut off.
+    const [edges, setEdges] = useState({ start: false, end: false });
+
+    const updateEdges = useCallback(() => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const max = el.scrollWidth - el.clientWidth;
+      // |scrollLeft| works for both LTR (0..max) and RTL (0..-max).
+      const pos = Math.abs(el.scrollLeft);
+      setEdges((prev) => {
+        const next = { start: pos > 1, end: max - pos > 1 };
+        return prev.start === next.start && prev.end === next.end
+          ? prev
+          : next;
+      });
+    }, []);
+
+    useEffect(() => {
+      updateEdges();
+      const el = wrapRef.current;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(updateEdges);
+      observer.observe(el);
+      if (el.firstElementChild) observer.observe(el.firstElementChild);
+      return () => observer.disconnect();
+    }, [updateEdges]);
+
+    return (
+      <div className="relative w-full min-w-0">
+        <div
+          ref={wrapRef}
+          onScroll={updateEdges}
+          className={cn(
+            'w-full overflow-x-auto [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-line [&::-webkit-scrollbar-track]:bg-transparent',
+            wrapperClassName,
+          )}
+        >
+          <table
+            ref={ref}
+            className={cn(
+              'w-full caption-bottom text-start text-xs sm:text-[13px] border-collapse',
+              className,
+            )}
+            {...props}
+          />
+        </div>
+        {edges.start && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 start-0 z-10 w-8 bg-gradient-to-r from-surface-card to-transparent rtl:bg-gradient-to-l"
+          />
         )}
-        {...props}
-      />
-    </div>
-  ),
+        {edges.end && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-0 z-10 w-8 bg-gradient-to-l from-surface-card to-transparent rtl:bg-gradient-to-r"
+          />
+        )}
+      </div>
+    );
+  },
 );
 Table.displayName = 'Table';
 

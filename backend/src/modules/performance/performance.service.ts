@@ -151,6 +151,25 @@ export class PerformanceService {
     return cycle;
   }
 
+  /**
+   * Participants = distinct active employees with an evaluation.
+   * Raw evaluation-row counts included inactive/stale accounts and
+   * could exceed headcount.
+   */
+  private async participantCounts(cycleIds: string[]) {
+    const counts = new Map<string, number>();
+    if (cycleIds.length === 0) return counts;
+    const rows = await this.prisma.performanceEvaluation.findMany({
+      where: { cycleId: { in: cycleIds }, user: { isActive: true } },
+      select: { cycleId: true, userId: true },
+      distinct: ['cycleId', 'userId'],
+    });
+    for (const row of rows) {
+      counts.set(row.cycleId, (counts.get(row.cycleId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   async listCycles(
     workspaceId?: string | null,
     options?: ListQueryOptions,
@@ -159,14 +178,16 @@ export class PerformanceService {
     const page = resolveListPagination(options, { defaultLimit: 100 });
     const cycles = await this.prisma.performanceCycle.findMany({
       where: { workspaceId: wsId },
-      include: { _count: { select: { evaluations: true } } },
       orderBy: { createdAt: 'desc' },
       take: page.take,
       skip: page.skip,
     });
-    return cycles.map(({ _count, ...cycle }) => ({
+    const counts = await this.participantCounts(
+      cycles.map((cycle) => cycle.id),
+    );
+    return cycles.map((cycle) => ({
       ...cycle,
-      participantCount: _count.evaluations,
+      participantCount: counts.get(cycle.id) ?? 0,
     }));
   }
 
@@ -174,13 +195,12 @@ export class PerformanceService {
     const wsId = this.requireWorkspaceId(workspaceId);
     const cycle = await this.prisma.performanceCycle.findFirst({
       where: { id: cycleId, workspaceId: wsId },
-      include: { _count: { select: { evaluations: true } } },
     });
     if (!cycle) {
       throw new NotFoundException('Performance cycle not found.');
     }
-    const { _count, ...rest } = cycle;
-    return { ...rest, participantCount: _count.evaluations };
+    const counts = await this.participantCounts([cycle.id]);
+    return { ...cycle, participantCount: counts.get(cycle.id) ?? 0 };
   }
 
   /** The one legal next stage per status; null means the cycle is finished. */

@@ -439,7 +439,11 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         id: 'isRemoteAllowed',
         enableSorting: false,
         header: () => (isArabic ? 'عن بُعد' : 'Remote'),
-        meta: { label: isArabic ? 'عن بُعد' : 'Remote' },
+        meta: {
+          label: isArabic ? 'عن بُعد' : 'Remote',
+          headerClassName: 'hidden min-[1440px]:table-cell',
+          cellClassName: 'hidden min-[1440px]:table-cell',
+        },
         cell: ({ row }) => (
           <Badge className={`rounded-full font-semibold ${remotePillClass(row.original)}`}>
             {row.original.isRemoteAllowed
@@ -503,8 +507,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       />
 
       <Card padding="sm">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative w-full xl:w-72 shrink-0">
+        <div className="flex flex-col gap-3 min-[1440px]:flex-row min-[1440px]:items-center">
+          <div className="relative w-full min-[1440px]:w-72 shrink-0">
             <Search
               size={16}
               aria-hidden="true"
@@ -522,7 +526,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-[minmax(170px,1.5fr)_minmax(140px,1.2fr)_1fr_1fr_1fr_0.9fr] gap-2 flex-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 min-[1440px]:grid-cols-[minmax(170px,1.5fr)_minmax(140px,1.2fr)_1fr_1fr_1fr_0.9fr] gap-2 flex-1 min-w-0">
             <Select
               value={query.department}
               onChange={(event) => updateQuery({ department: event.target.value })}
@@ -715,7 +719,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           enableColumnVisibility
           isArabic={isArabic}
           containerClassName="hidden md:block"
-          tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+          tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
           onRowClick={(employee) => {
             setSelected(employee);
             setDrawer('profile');

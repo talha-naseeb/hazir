@@ -1246,11 +1246,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5">
             <div className="w-3 h-3 rounded-full bg-emerald-500 motion-safe:animate-pulse shrink-0" aria-hidden="true" />
-            <h2 className="font-semibold text-sm sm:text-base text-ink-primary">
-              {isArabic
-                ? 'رادار البصمات والتحقق الأمني المباشر'
-                : 'Live Attendance & Anti-Spoofing Stream'}
-            </h2>
+            <span className="min-w-0">
+              <h2 className="font-semibold text-sm sm:text-base text-ink-primary">
+                {isArabic
+                  ? 'رادار البصمات والتحقق الأمني المباشر'
+                  : 'Live Attendance & Anti-Spoofing Stream'}
+              </h2>
+              <p className="text-[11px] text-ink-muted">
+                {isArabic
+                  ? `أحدث البصمات (قد تكون من أيام سابقة) · ${todayAttendance.length} اليوم`
+                  : `Latest punches (may be from previous days) · ${todayAttendance.length} today`}
+              </p>
+            </span>
           </div>
           <button
             type="button"
@@ -1318,7 +1325,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               getRowId={(log) => log.id}
               isArabic={isArabic}
               containerClassName="hidden md:block"
-              tableClassName={cn(compactTableClassName, 'min-w-[620px]')}
+              tableClassName={cn(compactTableClassName, 'min-w-[560px]')}
               onRowClick={(log) => setSelectedPunchId(log.id)}
               rowClassName={(log) =>
                 selectedPunchId === log.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''

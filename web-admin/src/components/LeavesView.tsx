@@ -294,7 +294,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         header: () => (isArabic ? 'التفاصيل' : 'Details'),
         meta: {
           label: isArabic ? 'التفاصيل' : 'Details',
-          cellClassName: 'max-w-[240px]',
+          headerClassName: 'hidden min-[1440px]:table-cell',
+          cellClassName: 'hidden min-[1440px]:table-cell max-w-[240px]',
         },
         cell: ({ row }) => (
           <p className="truncate text-ink-secondary" title={row.original.reason}>
@@ -467,7 +468,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
               pageSize={15}
               isArabic={isArabic}
               containerClassName="hidden md:block"
-              tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
+              tableClassName={cn(compactTableClassName, 'min-w-[600px]')}
               onRowClick={(req) => setSelectedId(req.id)}
               rowClassName={(req) =>
                 selectedId === req.id

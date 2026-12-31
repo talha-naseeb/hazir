@@ -406,7 +406,7 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
                 pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
-                tableClassName={cn(compactTableClassName, 'min-w-[640px]')}
+                tableClassName={cn(compactTableClassName, 'min-w-[560px]')}
                 onRowClick={(inv) => setSelectedInviteId(inv.id)}
                 rowClassName={(inv) =>
                   selectedInviteId === inv.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''

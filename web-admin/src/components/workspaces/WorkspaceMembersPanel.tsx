@@ -331,7 +331,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
                 pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
-                tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
+                tableClassName={cn(compactTableClassName, 'min-w-[600px]')}
                 onRowClick={(m) => setSelectedMemberId(m.id)}
                 rowClassName={(m) =>
                   selectedMemberId === m.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''

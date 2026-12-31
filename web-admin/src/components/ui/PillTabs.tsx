@@ -4,7 +4,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 import { nextTabIndex } from '../../utils/pillTabs';
 import { cn } from './cn';
 
@@ -67,6 +67,40 @@ export function PillTabs<T extends string>({
   const buttonRefs = useRef(new Map<T, HTMLButtonElement>());
   const [indicator, setIndicator] = useState<IndicatorBox | null>(null);
   const mountedRef = useRef(false);
+  // Overflow affordance: fade + arrow on whichever side hides tabs, so
+  // off-screen tabs (e.g. Payroll Integrations) are discoverable.
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  const updateEdges = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const max = track.scrollWidth - track.clientWidth;
+    const pos = Math.abs(track.scrollLeft);
+    setEdges((prev) => {
+      const next = { start: pos > 1, end: max - pos > 1 };
+      return prev.start === next.start && prev.end === next.end
+        ? prev
+        : next;
+    });
+  }, []);
+
+  const scrollTrack = useCallback(
+    (direction: 'start' | 'end') => {
+      const track = trackRef.current;
+      if (!track) return;
+      const amount = Math.max(160, track.clientWidth * 0.6);
+      // Physical scrollLeft: toward inline-end is + in LTR, - in RTL.
+      const endSign = isRtl ? -1 : 1;
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      track.scrollBy({
+        left: (direction === 'end' ? endSign : -endSign) * amount,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    },
+    [isRtl],
+  );
 
   const measure = useCallback(() => {
     const button = buttonRefs.current.get(value);
@@ -83,22 +117,25 @@ export function PillTabs<T extends string>({
   // track or a label resizes (viewport, font load, badge appearing).
   useLayoutEffect(() => {
     measure();
+    updateEdges();
     const content = contentRef.current;
     if (!content || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => measure());
+    const observer = new ResizeObserver(() => {
+      measure();
+      updateEdges();
+    });
     observer.observe(content);
+    if (trackRef.current) observer.observe(trackRef.current);
     buttonRefs.current.forEach((button) => observer.observe(button));
     return () => observer.disconnect();
-  }, [measure, tabs, isRtl]);
+  }, [measure, tabs, isRtl, updateEdges]);
 
   // Keep the active tab in view inside the horizontally scrolling track
   // (mobile / many tabs). Skipped on first mount so landing on a deep
   // link never yanks the page scroll.
   useLayoutEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
+    const firstMount = !mountedRef.current;
+    mountedRef.current = true;
     const track = trackRef.current;
     const button = buttonRefs.current.get(value);
     if (!track || !button) return;
@@ -125,7 +162,9 @@ export function PillTabs<T extends string>({
       left: isRtl
         ? targetPhysical - (contentWidth - track.clientWidth)
         : targetPhysical,
-      behavior: reducedMotion ? 'auto' : 'smooth',
+      // First mount (deep link to a far tab): jump instantly inside the
+      // track only — the page itself never scrolls.
+      behavior: reducedMotion || firstMount ? 'auto' : 'smooth',
     });
   }, [value, isRtl]);
 
@@ -148,14 +187,50 @@ export function PillTabs<T extends string>({
         className,
       )}
     >
-      <div
-        ref={trackRef}
-        role="tablist"
-        aria-label={ariaLabel}
-        aria-orientation="horizontal"
-        onKeyDown={handleKeyDown}
-        className="overflow-x-auto rounded-full border border-line bg-surface-card p-1 shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
+      <div className="relative">
+        {edges.start && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 start-1 z-20 w-10 rounded-s-full bg-gradient-to-r from-surface-card via-surface-card/85 to-transparent rtl:bg-gradient-to-l"
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => scrollTrack('start')}
+              className="absolute start-1.5 top-1/2 z-30 inline-flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-surface-card text-ink-secondary shadow-card transition-colors hover:text-ink-primary"
+            >
+              <ChevronLeft size={15} className="rtl:rotate-180" />
+            </button>
+          </>
+        )}
+        {edges.end && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 end-1 z-20 w-10 rounded-e-full bg-gradient-to-l from-surface-card via-surface-card/85 to-transparent rtl:bg-gradient-to-r"
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => scrollTrack('end')}
+              className="absolute end-1.5 top-1/2 z-30 inline-flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-surface-card text-ink-secondary shadow-card transition-colors hover:text-ink-primary"
+            >
+              <ChevronRight size={15} className="rtl:rotate-180" />
+            </button>
+          </>
+        )}
+        <div
+          ref={trackRef}
+          role="tablist"
+          aria-label={ariaLabel}
+          aria-orientation="horizontal"
+          onKeyDown={handleKeyDown}
+          onScroll={updateEdges}
+          className="overflow-x-auto rounded-full border border-line bg-surface-card p-1 shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
         <div ref={contentRef} className="relative flex w-max min-w-full items-center gap-1">
           <span
             aria-hidden="true"
@@ -214,6 +289,7 @@ export function PillTabs<T extends string>({
               </button>
             );
           })}
+          </div>
         </div>
       </div>
     </div>

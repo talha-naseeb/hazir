@@ -1,8 +1,11 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+
+const SHIFT_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 import { PrismaService } from '../../database/prisma.service';
 
 /**
@@ -39,11 +42,33 @@ export class AttendanceShiftsService {
     if (!workspaceId) {
       throw new ForbiddenException('A workspace context is required to list shifts.');
     }
-    return this.prisma.shift.findMany({
+    const shifts = await this.prisma.shift.findMany({
       where: { workspaceId },
-      include: { _count: { select: { assignments: true } } },
       orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
     });
+    // Assigned = distinct active employees whose assignment is current.
+    // Counting all assignment rows (incl. ended history) inflated the
+    // figure past headcount.
+    const now = new Date();
+    const current = await this.prisma.shiftAssignment.findMany({
+      where: {
+        workspaceId,
+        effectiveFrom: { lte: now },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
+        user: { isActive: true },
+      },
+      select: { shiftId: true, userId: true },
+    });
+    const assignedByShift = new Map<string, Set<string>>();
+    for (const row of current) {
+      const set = assignedByShift.get(row.shiftId) ?? new Set<string>();
+      set.add(row.userId);
+      assignedByShift.set(row.shiftId, set);
+    }
+    return shifts.map((shift) => ({
+      ...shift,
+      _count: { assignments: assignedByShift.get(shift.id)?.size ?? 0 },
+    }));
   }
 
   async createShift(
@@ -57,6 +82,16 @@ export class AttendanceShiftsService {
     },
     workspaceId?: string | null,
   ) {
+    for (const [field, value] of [
+      ['startTime', dto.startTime],
+      ['endTime', dto.endTime],
+    ] as const) {
+      if (value !== undefined && !SHIFT_TIME_PATTERN.test(value)) {
+        throw new BadRequestException(
+          `${field} must be a valid 24-hour time (HH:mm).`,
+        );
+      }
+    }
     if (dto.isDefault && workspaceId) {
       await this.prisma.shift.updateMany({
         where: { workspaceId, isDefault: true },

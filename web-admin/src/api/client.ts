@@ -452,7 +452,9 @@ function mapAttendance(record: RawAttendance): LivePunchLog {
     employeeName: resolveUserDisplayName(record.user),
     employeeId: record.user.employeeId,
     jobTitle: record.user.jobTitle,
-    branchName: record.branch?.name || 'Unknown branch',
+    branchName:
+      record.branch?.name ||
+      (record.workMode === 'REMOTE' ? 'Remote hub' : 'No branch recorded'),
     type: record.type,
     dateIso: record.dateIso ?? toLocalIsoDate(new Date(record.timestamp)),
     workMode: record.workMode === 'REMOTE' ? 'REMOTE' : 'OFFICE',

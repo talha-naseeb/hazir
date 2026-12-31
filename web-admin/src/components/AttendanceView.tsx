@@ -219,7 +219,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return true;
   });
 
-  const openExceptionsCount = exceptions.filter((e) => e.status === 'OPEN').length;
+  // Badge counts every actionable row shown in the tab (OPEN + ESCALATED),
+  // not OPEN alone — otherwise badge and row count disagree.
+  const openExceptionsCount = exceptions.filter(
+    (e) => e.status === 'OPEN' || e.status === 'ESCALATED',
+  ).length;
   const pendingRemoteCount = remoteRequests.filter((r) => r.status === 'PENDING').length;
 
   // Join only non-empty parts so an empty jobTitle/department never leaves
@@ -605,7 +609,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'الفرع' : 'Branch',
-          cellClassName: 'text-ink-secondary max-w-[180px]',
+          headerClassName: 'hidden min-[1280px]:table-cell',
+          cellClassName:
+            'hidden min-[1280px]:table-cell text-ink-secondary max-w-[180px]',
         },
         cell: ({ row }) => (
           <span className="block truncate" title={row.original.branchName}>
@@ -623,7 +629,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'المسافة' : 'Distance',
-          cellClassName: 'font-mono font-semibold text-ink-primary tabular-nums',
+          headerClassName: 'hidden min-[1280px]:table-cell',
+          cellClassName:
+            'hidden min-[1280px]:table-cell font-mono font-semibold text-ink-primary tabular-nums',
         },
         cell: ({ row }) => formatDistanceMeters(row.original.distanceMeters, isArabic),
       },
@@ -637,7 +645,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'دقة GPS' : 'Accuracy',
-          cellClassName: 'font-mono text-ink-secondary tabular-nums',
+          headerClassName: 'hidden min-[1440px]:table-cell',
+          cellClassName: 'hidden min-[1440px]:table-cell font-mono text-ink-secondary tabular-nums',
         },
         cell: ({ row }) => formatAccuracyMeters(row.original.accuracyMeters, isArabic),
       },
@@ -1076,7 +1085,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   pageSize={15}
                   isArabic={isArabic}
                   containerClassName="hidden md:block"
-                  tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                  tableClassName={cn(compactTableClassName, 'min-w-[640px]')}
                   rowClassName={(log) =>
                     selectedPunch?.id === log.id
                       ? 'bg-brand-50/70 dark:bg-brand-400/10'

@@ -36,7 +36,7 @@ import { cn } from './cn';
  * min-width utility when the table needs horizontal scroll on mobile).
  */
 export const compactTableClassName =
-  '[&_th]:h-9 [&_th]:px-3 [&_td]:px-3 [&_td]:py-2';
+  '[&_th]:h-9 [&_th]:px-3 [&_td]:px-3 [&_td]:py-2 [&_td]:max-w-[280px]';
 
 export interface ShiftlyColumnMeta {
   headerClassName?: string;

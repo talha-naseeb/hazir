@@ -769,7 +769,12 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
             id: 'members',
             label: isArabic ? 'الأعضاء والأدوار' : 'Members & Roles',
             icon: Users,
-            badge: members.length > 0 ? members.length : undefined,
+            // Active members only: the badge previously counted every
+            // account incl. suspended/stale, disagreeing with headcount.
+            badge:
+              members.filter((m) => m.status === 'ACTIVE').length > 0
+                ? members.filter((m) => m.status === 'ACTIVE').length
+                : undefined,
           },
           {
             id: 'invites',
