@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import { Plus } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { AdminWorkspaceSummary, UserSession } from '../../api/adminSession';
 import {
   formatWorkspaceRoleLabel,
@@ -9,6 +9,8 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
+import { Avatar } from '../ui/Avatar';
+import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
 import {
   APPROVAL_POLICIES,
@@ -18,6 +20,30 @@ import {
 } from './planLabels';
 
 export type OverviewPartition = 'switcher' | 'settings' | 'create';
+
+/** Distinct-color plan pill per tier (light + dark). */
+function PlanPill({ planCode }: { planCode: AdminWorkspaceSummary['planCode'] }) {
+  const tone =
+    planCode === 'ENTERPRISE'
+      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+      : planCode === 'BUSINESS_GROWTH'
+        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+        : planCode === 'BUSINESS_STARTER'
+          ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
+          : planCode === 'INDIVIDUAL_PRO'
+            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+            : 'bg-surface-subtle text-ink-secondary';
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
+        tone,
+      )}
+    >
+      {PLAN_LABELS[planCode] || planCode}
+    </span>
+  );
+}
 
 interface WorkspaceOverviewPanelProps {
   isArabic: boolean;
@@ -107,6 +133,16 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
   const newWsTypeId = useId();
   const newWsNameId = useId();
   const newWsPlanId = useId();
+  // Design A+C: workspace row click opens the detail drawer; the solid
+  // Switch action lives in its footer. Settings/create partitions are
+  // forms and stay inline (form-like exception). The current-workspace
+  // summary card is a pure stat/detail card and stays unchanged.
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+  const selectedWorkspace = selectedWorkspaceId
+    ? (workspaces.find((item) => item.workspace.id === selectedWorkspaceId) ?? null)
+    : null;
+  const selectedIsActive =
+    selectedWorkspace !== null && selectedWorkspace.workspace.id === current?.workspace.id;
 
   return (
     <div className="space-y-4">
@@ -137,7 +173,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               <button
                 key={part.id}
                 type="button"
-                onClick={() => setOverviewPartition(part.id)}
+                onClick={() => { setOverviewPartition(part.id); setSelectedWorkspaceId(null); }}
                 className={cn(
                   'min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
                   isPartActive
@@ -224,25 +260,39 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 <span>{isArabic ? 'إنشاء مساحة جديدة' : 'New Workspace'}</span>
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="divide-y divide-line/80">
               {workspaces.map((item) => {
                 const isActive = item.workspace.id === current?.workspace.id;
                 return (
-                  <div
+                  <button
                     key={item.workspace.id}
+                    type="button"
+                    onClick={() => setSelectedWorkspaceId(item.workspace.id)}
+                    aria-label={
+                      isArabic
+                        ? `فتح تفاصيل مساحة عمل ${item.workspace.name}`
+                        : `Open workspace details for ${item.workspace.name}`
+                    }
                     className={cn(
-                      'flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors',
-                      isActive
-                        ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-500/10'
-                        : 'border-line bg-surface-card hover:bg-surface-subtle/50',
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedWorkspaceId === item.workspace.id &&
+                        'bg-brand-50/70 dark:bg-brand-400/10',
+                      isActive && 'bg-emerald-50/50 dark:bg-emerald-500/10',
                     )}
                   >
-                    {/* Preserve exact <p> inside <div> whose parentElement holds the Switch button */}
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-ink-primary truncate">
-                        {item.workspace.name}
-                      </p>
-                      <p className="text-xs text-ink-secondary tabular-nums">
+                    <Avatar name={item.workspace.name} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {item.workspace.name}
+                        </span>
+                        {isActive && (
+                          <Badge tone="success" className="shrink-0 rounded-full">
+                            {isArabic ? 'نشط' : 'Active'}
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
                         {formatWorkspaceRoleLabel(
                           item.membership.role,
                           item.workspace.type,
@@ -251,21 +301,17 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                         · {item.workspace.type === 'BUSINESS' ? 'Business' : 'Personal'} ·{' '}
                         {item.seats.usedSeats}/{item.seats.seatsPurchased}{' '}
                         {isArabic ? 'مقاعد' : 'seats'}
-                      </p>
-                    </div>
-                    {isActive ? (
-                      <Badge tone="success">{isArabic ? 'نشط' : 'Active'}</Badge>
-                    ) : (
-                      <Button
-                        variant="navy"
-                        size="sm"
-                        onClick={() => void onSwitch(item.workspace.id)}
-                        disabled={busy}
-                      >
-                        {isArabic ? 'تبديل' : 'Switch'}
-                      </Button>
-                    )}
-                  </div>
+                      </span>
+                      <span className="mt-1 block">
+                        <PlanPill planCode={item.workspace.planCode} />
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
                 );
               })}
             </div>
@@ -499,6 +545,107 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
             </Button>
           </form>
         </Card>
+      )}
+
+      {/* Detail drawer (Design C): full workspace detail + prominent solid
+          Switch footer for non-active workspaces. onSwitch is unchanged. */}
+      {selectedWorkspace && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedWorkspaceId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedWorkspace.workspace.name} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedWorkspace.workspace.name}</span>
+                <span className="block text-xs font-medium text-ink-muted truncate">
+                  {formatWorkspaceRoleLabel(
+                    selectedWorkspace.membership.role,
+                    selectedWorkspace.workspace.type,
+                    isArabic,
+                  )}{' '}
+                  ·{' '}
+                  {selectedWorkspace.workspace.type === 'BUSINESS' ? 'Business' : 'Personal'}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            !selectedIsActive ? (
+              <Button
+                variant="primary"
+                size="md"
+                className="w-full font-semibold"
+                disabled={busy}
+                onClick={() => void onSwitch(selectedWorkspace.workspace.id)}
+              >
+                {isArabic ? 'تبديل' : 'Switch'}
+              </Button>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <PlanPill planCode={selectedWorkspace.workspace.planCode} />
+              {selectedIsActive && (
+                <Badge tone="success" className="rounded-full">
+                  {isArabic ? 'نشط' : 'Active'}
+                </Badge>
+              )}
+            </div>
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'المقاعد' : 'Seats'}>
+                <span className="tabular-nums">
+                  {selectedWorkspace.seats.usedSeats} /{' '}
+                  {selectedWorkspace.seats.seatsPurchased} (
+                  {selectedWorkspace.seats.activeMembers}{' '}
+                  {isArabic ? 'نشط' : 'active'},{' '}
+                  {selectedWorkspace.seats.pendingInvites}{' '}
+                  {isArabic ? 'دعوات معلّقة' : 'pending invites'})
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'النوع' : 'Type'}>
+                {selectedWorkspace.workspace.type}
+              </DetailField>
+              {selectedWorkspace.membership.jobTitle && (
+                <DetailField label={isArabic ? 'المسمى الوظيفي' : 'Job title'}>
+                  <span className="break-words">
+                    {selectedWorkspace.membership.jobTitle}
+                  </span>
+                </DetailField>
+              )}
+              {selectedWorkspace.membership.department && (
+                <DetailField label={isArabic ? 'القسم' : 'Department'}>
+                  <span className="break-words">
+                    {selectedWorkspace.membership.department}
+                  </span>
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+            <DetailField label={isArabic ? 'المزايا' : 'Entitlements'}>
+              <span className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['Payroll', selectedWorkspace.entitlements.payroll],
+                    ['SSO', selectedWorkspace.entitlements.sso],
+                    ['Audit', selectedWorkspace.entitlements.audit],
+                    ['Multi-Branch', selectedWorkspace.entitlements.multiBranch],
+                    ['Claims & Vault', selectedWorkspace.entitlements.claimsVault],
+                  ] as Array<[string, boolean]>
+                ).map(([label, enabled]) => (
+                  <Badge
+                    key={label}
+                    tone={enabled ? 'success' : 'neutral'}
+                    className="rounded-full"
+                  >
+                    {label}
+                  </Badge>
+                ))}
+              </span>
+            </DetailField>
+          </div>
+        </DetailDrawer>
       )}
     </div>
   );

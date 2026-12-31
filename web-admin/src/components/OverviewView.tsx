@@ -16,6 +16,7 @@ import {
   PieChart as PieChartIcon,
   Layers,
   XCircle,
+  ChevronRight,
 } from 'lucide-react';
 import { AdminBranch, AdminEmployee, AdminLeaveItem, LivePunchLog } from '../data/mockAdminData';
 import { PayrollSummary, toLocalIsoDate } from '../api/client';
@@ -24,7 +25,11 @@ import { PageHeader } from './ui/PageHeader';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { Avatar } from './ui/Avatar';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { formatCompactDate } from '../utils/compactDate';
+import { cn } from './ui/cn';
 import { EmptyState } from './ui/StateNotice';
 
 interface OverviewViewProps {
@@ -55,6 +60,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   payroll,
 }) => {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6);
+  // Design A+C: compact rows open a DetailDrawer; actions live in its footer.
+  // Pure stat KPI cards / charts above stay unchanged (no row detail).
+  const [selectedPunchId, setSelectedPunchId] = useState<string | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [selectedDeptName, setSelectedDeptName] = useState<string | null>(null);
 
   const checkedIn = new Set(
     attendance.filter((entry) => entry.type === 'CHECK_IN').map((entry) => entry.employeeId),
@@ -92,11 +102,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         cell: ({ row }) => {
           const log = row.original;
           return (
-            <div className="flex flex-col">
-              <span className="font-semibold text-ink-primary">{log.employeeName}</span>
-              <span className="text-xs text-ink-muted tabular-nums">
-                {log.employeeId} • {log.jobTitle}
-              </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={log.employeeName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">{log.employeeName}</span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {log.employeeId} • {log.jobTitle}
+                </span>
+              </div>
             </div>
           );
         },
@@ -111,9 +124,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'الفرع' : 'Branch',
-          cellClassName: 'text-ink-secondary',
+          cellClassName: 'text-ink-secondary max-w-[180px]',
         },
-        cell: ({ row }) => row.original.branchName,
+        cell: ({ row }) => (
+          <span className="block truncate" title={row.original.branchName}>
+            {row.original.branchName}
+          </span>
+        ),
       },
       {
         accessorKey: 'timestamp',
@@ -131,8 +148,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           const log = row.original;
           return (
             <>
-              <span className="font-semibold text-ink-primary">{log.timestamp}</span>
-              <span className="block text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+              <span className="font-semibold text-ink-primary whitespace-nowrap">{log.timestamp}</span>
+              <span
+                className={cn(
+                  'mt-0.5 inline-flex rounded-full px-1.5 py-px text-[10px] font-bold',
+                  log.type === 'CHECK_IN'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+                )}
+              >
                 {log.type === 'CHECK_IN'
                   ? isArabic
                     ? 'تسجيل حضور'
@@ -183,27 +207,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         cell: ({ row }) => renderPunchStatusBadge(row.original),
       },
       {
-        id: 'action',
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'التفاصيل' : 'Action'),
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'التفاصيل' : 'Action',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row }) => (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onSelectPunch(row.original)}
-          >
-            {isArabic ? 'فحص' : 'Inspect'}
-          </Button>
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
         ),
       },
     ],
-    [isArabic, onSelectPunch],
+    // renderPunchStatusBadge copy is driven by isArabic.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isArabic],
   );
 
   // Workforce composition metrics
@@ -373,7 +399,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const renderPunchStatusBadge = (log: LivePunchLog) => {
     if (log.status === 'VERIFIED') {
       return (
-        <Badge tone="success" className="gap-1">
+        <Badge tone="success" className="gap-1 rounded-full">
           <ShieldCheck size={11} aria-hidden="true" />
           <span>{isArabic ? 'مُعتمد' : 'PASSED'}</span>
         </Badge>
@@ -381,14 +407,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
     if (log.status === 'REJECTED') {
       return (
-        <Badge tone="danger" className="gap-1">
+        <Badge tone="danger" className="gap-1 rounded-full">
           <XCircle size={11} aria-hidden="true" />
           <span>{isArabic ? 'مرفوض' : 'REJECTED'}</span>
         </Badge>
       );
     }
     return (
-      <Badge tone="warning" className="gap-1">
+      <Badge tone="warning" className="gap-1 rounded-full">
         <AlertTriangle size={11} aria-hidden="true" />
         <span>
           {isArabic ? 'مُبلغ' : 'FLAGGED'}
@@ -397,6 +423,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </Badge>
     );
   };
+
+  const selectedPunch = selectedPunchId
+    ? (attendance.find((log) => log.id === selectedPunchId) ?? null)
+    : null;
+  const selectedBranch = selectedBranchId
+    ? (branches.find((b) => b.id === selectedBranchId) ?? null)
+    : null;
+  const selectedDept = selectedDeptName
+    ? (departmentBreakdown.list.find((d) => d.department === selectedDeptName) ?? null)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -1004,7 +1040,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 }
               />
             ) : (
-              <div className="space-y-3.5">
+              <div className="space-y-1">
                 {departmentBreakdown.list.map((dept) => {
                   const basicPct = Math.round(
                     (dept.basicSar / departmentBreakdown.maxDeptSar) * 100,
@@ -1013,16 +1049,35 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     (dept.allowancesSar / departmentBreakdown.maxDeptSar) * 100,
                   );
                   return (
-                    <div key={dept.department} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-ink-primary">
+                    <button
+                      key={dept.department}
+                      type="button"
+                      onClick={() => setSelectedDeptName(dept.department)}
+                      aria-label={
+                        isArabic
+                          ? `فتح تفاصيل رواتب ${dept.department}`
+                          : `Open payroll details for ${dept.department}`
+                      }
+                      className={cn(
+                        'block w-full space-y-1.5 rounded-xl px-2 py-2 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                        selectedDeptName === dept.department &&
+                          'bg-brand-50/70 dark:bg-brand-400/10',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="min-w-0 truncate font-semibold text-ink-primary">
                           {dept.department}{' '}
                           <span className="text-[11px] font-medium text-ink-muted tabular-nums">
                             ({dept.count} {isArabic ? 'موظف' : 'staff'})
                           </span>
                         </span>
-                        <span className="font-mono font-semibold text-ink-primary tabular-nums">
+                        <span className="flex shrink-0 items-center gap-1 font-mono font-semibold text-ink-primary tabular-nums">
                           {dept.netSar.toLocaleString()} SAR
+                          <ChevronRight
+                            size={14}
+                            aria-hidden="true"
+                            className="text-ink-muted rtl:rotate-180"
+                          />
                         </span>
                       </div>
                       <div className="w-full h-3 rounded-full bg-surface-subtle overflow-hidden flex">
@@ -1037,7 +1092,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           title={`Allowances: ${dept.allowancesSar.toLocaleString()} SAR`}
                         />
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1098,23 +1153,39 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 }
               />
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-line/80">
                 {branches.map((b) => {
                   const occPct = b.activeEmployeesCount
                     ? Math.min(100, Math.round((b.todayPunchesCount / b.activeEmployeesCount) * 100))
                     : 0;
                   return (
-                    <div
+                    <button
                       key={b.id}
-                      className="p-3.5 rounded-xl bg-surface-subtle/60 border border-line space-y-2"
+                      type="button"
+                      onClick={() => setSelectedBranchId(b.id)}
+                      aria-label={
+                        isArabic
+                          ? `فتح تفاصيل فرع ${b.nameAr}`
+                          : `Open branch details for ${b.name}`
+                      }
+                      className={cn(
+                        'block w-full space-y-1.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                        selectedBranchId === b.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                      )}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-xs text-ink-primary truncate">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={b.name} size="sm" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-primary">
                           {isArabic ? b.nameAr : b.name}
                         </span>
-                        <Badge tone="neutral" className="tabular-nums">
+                        <Badge tone="neutral" className="shrink-0 rounded-full tabular-nums">
                           {b.code}
                         </Badge>
+                        <ChevronRight
+                          size={15}
+                          aria-hidden="true"
+                          className="shrink-0 text-ink-muted rtl:rotate-180"
+                        />
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary tabular-nums">
                         <span className="flex items-center gap-1">
@@ -1132,7 +1203,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           className="h-full bg-emerald-500 rounded-full transition-all"
                         />
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1193,33 +1264,40 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           />
         ) : (
           <>
-            {/* Mobile Responsive Card List (< md) */}
-            <div className="md:hidden space-y-3">
+            {/* Mobile compact rows (< md): tap opens the detail drawer */}
+            <div className="md:hidden divide-y divide-line/80">
               {attendance.slice(0, 5).map((log) => (
-                <div
+                <button
                   key={`mobile-${log.id}`}
-                  className="p-3.5 rounded-xl bg-surface-subtle/60 border border-line space-y-2.5"
+                  type="button"
+                  onClick={() => setSelectedPunchId(log.id)}
+                  aria-label={
+                    isArabic
+                      ? `فتح تفاصيل بصمة ${log.employeeName}`
+                      : `Open punch details for ${log.employeeName}`
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                    selectedPunchId === log.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                  )}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-ink-primary truncate">
-                        {log.employeeName}
-                      </p>
-                      <p className="text-xs text-ink-secondary tabular-nums truncate">
-                        {log.employeeId} • {log.branchName}
-                      </p>
-                    </div>
-                    {renderPunchStatusBadge(log)}
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-ink-secondary tabular-nums">
-                    <span>
-                      {log.timestamp} ({log.type === 'CHECK_IN' ? 'IN' : 'OUT'})
+                  <Avatar name={log.employeeName} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-ink-primary">
+                      {log.employeeName}
                     </span>
-                    <Button variant="outline" size="sm" onClick={() => onSelectPunch(log)}>
-                      {isArabic ? 'فحص' : 'Inspect'}
-                    </Button>
-                  </div>
-                </div>
+                    <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                      {log.employeeId} • {log.branchName} • {log.timestamp} (
+                      {log.type === 'CHECK_IN' ? 'IN' : 'OUT'})
+                    </span>
+                    <span className="mt-1 block">{renderPunchStatusBadge(log)}</span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-ink-muted rtl:rotate-180"
+                  />
+                </button>
               ))}
             </div>
 
@@ -1230,11 +1308,274 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               getRowId={(log) => log.id}
               isArabic={isArabic}
               containerClassName="hidden md:block"
-              tableClassName="min-w-[620px]"
+              tableClassName={cn(compactTableClassName, 'min-w-[620px]')}
+              onRowClick={(log) => setSelectedPunchId(log.id)}
+              rowClassName={(log) =>
+                selectedPunchId === log.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
+              }
             />
           </>
         )}
       </Card>
+
+      {/* Detail drawers (Design C): full detail + solid footer actions.
+          Handlers are the exact pre-conversion ones (onSelectPunch /
+          onNavigate); only their placement moved out of the rows. */}
+      {selectedPunch && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedPunchId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedPunch.employeeName} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedPunch.employeeName}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedPunch.employeeId} • {selectedPunch.jobTitle}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full font-semibold"
+              onClick={() => {
+                setSelectedPunchId(null);
+                onSelectPunch(selectedPunch);
+              }}
+            >
+              {isArabic ? 'فحص' : 'Inspect'}
+            </Button>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {renderPunchStatusBadge(selectedPunch)}
+              <span
+                className={cn(
+                  'inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold',
+                  selectedPunch.type === 'CHECK_IN'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+                )}
+              >
+                {selectedPunch.type === 'CHECK_IN'
+                  ? isArabic
+                    ? 'تسجيل حضور'
+                    : 'PUNCH IN'
+                  : isArabic
+                    ? 'تسجيل انصراف'
+                    : 'PUNCH OUT'}
+              </span>
+            </div>
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الفرع' : 'Branch'}>
+                <span className="break-words">{selectedPunch.branchName}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الوقت' : 'Time'}>
+                <span className="tabular-nums">
+                  {selectedPunch.dateIso
+                    ? `${formatCompactDate(selectedPunch.dateIso, isArabic)} • `
+                    : ''}
+                  {selectedPunch.timestamp}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'المسافة والدقة' : 'Distance & GPS'}>
+                <span className="tabular-nums">
+                  {selectedPunch.distanceMeters}m {isArabic ? 'عن الفرع' : 'from HQ'} •{' '}
+                  {isArabic ? 'دقة' : 'Acc'} ±{selectedPunch.accuracyMeters}m
+                </span>
+              </DetailField>
+              {selectedPunch.workMode && (
+                <DetailField label={isArabic ? 'نمط العمل' : 'Work mode'}>
+                  {selectedPunch.workMode}
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+            {selectedPunch.securityFlags.length > 0 && (
+              <DetailField label={isArabic ? 'تنبيهات أمنية' : 'Security flags'}>
+                <ul className="space-y-1 text-ink-secondary">
+                  {selectedPunch.securityFlags.map((flag) => (
+                    <li key={flag} className="break-words">{flag}</li>
+                  ))}
+                </ul>
+              </DetailField>
+            )}
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'موقع وهمي' : 'Mock location'}>
+                {selectedPunch.isMockLocation ? (isArabic ? 'نعم' : 'Yes') : isArabic ? 'لا' : 'No'}
+              </DetailField>
+              <DetailField label={isArabic ? 'جهاز مكسور الحماية' : 'Rooted device'}>
+                {selectedPunch.isDeviceRooted ? (isArabic ? 'نعم' : 'Yes') : isArabic ? 'لا' : 'No'}
+              </DetailField>
+              <DetailField label={isArabic ? 'تحقق بيومتري' : 'Biometric verified'}>
+                {selectedPunch.biometricVerified
+                  ? isArabic
+                    ? 'نعم'
+                    : 'Yes'
+                  : isArabic
+                    ? 'لا'
+                    : 'No'}
+              </DetailField>
+              <DetailField label={isArabic ? 'مزامنة دون اتصال' : 'Offline synced'}>
+                {selectedPunch.wasOfflineSynced
+                  ? isArabic
+                    ? 'نعم'
+                    : 'Yes'
+                  : isArabic
+                    ? 'لا'
+                    : 'No'}
+              </DetailField>
+              {selectedPunch.attestationStatus && (
+                <DetailField label={isArabic ? 'إثبات الجهاز' : 'Device attestation'}>
+                  <span className="break-words">
+                    {selectedPunch.attestationStatus}
+                    {selectedPunch.attestationProvider
+                      ? ` • ${selectedPunch.attestationProvider}`
+                      : ''}
+                    {selectedPunch.attestationReason
+                      ? ` — ${selectedPunch.attestationReason}`
+                      : ''}
+                  </span>
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
+      )}
+
+      {selectedBranch && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedBranchId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedBranch.name} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {isArabic ? selectedBranch.nameAr : selectedBranch.name}
+                </span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedBranch.code} • {selectedBranch.city}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full font-semibold"
+              onClick={() => {
+                setSelectedBranchId(null);
+                onNavigate('branches');
+              }}
+            >
+              {isArabic ? 'إدارة' : 'Manage'}
+            </Button>
+          }
+        >
+          <div className="space-y-5">
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'المدينة' : 'City'}>
+                {selectedBranch.city}
+              </DetailField>
+              <DetailField label={isArabic ? 'النطاق الجغرافي' : 'Geofence radius'}>
+                <span className="tabular-nums">{selectedBranch.geofenceRadiusMeters}m</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'المتواجدون اليوم' : 'On-site today'}>
+                <span className="tabular-nums">
+                  {selectedBranch.todayPunchesCount}/{selectedBranch.activeEmployeesCount} (
+                  {selectedBranch.activeEmployeesCount
+                    ? Math.min(
+                        100,
+                        Math.round(
+                          (selectedBranch.todayPunchesCount /
+                            selectedBranch.activeEmployeesCount) *
+                            100,
+                        ),
+                      )
+                    : 0}
+                  %)
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الموظفون النشطون' : 'Active employees'}>
+                <span className="tabular-nums">{selectedBranch.activeEmployeesCount}</span>
+              </DetailField>
+            </DetailFieldGrid>
+            {selectedBranch.address && (
+              <DetailField label={isArabic ? 'العنوان' : 'Address'}>
+                <p className="whitespace-pre-wrap break-words text-ink-secondary">
+                  {selectedBranch.address}
+                </p>
+              </DetailField>
+            )}
+            <DetailFieldGrid>
+              <DetailField label="Wi-Fi BSSIDs">
+                <span className="tabular-nums">{selectedBranch.wifiBssids.length}</span>
+              </DetailField>
+              <DetailField label="BLE beacons">
+                <span className="tabular-nums">{selectedBranch.bleBeacons.length}</span>
+              </DetailField>
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
+      )}
+
+      {selectedDept && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedDeptName(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedDept.department} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedDept.department}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedDept.count} {isArabic ? 'موظف' : 'staff'}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full font-semibold"
+              onClick={() => {
+                setSelectedDeptName(null);
+                onNavigate('payroll');
+              }}
+            >
+              {isArabic ? 'مسير الرواتب' : 'Payroll Hub'}
+            </Button>
+          }
+        >
+          <DetailFieldGrid>
+            <DetailField label={isArabic ? 'الراتب الأساسي' : 'Basic Salary'}>
+              <span className="tabular-nums">{selectedDept.basicSar.toLocaleString()} SAR</span>
+            </DetailField>
+            <DetailField label={isArabic ? 'بدل السكن والنقل' : 'Housing & Transport'}>
+              <span className="tabular-nums">
+                {selectedDept.allowancesSar.toLocaleString()} SAR
+              </span>
+            </DetailField>
+            <DetailField label={isArabic ? 'صافي الإيداع' : 'Net disbursed'}>
+              <span className="font-semibold tabular-nums">
+                {selectedDept.netSar.toLocaleString()} SAR
+              </span>
+            </DetailField>
+            <DetailField label={isArabic ? 'عدد الموظفين' : 'Headcount'}>
+              <span className="tabular-nums">{selectedDept.count}</span>
+            </DetailField>
+          </DetailFieldGrid>
+        </DetailDrawer>
+      )}
     </div>
   );
 };

@@ -8,9 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Eye,
   KeyRound,
-  MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
@@ -38,11 +36,12 @@ import {
 import { PageHeader } from './ui/PageHeader';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
-import { Badge, type BadgeTone } from './ui/Badge';
+import { Badge } from './ui/Badge';
 import { ModalShell } from './ui/ModalShell';
-import { DrawerShell } from './ui/DrawerShell';
 import { EmptyState, StateNotice } from './ui/StateNotice';
-import { DataTable } from './ui/DataTable';
+import { DataTable, compactTableClassName } from './ui/DataTable';
+import { Avatar } from './ui/Avatar';
+import { DetailDrawer } from './ui/DetailDrawer';
 import { inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -70,9 +69,6 @@ type TemporaryCredential = { name: string; password: string } | null;
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
-const ROW_ACTION_CLASS =
-  'min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50';
-
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
   isArabic,
   branches,
@@ -99,58 +95,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [pendingRowId, setPendingRowId] = useState<string | null>(null);
   const pendingRowRef = useRef(false);
+  const toast = useToast();
   const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
   const togglingTaskRef = useRef<string | null>(null);
-  const [openMenu, setOpenMenu] = useState<{
-    employee: AdminEmployee;
-    top: number;
-    left: number;
-    openUp: boolean;
-  } | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const toast = useToast();
-
-  useEffect(() => {
-    if (!openMenu) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setOpenMenu(null);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
-    };
-    const handleClose = () => setOpenMenu(null);
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', handleClose, true);
-    window.addEventListener('resize', handleClose);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', handleClose, true);
-      window.removeEventListener('resize', handleClose);
-    };
-  }, [openMenu]);
-
-  const toggleRowMenu = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>, employee: AdminEmployee) => {
-      event.stopPropagation();
-      const rect = event.currentTarget.getBoundingClientRect();
-      const menuWidth = 224;
-      const menuHeight = 308;
-      const openUp = rect.bottom + menuHeight + 12 > window.innerHeight;
-      const top = openUp
-        ? Math.max(8, rect.top - menuHeight - 6)
-        : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 6);
-      const rawLeft = isArabic ? rect.left : rect.right - menuWidth;
-      const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rawLeft));
-      setOpenMenu((prev) =>
-        prev?.employee.id === employee.id ? null : { employee, top, left, openUp },
-      );
-    },
-    [isArabic],
-  );
   const [temporaryPassword, setTemporaryPassword] = useState<TemporaryCredential>(null);
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [checklistTarget, setChecklistTarget] = useState<AdminEmployee | null>(null);
@@ -348,21 +295,28 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     setAddingChecklistTask(false);
   }, []);
 
-  const roleBadgeTone = (role: AdminEmployee['role']): BadgeTone =>
+  // Design A+C: one distinct soft colour per role/status (light + dark),
+  // shared by the compact table, mobile rows and the detail drawer.
+  const rolePillClass = (role: AdminEmployee['role']): string =>
     role === 'SUPER_ADMIN'
-      ? 'warning'
+      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
       : role === 'HR_ADMIN'
-        ? 'brand'
+        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
         : role === 'MANAGER'
-          ? 'info'
-          : 'neutral';
+          ? 'bg-teal-500/15 text-teal-800 dark:text-teal-300'
+          : 'bg-slate-500/15 text-slate-700 dark:text-slate-300';
 
-  const statusBadgeTone = (employee: AdminEmployee): BadgeTone =>
+  const statusPillClass = (employee: AdminEmployee): string =>
     employee.status === 'ACTIVE'
-      ? 'success'
+      ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
       : employee.status === 'REMOTE'
-        ? 'info'
-        : 'danger';
+        ? 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300'
+        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+
+  const remotePillClass = (employee: AdminEmployee): string =>
+    employee.isRemoteAllowed
+      ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+      : 'bg-stone-500/15 text-stone-700 dark:text-stone-300';
 
   const renderServerSortHeader = useCallback(
     (field: QueryState['sort'], label: string) => {
@@ -408,6 +362,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     [query.sort, query.direction],
   );
 
+  // Design A+C: compact dense table, no row action buttons — row
+  // click / Enter / Space opens the detail drawer, where every action
+  // (edit, employment change, checklist, reset, deactivate) lives.
   const employeeColumns = useMemo<ColumnDef<AdminEmployee>[]>(
     () => [
       {
@@ -418,12 +375,19 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         cell: ({ row }) => {
           const employee = row.original;
           return (
-            <div className="flex flex-col">
-              <span className="font-semibold text-ink-primary">{employee.name}</span>
-              <span className="text-xs text-ink-secondary tabular-nums">
-                {employee.employeeId} • {employee.email}
-              </span>
-              <span className="text-xs text-ink-muted">{employee.jobTitle}</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={employee.name} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {employee.name}
+                </span>
+                <span
+                  className="text-[11px] text-ink-muted tabular-nums truncate"
+                  title={`${employee.employeeId} · ${employee.email}`}
+                >
+                  {employee.employeeId} · {employee.email}
+                </span>
+              </div>
             </div>
           );
         },
@@ -434,9 +398,13 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: () => renderServerSortHeader('department', isArabic ? 'القسم' : 'Department'),
         meta: {
           label: isArabic ? 'القسم' : 'Department',
-          cellClassName: 'font-medium text-ink-secondary',
+          cellClassName: 'max-w-[180px] font-medium text-ink-secondary',
         },
-        cell: ({ row }) => row.original.department,
+        cell: ({ row }) => (
+          <span className="block truncate" title={row.original.department}>
+            {row.original.department}
+          </span>
+        ),
       },
       {
         id: 'branchName',
@@ -444,9 +412,13 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: () => (isArabic ? 'الفرع' : 'Branch'),
         meta: {
           label: isArabic ? 'الفرع' : 'Branch',
-          cellClassName: 'text-ink-secondary',
+          cellClassName: 'max-w-[180px] text-ink-secondary',
         },
-        cell: ({ row }) => row.original.branchName,
+        cell: ({ row }) => (
+          <span className="block truncate" title={row.original.branchName}>
+            {row.original.branchName}
+          </span>
+        ),
       },
       {
         id: 'role',
@@ -454,7 +426,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: () => (isArabic ? 'الصلاحية' : 'Role'),
         meta: { label: isArabic ? 'الصلاحية' : 'Role' },
         cell: ({ row }) => (
-          <Badge tone={roleBadgeTone(row.original.role)}>{row.original.role}</Badge>
+          <Badge className={`rounded-full font-semibold ${rolePillClass(row.original.role)}`}>
+            {row.original.role}
+          </Badge>
         ),
       },
       {
@@ -463,7 +437,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: () => renderServerSortHeader('status', isArabic ? 'الحالة' : 'Status'),
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
-          <Badge tone={statusBadgeTone(row.original)}>
+          <Badge className={`rounded-full font-semibold ${statusPillClass(row.original)}`}>
             {employeeStatusLabel(row.original, isArabic)}
           </Badge>
         ),
@@ -474,7 +448,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: () => (isArabic ? 'عن بُعد' : 'Remote'),
         meta: { label: isArabic ? 'عن بُعد' : 'Remote' },
         cell: ({ row }) => (
-          <Badge tone={row.original.isRemoteAllowed ? 'info' : 'neutral'}>
+          <Badge className={`rounded-full font-semibold ${remotePillClass(row.original)}`}>
             {row.original.isRemoteAllowed
               ? isArabic
                 ? 'مسموح'
@@ -486,48 +460,29 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         ),
       },
       {
-        id: 'actions',
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'إجراءات' : 'Actions'),
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'إجراءات' : 'Actions',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row, table }) => {
-          const employee = row.original;
-          const openMenuEmployeeId = (
-            table.options.meta as { openMenuEmployeeId?: string } | undefined
-          )?.openMenuEmployeeId;
-          const isOpen = openMenuEmployeeId === employee.id;
-          return (
-            <div
-              className="inline-flex items-center justify-end"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={(event) => toggleRowMenu(event, employee)}
-                aria-haspopup="menu"
-                aria-expanded={isOpen}
-                aria-label={
-                  isArabic ? `إجراءات ${employee.name}` : `Actions for ${employee.name}`
-                }
-                title={isArabic ? 'الإجراءات' : 'Actions'}
-                className={cn(
-                  ROW_ACTION_CLASS,
-                  isOpen && 'bg-surface-subtle text-ink-primary',
-                )}
-              >
-                <MoreVertical size={16} aria-hidden="true" />
-              </button>
-            </div>
-          );
-        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
-    [isArabic, renderServerSortHeader, toggleRowMenu],
+    // rolePillClass/statusPillClass/remotePillClass are pure per-render helpers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isArabic, renderServerSortHeader],
   );
 
   return (
@@ -679,10 +634,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       )}
 
       <Card className="p-4 sm:p-6">
-        {/* Mobile Responsive Employee Cards (< md) */}
+        {/* Mobile compact rows (< md): tap opens the detail drawer */}
         <div
           className={cn(
-            'md:hidden space-y-3 transition-opacity',
+            'md:hidden divide-y divide-line/80 transition-opacity',
             loading && rows.length > 0 && 'opacity-60',
           )}
         >
@@ -691,7 +646,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={`mobile-emp-skel-${index}`}
-                className="h-28 rounded-xl bg-surface-subtle motion-safe:animate-pulse"
+                className="h-14 rounded-xl bg-surface-subtle motion-safe:animate-pulse"
               />
             ))}
 
@@ -708,109 +663,52 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           )}
 
           {rows.map((employee) => (
-            <div
+            <button
               key={`mobile-emp-${employee.id}`}
-              className="p-4 rounded-xl bg-surface-subtle/60 border border-line space-y-3"
+              type="button"
+              onClick={() => {
+                setSelected(employee);
+                setDrawer('profile');
+              }}
+              aria-label={
+                isArabic
+                  ? `فتح تفاصيل الموظف ${employee.name}`
+                  : `Open employee details for ${employee.name}`
+              }
+              className={cn(
+                'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                drawer === 'profile' &&
+                  selected?.id === employee.id &&
+                  'bg-brand-50/70 dark:bg-brand-400/10',
+              )}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink-primary truncate">
+              <Avatar name={employee.name} size="md" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-ink-primary">
                     {employee.name}
-                  </p>
-                  <p className="text-xs text-ink-secondary truncate tabular-nums">
-                    {employee.employeeId} • {employee.email}
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    {employee.jobTitle} ({employee.department})
-                  </p>
-                </div>
-                <Badge tone={statusBadgeTone(employee)} className="flex-shrink-0">
-                  {employeeStatusLabel(employee, isArabic)}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone={roleBadgeTone(employee.role)}>{employee.role}</Badge>
-                  <span className="text-ink-muted">{employee.branchName}</span>
-                </div>
-              </div>
-
-              <div className="pt-2.5 border-t border-line flex flex-wrap items-center justify-end gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSelected(employee);
-                    setDrawer('edit');
-                  }}
-                >
-                  <Pencil size={13} aria-hidden="true" />
-                  <span>{isArabic ? 'تعديل' : 'Edit'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSelected(employee);
-                    setDrawer('change');
-                  }}
-                >
-                  <ArrowRightLeft size={13} aria-hidden="true" />
-                  <span>{isArabic ? 'التوظيف' : 'Change'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void openChecklist(employee)}
-                  aria-label={isArabic ? `قائمة مهام ${employee.name}` : `Checklist for ${employee.name}`}
-                >
-                  <ClipboardCheck size={13} aria-hidden="true" />
-                  <span>{isArabic ? 'المهام' : 'Checklist'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleResetPassword(employee)}
-                  loading={isMutating(employee)}
-                  disabled={pendingRowId !== null}
-                  aria-label={
-                    isArabic
-                      ? `إعادة تعيين كلمة مرور ${employee.name}`
-                      : `Reset password for ${employee.name}`
-                  }
-                  className="px-2.5"
-                >
-                  {!isMutating(employee) && <KeyRound size={14} aria-hidden="true" />}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void openStatusDialog(employee)}
-                  aria-label={
-                    employee.status === 'INACTIVE'
-                      ? isArabic
-                        ? `إعادة تنشيط ${employee.name}`
-                        : `Reactivate ${employee.name}`
-                      : isArabic
-                        ? `إلغاء تنشيط ${employee.name}`
-                        : `Deactivate ${employee.name}`
-                  }
-                  className={cn(
-                    'px-2.5',
-                    employee.status === 'INACTIVE'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300',
-                  )}
-                >
-                  {employee.status === 'INACTIVE' ? (
-                    <UserCheck size={14} aria-hidden="true" />
-                  ) : (
-                    <UserX size={14} aria-hidden="true" />
-                  )}
-                </Button>
-              </div>
-            </div>
+                  </span>
+                  <Badge
+                    className={`shrink-0 rounded-full font-semibold ${statusPillClass(employee)}`}
+                  >
+                    {employeeStatusLabel(employee, isArabic)}
+                  </Badge>
+                </span>
+                <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                  {employee.employeeId} · {employee.department} · {employee.branchName}
+                </span>
+                <span className="mt-1 block">
+                  <Badge className={`rounded-full font-semibold ${rolePillClass(employee.role)}`}>
+                    {employee.role}
+                  </Badge>
+                </span>
+              </span>
+              <ChevronRight
+                size={16}
+                aria-hidden="true"
+                className="shrink-0 text-ink-muted rtl:rotate-180"
+              />
+            </button>
           ))}
         </div>
 
@@ -823,13 +721,17 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           skeletonRows={5}
           enableColumnVisibility
           isArabic={isArabic}
-          tableMeta={{ openMenuEmployeeId: openMenu?.employee.id }}
           containerClassName="hidden md:block"
-          tableClassName="min-w-[680px]"
+          tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
           onRowClick={(employee) => {
             setSelected(employee);
             setDrawer('profile');
           }}
+          rowClassName={(employee) =>
+            drawer === 'profile' && selected?.id === employee.id
+              ? 'bg-brand-50/70 dark:bg-brand-400/10'
+              : ''
+          }
           emptyState={
             !error ? (
               <EmptyState
@@ -844,125 +746,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             ) : undefined
           }
         />
-
-        {openMenu && (
-          <div
-            ref={menuRef}
-            role="menu"
-            style={{ top: openMenu.top, left: openMenu.left }}
-            className={cn(
-              'fixed z-50 w-56 rounded-xl border border-line bg-surface-card p-1.5 shadow-elevated ring-1 ring-brand-navy/5 dark:ring-sky-400/10',
-              openMenu.openUp ? 'dropdown-menu-enter-up' : 'dropdown-menu-enter',
-            )}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-1 border-b border-line px-3 py-1.5 text-[11px] font-semibold text-ink-muted truncate">
-              {openMenu.employee.name}
-            </div>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                setSelected(target);
-                setDrawer('profile');
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
-            >
-              <Eye size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>{isArabic ? 'عرض الملف' : 'View profile'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                setSelected(target);
-                setDrawer('edit');
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
-            >
-              <Pencil size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>{isArabic ? 'تعديل الملف' : 'Edit profile'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                setSelected(target);
-                setDrawer('change');
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
-            >
-              <ArrowRightLeft size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>{isArabic ? 'تغيير التوظيف' : 'Employment change'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              title={isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}
-              disabled={isMutating(openMenu.employee)}
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                void handleResetPassword(target);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <KeyRound size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>{isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              title={isArabic ? 'قائمة المهام' : 'Onboarding / Offboarding Checklist'}
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                void openChecklist(target);
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400"
-            >
-              <ClipboardCheck size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>{isArabic ? 'قائمة المهام' : 'Onboarding / Offboarding'}</span>
-            </button>
-            <div className="my-1 border-t border-line" role="separator" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                const target = openMenu.employee;
-                setOpenMenu(null);
-                void openStatusDialog(target);
-              }}
-              className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:focus-visible:ring-brand-400',
-                openMenu.employee.status === 'INACTIVE'
-                  ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
-                  : 'text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10',
-              )}
-            >
-              {openMenu.employee.status === 'INACTIVE' ? (
-                <UserCheck size={14} className="shrink-0" aria-hidden="true" />
-              ) : (
-                <UserX size={14} className="shrink-0" aria-hidden="true" />
-              )}
-              <span>
-                {openMenu.employee.status === 'INACTIVE'
-                  ? isArabic
-                    ? 'إعادة التنشيط'
-                    : 'Reactivate'
-                  : isArabic
-                    ? 'إلغاء التنشيط'
-                    : 'Deactivate'}
-              </span>
-            </button>
-          </div>
-        )}
 
         <div className="mt-4 flex flex-col items-center justify-between gap-3 border-t border-line pt-4 text-xs text-ink-secondary sm:flex-row">
           <span className="tabular-nums">
@@ -1011,37 +794,106 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       )}
 
       {drawer === 'profile' && selected && (
-        <DrawerShell
+        <DetailDrawer
           open={true}
           onClose={closeOverlay}
-          widthClass="max-w-xl"
+          interactionSuspended={checklistTarget !== null || temporaryPassword !== null}
           closeLabel={isArabic ? 'إغلاق الملف' : 'Close profile'}
           title={
-            <span className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-brand-500" aria-hidden="true" />
-              <span>{selected.name}</span>
+            <span className="flex items-center gap-3">
+              <Avatar name={selected.name} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selected.name}</span>
+                <span className="block truncate text-xs font-medium text-ink-muted tabular-nums">
+                  {selected.jobTitle} · {selected.employeeId}
+                </span>
+              </span>
             </span>
           }
-          subtitle={`${selected.jobTitle} • ${selected.employeeId}`}
           footer={
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="outline" size="md" onClick={closeOverlay}>
-                {isArabic ? 'إغلاق' : 'Close'}
-              </Button>
-              <Button variant="primary" size="md" onClick={() => setDrawer('edit')}>
+            /* Design C: every former row/menu action, solid + prominent.
+               Handlers are exactly the ones the row menu / mobile card used. */
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1 min-w-[130px] font-semibold"
+                onClick={() => setDrawer('edit')}
+              >
                 <Pencil size={14} aria-hidden="true" />
                 {isArabic ? 'تعديل الملف' : 'Edit profile'}
+              </Button>
+              <Button
+                variant="navy"
+                size="md"
+                className="flex-1 min-w-[150px] font-semibold"
+                onClick={() => setDrawer('change')}
+              >
+                <ArrowRightLeft size={14} aria-hidden="true" />
+                {isArabic ? 'تغيير التوظيف' : 'Employment change'}
+              </Button>
+              <Button
+                variant="warning"
+                size="md"
+                className="flex-1 min-w-[130px] font-semibold"
+                title={isArabic ? 'قائمة المهام' : 'Onboarding / Offboarding Checklist'}
+                onClick={() => void openChecklist(selected)}
+              >
+                <ClipboardCheck size={14} aria-hidden="true" />
+                {isArabic ? 'قائمة المهام' : 'Checklist'}
+              </Button>
+              <Button
+                variant="warning"
+                size="md"
+                className="flex-1 min-w-[140px] font-semibold"
+                title={isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}
+                loading={isMutating(selected)}
+                disabled={pendingRowId !== null}
+                onClick={() => void handleResetPassword(selected)}
+              >
+                {!isMutating(selected) && <KeyRound size={14} aria-hidden="true" />}
+                {isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}
+              </Button>
+              <Button
+                variant={selected.status === 'INACTIVE' ? 'success' : 'danger'}
+                size="md"
+                className="flex-1 min-w-[130px] font-semibold"
+                aria-label={
+                  selected.status === 'INACTIVE'
+                    ? isArabic
+                      ? `إعادة تنشيط ${selected.name}`
+                      : `Reactivate ${selected.name}`
+                    : isArabic
+                      ? `إلغاء تنشيط ${selected.name}`
+                      : `Deactivate ${selected.name}`
+                }
+                onClick={() => void openStatusDialog(selected)}
+              >
+                {selected.status === 'INACTIVE' ? (
+                  <UserCheck size={14} aria-hidden="true" />
+                ) : (
+                  <UserX size={14} aria-hidden="true" />
+                )}
+                {selected.status === 'INACTIVE'
+                  ? isArabic
+                    ? 'إعادة التنشيط'
+                    : 'Reactivate'
+                  : isArabic
+                    ? 'إلغاء التنشيط'
+                    : 'Deactivate'}
               </Button>
             </div>
           }
         >
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={roleBadgeTone(selected.role)}>{selected.role}</Badge>
-              <Badge tone={statusBadgeTone(selected)}>
+              <Badge className={`rounded-full font-semibold ${rolePillClass(selected.role)}`}>
+                {selected.role}
+              </Badge>
+              <Badge className={`rounded-full font-semibold ${statusPillClass(selected)}`}>
                 {employeeStatusLabel(selected, isArabic)}
               </Badge>
-              <Badge tone={selected.isRemoteAllowed ? 'info' : 'neutral'}>
+              <Badge className={`rounded-full font-semibold ${remotePillClass(selected)}`}>
                 {selected.isRemoteAllowed
                   ? isArabic
                     ? 'العمل عن بُعد مسموح'
@@ -1145,7 +997,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               </section>
             ))}
           </div>
-        </DrawerShell>
+        </DetailDrawer>
       )}
 
       {drawer === 'edit' && selected && (

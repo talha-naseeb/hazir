@@ -1,13 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Check, FileCheck2, Receipt, X } from 'lucide-react';
+import { Check, ChevronRight, FileCheck2, Paperclip, Receipt, X } from 'lucide-react';
 import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
-import { Badge, BadgeTone } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { safeExternalHref } from '../../utils/safeUrl';
+import { formatCompactDate } from '../../utils/compactDate';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
-import { DataTable, DataTableColumnHeader } from '../ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
+import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { EmptyState } from '../ui/StateNotice';
+import { cn } from '../ui/cn';
 
 interface ClaimsAndVaultSectionProps {
   isArabic: boolean;
@@ -19,11 +23,72 @@ interface ClaimsAndVaultSectionProps {
   onVerifyDocument: (docId: string, status: 'VERIFIED' | 'REJECTED') => Promise<void>;
 }
 
-function statusBadgeTone(status: string): BadgeTone {
-  if (status === 'APPROVED' || status === 'VERIFIED') return 'success';
-  if (status === 'REJECTED') return 'danger';
-  if (status.includes('PENDING')) return 'warning';
-  return 'neutral';
+/**
+ * Design A+C: compact dense tables (inline identity, distinct-colour
+ * category/type/status pills, compact money/dates, 1-line truncation,
+ * chevron, no action buttons in rows). Row click / Enter / Space opens
+ * a DetailDrawer with the full record and the prominent solid actions
+ * in its footer. Handlers and their busy/disabled rules are unchanged.
+ */
+const CATEGORY_PILL_CLASSES: Record<string, string> = {
+  MEDICAL: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  INSURANCE: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  PETROL: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  WIFI: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+};
+
+const DOCUMENT_TYPE_PILL_CLASSES: Record<string, string> = {
+  NATIONAL_ID_IQAMA: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  PASSPORT: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+  MEDICAL_INSURANCE: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  EMPLOYMENT_CONTRACT: 'bg-teal-500/15 text-teal-800 dark:text-teal-300',
+};
+
+const STATUS_PILL_CLASSES: Record<string, string> = {
+  PENDING_MANAGER: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  PENDING_HR: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  PENDING_VERIFICATION: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  APPROVED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  VERIFIED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  REJECTED: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  CANCELLED: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+  EXPIRED: 'bg-red-500/15 text-red-700 dark:text-red-300',
+};
+
+const NEUTRAL_PILL_CLASSES = 'bg-surface-subtle text-ink-secondary';
+
+const Pill: React.FC<{ className?: string; children: React.ReactNode }> = ({
+  className,
+  children,
+}) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+      className ?? NEUTRAL_PILL_CLASSES,
+    )}
+  >
+    {children}
+  </span>
+);
+
+function formatMoneySar(value: number): string {
+  return `${value.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} SAR`;
+}
+
+function employeeName(record: AdminClaimRecord | AdminDocumentRecord): string {
+  return record.employee?.fullName || record.userId;
+}
+
+function employeeSubline(
+  record: AdminClaimRecord | AdminDocumentRecord,
+): string {
+  const parts = [record.employee?.employeeId, record.employee?.department].filter(
+    Boolean,
+  );
+  return parts.length > 0 ? parts.join(' · ') : record.userId;
 }
 
 export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
@@ -35,6 +100,15 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
   onSendExpiryReminders,
   onVerifyDocument,
 }) => {
+  const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const selectedClaim = selectedClaimId
+    ? (claims.find((claim) => claim.id === selectedClaimId) ?? null)
+    : null;
+  const selectedDocument = selectedDocumentId
+    ? (documents.find((doc) => doc.id === selectedDocumentId) ?? null)
+    : null;
+
   const claimColumns = useMemo<ColumnDef<AdminClaimRecord>[]>(
     () => [
       {
@@ -46,11 +120,20 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             title={isArabic ? 'الموظف' : 'Employee'}
           />
         ),
-        meta: {
-          label: isArabic ? 'الموظف' : 'Employee',
-          cellClassName: 'font-semibold text-ink-primary text-xs',
-        },
-        cell: ({ row }) => row.original.employee?.fullName || row.original.userId,
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar name={employeeName(row.original)} size="md" />
+            <div className="flex flex-col min-w-0">
+              <span className="font-semibold text-ink-primary truncate">
+                {employeeName(row.original)}
+              </span>
+              <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                {employeeSubline(row.original)}
+              </span>
+            </div>
+          </div>
+        ),
       },
       {
         accessorKey: 'category',
@@ -60,11 +143,19 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             title={isArabic ? 'الفئة' : 'Category'}
           />
         ),
-        meta: {
-          label: isArabic ? 'الفئة' : 'Category',
-          cellClassName: 'font-bold text-brand-600 dark:text-brand-400 text-xs',
-        },
-        cell: ({ row }) => row.original.category,
+        meta: { label: isArabic ? 'الفئة' : 'Category' },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1.5 flex-nowrap">
+            <Pill className={CATEGORY_PILL_CLASSES[row.original.category]}>
+              {row.original.category}
+            </Pill>
+            {row.original.isPrivateMedical && (
+              <Badge tone="brand" className="rounded-full">
+                {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
+              </Badge>
+            )}
+          </div>
+        ),
       },
       {
         accessorKey: 'period',
@@ -73,54 +164,26 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: {
           label: isArabic ? 'الفترة' : 'Period',
-          cellClassName: 'font-mono tabular-nums text-ink-secondary text-xs',
+          cellClassName: 'font-mono tabular-nums text-ink-secondary whitespace-nowrap',
         },
         cell: ({ row }) => row.original.period,
       },
       {
         accessorKey: 'amountSar',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={isArabic ? 'المبلغ' : 'Amount'} />
+          <DataTableColumnHeader
+            column={column}
+            align="end"
+            title={isArabic ? 'المبلغ' : 'Amount'}
+          />
         ),
         meta: {
           label: isArabic ? 'المبلغ' : 'Amount',
-          cellClassName: 'font-mono font-bold tabular-nums text-ink-primary text-xs',
+          headerClassName: 'text-end',
+          cellClassName:
+            'font-mono font-bold tabular-nums text-ink-primary text-end whitespace-nowrap',
         },
-        cell: ({ row }) => `${row.original.amountSar.toFixed(2)} SAR`,
-      },
-      {
-        id: 'receipt',
-        enableSorting: false,
-        header: () => (isArabic ? 'الخصوصية / الإيصال' : 'Privacy / Receipt'),
-        meta: { label: isArabic ? 'الخصوصية / الإيصال' : 'Privacy / Receipt' },
-        cell: ({ row }) => {
-          const claim = row.original;
-          return (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {claim.isPrivateMedical && (
-                <Badge tone="brand">
-                  {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
-                </Badge>
-              )}
-              {(() => {
-                const href = safeExternalHref(claim.receiptUrl);
-                const label = claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt');
-                return href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sky-700 dark:text-sky-300 underline font-semibold"
-                  >
-                    {label}
-                  </a>
-                ) : (
-                  <span className="text-ink-muted">{label}</span>
-                );
-              })()}
-            </div>
-          );
-        },
+        cell: ({ row }) => formatMoneySar(row.original.amountSar),
       },
       {
         accessorKey: 'status',
@@ -129,52 +192,47 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
-          <Badge tone={statusBadgeTone(row.original.status)}>{row.original.status}</Badge>
+          <Pill className={STATUS_PILL_CLASSES[row.original.status]}>
+            {row.original.status}
+          </Pill>
         ),
       },
       {
-        id: 'actions',
+        id: 'details',
+        enableSorting: false,
+        header: () => (isArabic ? 'التفاصيل' : 'Details'),
+        meta: {
+          label: isArabic ? 'التفاصيل' : 'Details',
+          cellClassName: 'max-w-[240px]',
+        },
+        cell: ({ row }) => (
+          <p className="truncate text-ink-secondary" title={row.original.description}>
+            {row.original.description}
+          </p>
+        ),
+      },
+      {
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'الإجراءات' : 'Actions'),
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'الإجراءات' : 'Actions',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row }) => {
-          const claim = row.original;
-          const isPending =
-            claim.status === 'PENDING_MANAGER' || claim.status === 'PENDING_HR';
-          if (!isPending) return null;
-          return (
-            <div className="inline-flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="success-soft"
-                loading={busyKey === `claim:${claim.id}:APPROVED`}
-                disabled={busyKey !== null}
-                onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
-              >
-                <Check size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'اعتماد' : 'Approve'}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger-soft"
-                loading={busyKey === `claim:${claim.id}:REJECTED`}
-                disabled={busyKey !== null}
-                onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
-              >
-                <X size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'رفض' : 'Reject'}
-              </Button>
-            </div>
-          );
-        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
-    [busyKey, isArabic, onDecideClaim],
+    [isArabic],
   );
 
   const documentColumns = useMemo<ColumnDef<AdminDocumentRecord>[]>(
@@ -188,11 +246,20 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             title={isArabic ? 'الموظف' : 'Employee'}
           />
         ),
-        meta: {
-          label: isArabic ? 'الموظف' : 'Employee',
-          cellClassName: 'font-semibold text-ink-primary text-xs',
-        },
-        cell: ({ row }) => row.original.employee?.fullName || row.original.userId,
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar name={employeeName(row.original)} size="md" />
+            <div className="flex flex-col min-w-0">
+              <span className="font-semibold text-ink-primary truncate">
+                {employeeName(row.original)}
+              </span>
+              <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                {employeeSubline(row.original)}
+              </span>
+            </div>
+          </div>
+        ),
       },
       {
         accessorKey: 'documentType',
@@ -202,11 +269,12 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             title={isArabic ? 'نوع المستند' : 'Document Type'}
           />
         ),
-        meta: {
-          label: isArabic ? 'نوع المستند' : 'Document Type',
-          cellClassName: 'font-mono font-bold text-ink-secondary text-xs',
-        },
-        cell: ({ row }) => row.original.documentType,
+        meta: { label: isArabic ? 'نوع المستند' : 'Document Type' },
+        cell: ({ row }) => (
+          <Pill className={DOCUMENT_TYPE_PILL_CLASSES[row.original.documentType]}>
+            {row.original.documentType}
+          </Pill>
+        ),
       },
       {
         accessorKey: 'title',
@@ -218,31 +286,26 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: {
           label: isArabic ? 'العنوان / الرقم' : 'Title / Number',
-          cellClassName: 'text-xs',
+          cellClassName: 'max-w-[260px]',
         },
-        cell: ({ row }) => {
-          const doc = row.original;
-          return (
-            <>
-              {(() => {
-                const href = safeExternalHref(doc.fileUrl);
-                return href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-sky-700 dark:text-sky-300 underline"
-                  >
-                    {doc.title}
-                  </a>
-                ) : (
-                  <span className="font-semibold text-ink-primary">{doc.title}</span>
-                );
-              })()}
-              {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
-            </>
-          );
-        },
+        cell: ({ row }) => (
+          <p
+            className="truncate font-semibold text-ink-primary"
+            title={
+              row.original.documentNumber
+                ? `${row.original.title} (${row.original.documentNumber})`
+                : row.original.title
+            }
+          >
+            {row.original.title}
+            {row.original.documentNumber ? (
+              <span className="font-normal text-ink-muted tabular-nums">
+                {' '}
+                ({row.original.documentNumber})
+              </span>
+            ) : null}
+          </p>
+        ),
       },
       {
         accessorKey: 'expiryDateIso',
@@ -254,21 +317,28 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: {
           label: isArabic ? 'تاريخ الانتهاء' : 'Expiry Date',
-          cellClassName: 'font-mono tabular-nums text-ink-secondary text-xs',
+          cellClassName: 'tabular-nums text-ink-secondary whitespace-nowrap',
         },
         cell: ({ row }) => {
           const doc = row.original;
           return (
-            <>
-              <span>{doc.expiryDateIso || '—'}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span>
+                {doc.expiryDateIso ? formatCompactDate(doc.expiryDateIso, isArabic) : '—'}
+              </span>
               {doc.isExpiringSoon && (
-                <Badge tone="warning" className="ms-1.5">
+                <Badge tone="warning" className="rounded-full">
                   {isArabic
                     ? `متبقي ${doc.daysUntilExpiry} يوم`
                     : `${doc.daysUntilExpiry}d left`}
                 </Badge>
               )}
-            </>
+              {doc.isExpired && (
+                <Pill className={STATUS_PILL_CLASSES.EXPIRED}>
+                  {isArabic ? 'منتهي' : 'EXPIRED'}
+                </Pill>
+              )}
+            </span>
           );
         },
       },
@@ -279,50 +349,33 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         ),
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
-          <Badge tone={statusBadgeTone(row.original.status)}>{row.original.status}</Badge>
+          <Pill className={STATUS_PILL_CLASSES[row.original.status]}>
+            {row.original.status}
+          </Pill>
         ),
       },
       {
-        id: 'verify',
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'التوثيق' : 'Verify'),
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'التوثيق' : 'Verify',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row }) => {
-          const doc = row.original;
-          if (doc.status !== 'PENDING_VERIFICATION') return null;
-          return (
-            <div className="inline-flex items-center justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="success-soft"
-                loading={busyKey === `doc:${doc.id}:VERIFIED`}
-                disabled={busyKey !== null}
-                onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
-              >
-                <Check size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'توثيق' : 'Verify'}
-              </Button>
-              <Button
-                size="sm"
-                variant="danger-soft"
-                loading={busyKey === `doc:${doc.id}:REJECTED`}
-                disabled={busyKey !== null}
-                onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
-              >
-                <X size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'رفض' : 'Reject'}
-              </Button>
-            </div>
-          );
-        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
-    [busyKey, isArabic, onVerifyDocument],
+    [isArabic],
   );
 
   return (
@@ -359,95 +412,71 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             />
           ) : (
             <>
-              {/* Mobile Cards (< md) */}
-              <div className="md:hidden space-y-3">
-                {claims.map((claim) => {
-                  const isPending =
-                    claim.status === 'PENDING_MANAGER' || claim.status === 'PENDING_HR';
-                  return (
-                    <div
-                      key={`mobile-claim-${claim.id}`}
-                      className="rounded-xl border border-line bg-surface-subtle/60 p-4 space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-ink-primary truncate">
-                            {claim.employee?.fullName || claim.userId}
-                          </p>
-                          <p className="text-xs font-semibold text-brand-600 dark:text-brand-400">
-                            {claim.category} · <span className="font-mono tabular-nums">{claim.period}</span>
-                          </p>
-                        </div>
-                        <Badge tone={statusBadgeTone(claim.status)}>{claim.status}</Badge>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-line text-xs">
-                        <span className="font-mono font-bold text-ink-primary tabular-nums">
-                          {claim.amountSar.toFixed(2)} SAR
+              {/* Mobile compact rows (< md): tap opens the detail drawer */}
+              <div className="md:hidden divide-y divide-line/80">
+                {claims.map((claim) => (
+                  <button
+                    key={`mobile-claim-${claim.id}`}
+                    type="button"
+                    onClick={() => setSelectedClaimId(claim.id)}
+                    aria-label={
+                      isArabic
+                        ? `فتح تفاصيل مطالبة ${employeeName(claim)}`
+                        : `Open claim details for ${employeeName(claim)}`
+                    }
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedClaimId === claim.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
+                  >
+                    <Avatar name={employeeName(claim)} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {employeeName(claim)}
                         </span>
-                        <div className="flex items-center gap-2">
-                          {claim.isPrivateMedical && (
-                            <Badge tone="brand">
-                              {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
-                            </Badge>
-                          )}
-                          {(() => {
-                            const href = safeExternalHref(claim.receiptUrl);
-                            const label =
-                              claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt');
-                            return href ? (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-sky-700 dark:text-sky-300 underline font-semibold"
-                              >
-                                {label}
-                              </a>
-                            ) : (
-                              <span className="text-ink-muted">{label}</span>
-                            );
-                          })()}
-                        </div>
-                      </div>
-
-                      {isPending && (
-                        <div className="flex items-center justify-end gap-2 pt-1">
-                          <Button
-                            size="sm"
-                            variant="success-soft"
-                            loading={busyKey === `claim:${claim.id}:APPROVED`}
-                            disabled={busyKey !== null}
-                            onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
-                          >
-                            <Check size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'اعتماد' : 'Approve'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger-soft"
-                            loading={busyKey === `claim:${claim.id}:REJECTED`}
-                            disabled={busyKey !== null}
-                            onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
-                          >
-                            <X size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'رفض' : 'Reject'}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        <Pill className={cn('shrink-0', CATEGORY_PILL_CLASSES[claim.category])}>
+                          {claim.category}
+                        </Pill>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {employeeSubline(claim)} · {claim.period} ·{' '}
+                        {formatMoneySar(claim.amountSar)}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Pill className={STATUS_PILL_CLASSES[claim.status]}>
+                          {claim.status}
+                        </Pill>
+                        {claim.isPrivateMedical && (
+                          <Badge tone="brand" className="rounded-full">
+                            {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
+                          </Badge>
+                        )}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
+                ))}
               </div>
 
-              {/* Desktop Table (>= md) */}
+              {/* Desktop Structured Table (md+) */}
               <DataTable
                 columns={claimColumns}
                 data={claims}
                 getRowId={(claim) => claim.id}
-                bordered
+                enableColumnVisibility
+                pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                onRowClick={(claim) => setSelectedClaimId(claim.id)}
+                rowClassName={(claim) =>
+                  selectedClaimId === claim.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
+                }
               />
             </>
           )}
@@ -492,95 +521,373 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             />
           ) : (
             <>
-              {/* Mobile Cards (< md) */}
-              <div className="md:hidden space-y-3">
+              {/* Mobile compact rows (< md): tap opens the detail drawer */}
+              <div className="md:hidden divide-y divide-line/80">
                 {documents.map((doc) => (
-                  <div
+                  <button
                     key={`mobile-doc-${doc.id}`}
-                    className="rounded-xl border border-line bg-surface-subtle/60 p-4 space-y-2.5"
+                    type="button"
+                    onClick={() => setSelectedDocumentId(doc.id)}
+                    aria-label={
+                      isArabic
+                        ? `فتح تفاصيل مستند ${employeeName(doc)}`
+                        : `Open document details for ${employeeName(doc)}`
+                    }
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedDocumentId === doc.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-ink-primary truncate">
-                          {doc.employee?.fullName || doc.userId}
-                        </p>
-                        <p className="text-xs font-mono font-semibold text-ink-secondary">
+                    <Avatar name={employeeName(doc)} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {employeeName(doc)}
+                        </span>
+                        <Pill
+                          className={cn(
+                            'shrink-0',
+                            DOCUMENT_TYPE_PILL_CLASSES[doc.documentType],
+                          )}
+                        >
                           {doc.documentType}
-                        </p>
-                      </div>
-                      <Badge tone={statusBadgeTone(doc.status)}>{doc.status}</Badge>
-                    </div>
-
-                    <div className="text-xs space-y-1">
-                      <div>
-                        {(() => {
-                          const href = safeExternalHref(doc.fileUrl);
-                          return href ? (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-semibold text-sky-700 dark:text-sky-300 underline"
-                            >
-                              {doc.title}
-                            </a>
-                          ) : (
-                            <span className="font-semibold text-ink-primary">{doc.title}</span>
-                          );
-                        })()}
-                        {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
-                      </div>
-                      <div className="flex items-center gap-2 font-mono tabular-nums text-ink-secondary">
-                        <span>{doc.expiryDateIso || '—'}</span>
+                        </Pill>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {doc.title}
+                        {doc.expiryDateIso
+                          ? ` · ${formatCompactDate(doc.expiryDateIso, isArabic)}`
+                          : ''}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Pill className={STATUS_PILL_CLASSES[doc.status]}>{doc.status}</Pill>
                         {doc.isExpiringSoon && (
-                          <Badge tone="warning">
-                            {isArabic ? `متبقي ${doc.daysUntilExpiry} يوم` : `${doc.daysUntilExpiry}d left`}
+                          <Badge tone="warning" className="rounded-full">
+                            {isArabic
+                              ? `متبقي ${doc.daysUntilExpiry} يوم`
+                              : `${doc.daysUntilExpiry}d left`}
                           </Badge>
                         )}
-                      </div>
-                    </div>
-
-                    {doc.status === 'PENDING_VERIFICATION' && (
-                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-line">
-                        <Button
-                          size="sm"
-                          variant="success-soft"
-                          loading={busyKey === `doc:${doc.id}:VERIFIED`}
-                          disabled={busyKey !== null}
-                          onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
-                        >
-                          <Check size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'توثيق' : 'Verify'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger-soft"
-                          loading={busyKey === `doc:${doc.id}:REJECTED`}
-                          disabled={busyKey !== null}
-                          onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
-                        >
-                          <X size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'رفض' : 'Reject'}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
                 ))}
               </div>
 
-              {/* Desktop Table (>= md) */}
+              {/* Desktop Structured Table (md+) */}
               <DataTable
                 columns={documentColumns}
                 data={documents}
                 getRowId={(doc) => doc.id}
-                bordered
+                enableColumnVisibility
+                pageSize={15}
                 isArabic={isArabic}
                 containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                onRowClick={(doc) => setSelectedDocumentId(doc.id)}
+                rowClassName={(doc) =>
+                  selectedDocumentId === doc.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
+                }
               />
             </>
           )}
         </CardContent>
       </Card>
+
+      {/* Claim detail drawer (Design C): full details + solid actions */}
+      {selectedClaim && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedClaimId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={employeeName(selectedClaim)} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{employeeName(selectedClaim)}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {employeeSubline(selectedClaim)}
+                  {selectedClaim.employee?.jobTitle
+                    ? ` · ${selectedClaim.employee.jobTitle}`
+                    : ''}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            selectedClaim.status === 'PENDING_MANAGER' ||
+            selectedClaim.status === 'PENDING_HR' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="success"
+                  size="md"
+                  className="flex-1 min-w-[120px] font-semibold"
+                  loading={busyKey === `claim:${selectedClaim.id}:APPROVED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void onDecideClaim(selectedClaim.id, 'APPROVED')}
+                >
+                  <Check size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'اعتماد' : 'Approve'}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  className="flex-1 min-w-[110px] font-semibold"
+                  loading={busyKey === `claim:${selectedClaim.id}:REJECTED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void onDecideClaim(selectedClaim.id, 'REJECTED')}
+                >
+                  <X size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'رفض' : 'Reject'}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={CATEGORY_PILL_CLASSES[selectedClaim.category]}>
+                {selectedClaim.category}
+              </Pill>
+              <Pill className={STATUS_PILL_CLASSES[selectedClaim.status]}>
+                {selectedClaim.status}
+              </Pill>
+              {selectedClaim.isPrivateMedical && (
+                <Badge tone="brand" className="rounded-full">
+                  {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
+                </Badge>
+              )}
+              {selectedClaim.exceedsCap && (
+                <Badge tone="warning" className="rounded-full">
+                  {isArabic ? 'يتجاوز الحد' : 'Exceeds cap'}
+                </Badge>
+              )}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'المبلغ' : 'Amount'}>
+                <span className="font-bold tabular-nums">
+                  {formatMoneySar(selectedClaim.amountSar)}
+                </span>
+                {selectedClaim.currency && selectedClaim.currency !== 'SAR' ? (
+                  <span className="text-ink-secondary"> · {selectedClaim.currency}</span>
+                ) : null}
+              </DetailField>
+              <DetailField label={isArabic ? 'الفترة' : 'Period'}>
+                <span className="tabular-nums">{selectedClaim.period}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'المرحلة' : 'Stage'}>
+                {selectedClaim.stage}
+                {selectedClaim.routedDirectlyToHr
+                  ? isArabic
+                    ? ' · تحويل مباشر للموارد البشرية'
+                    : ' · Direct to HR'
+                  : ''}
+              </DetailField>
+              <DetailField label={isArabic ? 'تاريخ التقديم' : 'Submitted'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedClaim.createdAt, isArabic)}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            {selectedClaim.description && (
+              <DetailField label={isArabic ? 'الوصف' : 'Description'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedClaim.description}
+                </p>
+              </DetailField>
+            )}
+
+            <DetailField label={isArabic ? 'الإيصال' : 'Receipt'}>
+              {(() => {
+                const href = safeExternalHref(selectedClaim.receiptUrl);
+                const label =
+                  selectedClaim.receiptFileName ||
+                  (isArabic ? 'عرض الإيصال' : 'View Receipt');
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  >
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span className="break-all">{label}</span>
+                  </a>
+                ) : (
+                  <span className="text-ink-muted">{label}</span>
+                );
+              })()}
+            </DetailField>
+
+            {selectedClaim.managerComments?.trim() && (
+              <DetailField label={isArabic ? 'ملاحظات المدير' : 'Manager note'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedClaim.managerComments}
+                </p>
+              </DetailField>
+            )}
+            {selectedClaim.hrComments?.trim() && (
+              <DetailField label={isArabic ? 'ملاحظات الموارد البشرية' : 'HR note'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedClaim.hrComments}
+                </p>
+              </DetailField>
+            )}
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Document detail drawer (Design C): full details + solid actions */}
+      {selectedDocument && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedDocumentId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={employeeName(selectedDocument)} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{employeeName(selectedDocument)}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {employeeSubline(selectedDocument)}
+                  {selectedDocument.employee?.jobTitle
+                    ? ` · ${selectedDocument.employee.jobTitle}`
+                    : ''}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            selectedDocument.status === 'PENDING_VERIFICATION' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="success"
+                  size="md"
+                  className="flex-1 min-w-[120px] font-semibold"
+                  loading={busyKey === `doc:${selectedDocument.id}:VERIFIED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void onVerifyDocument(selectedDocument.id, 'VERIFIED')}
+                >
+                  <Check size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'توثيق' : 'Verify'}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  className="flex-1 min-w-[110px] font-semibold"
+                  loading={busyKey === `doc:${selectedDocument.id}:REJECTED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void onVerifyDocument(selectedDocument.id, 'REJECTED')}
+                >
+                  <X size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'رفض' : 'Reject'}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={DOCUMENT_TYPE_PILL_CLASSES[selectedDocument.documentType]}>
+                {selectedDocument.documentType}
+              </Pill>
+              <Pill className={STATUS_PILL_CLASSES[selectedDocument.status]}>
+                {selectedDocument.status}
+              </Pill>
+              {selectedDocument.isExpiringSoon && (
+                <Badge tone="warning" className="rounded-full">
+                  {isArabic
+                    ? `متبقي ${selectedDocument.daysUntilExpiry} يوم`
+                    : `${selectedDocument.daysUntilExpiry}d left`}
+                </Badge>
+              )}
+              {selectedDocument.isExpired && (
+                <Pill className={STATUS_PILL_CLASSES.EXPIRED}>
+                  {isArabic ? 'منتهي' : 'EXPIRED'}
+                </Pill>
+              )}
+            </div>
+
+            <DetailField label={isArabic ? 'العنوان' : 'Title'}>
+              <p className="font-semibold">{selectedDocument.title}</p>
+            </DetailField>
+
+            <DetailFieldGrid>
+              {selectedDocument.documentNumber && (
+                <DetailField label={isArabic ? 'رقم المستند' : 'Document number'}>
+                  <span className="tabular-nums">{selectedDocument.documentNumber}</span>
+                </DetailField>
+              )}
+              <DetailField label={isArabic ? 'تاريخ الانتهاء' : 'Expiry date'}>
+                <span className="tabular-nums">
+                  {selectedDocument.expiryDateIso
+                    ? formatCompactDate(selectedDocument.expiryDateIso, isArabic)
+                    : '—'}
+                </span>
+                {selectedDocument.daysUntilExpiry !== null &&
+                selectedDocument.daysUntilExpiry !== undefined ? (
+                  <span className="text-ink-secondary tabular-nums">
+                    {' · '}
+                    {isArabic
+                      ? `متبقي ${selectedDocument.daysUntilExpiry} يوم`
+                      : `${selectedDocument.daysUntilExpiry}d left`}
+                  </span>
+                ) : null}
+              </DetailField>
+              {selectedDocument.issuedDateIso && (
+                <DetailField label={isArabic ? 'تاريخ الإصدار' : 'Issued'}>
+                  <span className="tabular-nums">
+                    {formatCompactDate(selectedDocument.issuedDateIso, isArabic)}
+                  </span>
+                </DetailField>
+              )}
+              <DetailField label={isArabic ? 'تاريخ الرفع' : 'Uploaded'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedDocument.createdAt, isArabic)}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            <DetailField label={isArabic ? 'الملف' : 'File'}>
+              {(() => {
+                const href = safeExternalHref(selectedDocument.fileUrl);
+                const label =
+                  selectedDocument.fileName ||
+                  selectedDocument.title ||
+                  (isArabic ? 'عرض المستند' : 'View document');
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  >
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span className="break-all">{label}</span>
+                  </a>
+                ) : (
+                  <span className="text-ink-muted">{label}</span>
+                );
+              })()}
+            </DetailField>
+
+            {selectedDocument.verificationNote?.trim() && (
+              <DetailField label={isArabic ? 'ملاحظة التوثيق' : 'Verification note'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedDocument.verificationNote}
+                </p>
+              </DetailField>
+            )}
+          </div>
+        </DetailDrawer>
+      )}
     </div>
   );
 };

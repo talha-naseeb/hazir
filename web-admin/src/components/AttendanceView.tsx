@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   Laptop,
   RefreshCw,
+  ChevronRight,
+  X,
 } from 'lucide-react';
 import { AdminBranch, LivePunchLog } from '../data/mockAdminData';
 import {
@@ -32,10 +34,12 @@ import { PageHeader } from './ui/PageHeader';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { ModalShell } from './ui/ModalShell';
 import { EmptyState } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { Avatar } from './ui/Avatar';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
 import { FormField, inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -73,6 +77,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [remoteRequests, setRemoteRequests] = useState<RemoteWorkRequestItem[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  // Design A+C: row click opens the detail drawer; actions live inside it.
+  const [selectedExceptionId, setSelectedExceptionId] = useState<string | null>(null);
+  const [selectedRemoteId, setSelectedRemoteId] = useState<string | null>(null);
   const busyKeyRef = useRef<string | null>(null);
   // Phase D (finding F2): action outcomes float as toasts, matching the rest
   // of the panel, instead of a single inline banner. The setter keeps its old
@@ -214,27 +221,49 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const openExceptionsCount = exceptions.filter((e) => e.status === 'OPEN').length;
   const pendingRemoteCount = remoteRequests.filter((r) => r.status === 'PENDING').length;
 
+  // Join only non-empty parts so an empty jobTitle/department never leaves
+  // a dangling separator (e.g. "DLG-010 ·").
+  const joinMeta = (...parts: Array<string | null | undefined>) =>
+    parts
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(' · ');
+
+  // Humanize a raw SCREAMING_SNAKE enum for display; the raw value stays
+  // available via the pill title where one is set.
+  const humanizeEnum = (value: string) => {
+    const words = value.trim().toLowerCase().replace(/_/g, ' ');
+    return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
+  };
+
   const renderPunchStatusBadge = (log: LivePunchLog) => {
+    const label = isArabic
+      ? log.status === 'VERIFIED'
+        ? 'موثقة'
+        : log.status === 'REJECTED'
+          ? 'مرفوضة'
+          : 'مُبلغة'
+      : humanizeEnum(log.status);
     if (log.status === 'VERIFIED') {
       return (
-        <Badge tone="success" className="gap-1">
+        <Badge tone="success" className="gap-1 rounded-full">
           <ShieldCheck size={12} aria-hidden="true" />
-          <span>{log.status}</span>
+          <span>{label}</span>
         </Badge>
       );
     }
     if (log.status === 'REJECTED') {
       return (
-        <Badge tone="danger" className="gap-1">
+        <Badge tone="danger" className="gap-1 rounded-full">
           <XCircle size={12} aria-hidden="true" />
-          <span>{log.status}</span>
+          <span>{label}</span>
         </Badge>
       );
     }
     return (
-      <Badge tone="warning" className="gap-1">
+      <Badge tone="warning" className="gap-1 rounded-full">
         <ShieldAlert size={12} aria-hidden="true" />
-        <span>{log.status}</span>
+        <span>{label}</span>
       </Badge>
     );
   };
@@ -243,10 +272,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     NonNullable<LivePunchLog['attestationStatus']>,
     { tone: 'success' | 'neutral' | 'danger' | 'warning'; label: string; labelAr: string }
   > = {
-    VERIFIED: { tone: 'success', label: 'DEVICE SIGNED', labelAr: 'موقعة بجهاز' },
-    UNATTESTED: { tone: 'neutral', label: 'UNATTESTED', labelAr: 'غير موثقة' },
-    FAILED: { tone: 'danger', label: 'BAD SIGNATURE', labelAr: 'توقيع غير صالح' },
-    REPLAYED: { tone: 'warning', label: 'REPLAYED', labelAr: 'بصمة مكررة' },
+    VERIFIED: { tone: 'success', label: 'Device signed', labelAr: 'موقعة بجهاز' },
+    UNATTESTED: { tone: 'neutral', label: 'Unattested', labelAr: 'غير موثقة' },
+    FAILED: { tone: 'danger', label: 'Bad signature', labelAr: 'توقيع غير صالح' },
+    REPLAYED: { tone: 'warning', label: 'Replayed', labelAr: 'بصمة مكررة' },
   };
 
   const renderAttestationBadge = (log: LivePunchLog) => {
@@ -256,7 +285,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     return (
       <Badge
         tone={presentation.tone}
-        className="gap-1"
+        className="gap-1 rounded-full"
         title={log.attestationReason ?? presentation.label}
       >
         <Fingerprint size={12} aria-hidden="true" />
@@ -264,6 +293,159 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       </Badge>
     );
   };
+
+  // --- Design A+C compact pills: one distinct colour per value ---
+  const compactPill = (label: string, colorClassName: string, title?: string) => (
+    <span
+      title={title}
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+        colorClassName,
+      )}
+    >
+      <span className="truncate">{label}</span>
+    </span>
+  );
+
+  const renderPunchTypePill = (log: LivePunchLog) =>
+    log.type === 'CHECK_IN'
+      ? compactPill(
+          isArabic ? 'تسجيل دخول' : 'Check in',
+          'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+          log.type,
+        )
+      : compactPill(
+          isArabic ? 'تسجيل خروج' : 'Check out',
+          'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+          log.type,
+        );
+
+  const EXCEPTION_TYPE_PRESENTATION: Record<
+    string,
+    { label: string; labelAr: string; colorClassName: string }
+  > = {
+    OUTSIDE_OFFICE_GEOFENCE: {
+      label: 'Outside geofence',
+      labelAr: 'خارج النطاق الجغرافي',
+      colorClassName: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
+    },
+    UNATTESTED_PUNCH: {
+      label: 'Unattested punch',
+      labelAr: 'بصمة غير موثقة',
+      colorClassName: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+    },
+    ATTESTATION_FAILED: {
+      label: 'Attestation failed',
+      labelAr: 'فشل التصديق',
+      colorClassName: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    },
+    CLIENT_TRUST_SIGNAL: {
+      label: 'Client trust signal',
+      labelAr: 'إشارة ثقة العميل',
+      colorClassName: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    },
+  };
+
+  const renderExceptionTypePill = (type: string) => {
+    const presentation = EXCEPTION_TYPE_PRESENTATION[type];
+    if (!presentation) {
+      return compactPill(humanizeEnum(type), 'bg-surface-subtle text-ink-secondary', type);
+    }
+    return compactPill(
+      isArabic ? presentation.labelAr : presentation.label,
+      presentation.colorClassName,
+      type,
+    );
+  };
+
+  const renderSeverityPill = (severity: AttendanceExceptionItem['severity']) =>
+    compactPill(
+      isArabic
+        ? severity === 'HIGH'
+          ? 'عالية'
+          : severity === 'MEDIUM'
+            ? 'متوسطة'
+            : 'منخفضة'
+        : humanizeEnum(severity),
+      severity === 'HIGH'
+        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+        : severity === 'MEDIUM'
+          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+          : 'bg-teal-500/15 text-teal-800 dark:text-teal-300',
+      severity,
+    );
+
+  const renderExceptionStatusPill = (status: AttendanceExceptionItem['status']) =>
+    compactPill(
+      isArabic
+        ? status === 'OPEN'
+          ? 'مفتوح'
+          : status === 'ACCEPTED'
+            ? 'مقبول'
+            : 'مُصعّد'
+        : humanizeEnum(status),
+      status === 'OPEN'
+        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+        : status === 'ACCEPTED'
+          ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+          : 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+      status,
+    );
+
+  const renderRemoteStatusPill = (status: RemoteWorkRequestItem['status']) =>
+    compactPill(
+      isArabic
+        ? status === 'PENDING'
+          ? 'معلق'
+          : status === 'APPROVED'
+            ? 'مقبول'
+            : status === 'REJECTED'
+              ? 'مرفوض'
+              : 'ملغي'
+        : humanizeEnum(status),
+      status === 'PENDING'
+        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+        : status === 'APPROVED'
+          ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+          : status === 'REJECTED'
+            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+            : 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+      status,
+    );
+
+  const exceptionDetailText = (ex: AttendanceExceptionItem) =>
+    ex.detailsJson?.distanceMeters
+      ? `${ex.detailsJson.distanceMeters}m away from ${ex.detailsJson.branchName || 'branch'}`
+      : 'Non-standard punch telemetry';
+
+  // Compact local date + time for dense rows; the drawer shows the full value.
+  const formatCompactDateTime = (value: string) => {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return value;
+    const localIso = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(
+      parsed.getDate(),
+    ).padStart(2, '0')}`;
+    const time = parsed.toLocaleTimeString(isArabic ? 'ar-SA' : 'en-SA', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    return `${formatCompactDate(localIso, isArabic)} · ${time}`;
+  };
+
+  const formatPunchTime = (log: LivePunchLog) => {
+    if (!log.dateIso) return log.timestamp;
+    const timeMatch = /\d{1,2}:\d{2}\s*(?:AM|PM)?/i.exec(log.timestamp);
+    return timeMatch
+      ? `${formatCompactDate(log.dateIso, isArabic)} · ${timeMatch[0].trim()}`
+      : formatCompactDate(log.dateIso, isArabic);
+  };
+
+  const selectedException = selectedExceptionId
+    ? (exceptions.find((ex) => ex.id === selectedExceptionId) ?? null)
+    : null;
+  const selectedRemote = selectedRemoteId
+    ? (remoteRequests.find((req) => req.id === selectedRemoteId) ?? null)
+    : null;
 
   // Dynamic audit derivations for selectedPunch
   const matchedBranch = selectedPunch
@@ -358,14 +540,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         cell: ({ row }) => {
           const log = row.original;
           return (
-            <>
-              <span className="font-semibold text-ink-primary block">
-                {log.employeeName}
-              </span>
-              <span className="text-xs text-ink-muted block font-mono tabular-nums">
-                {log.employeeId} · {log.jobTitle}
-              </span>
-            </>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={log.employeeName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {log.employeeName}
+                </span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {joinMeta(log.employeeId, log.jobTitle)}
+                </span>
+              </div>
+            </div>
           );
         },
       },
@@ -375,11 +560,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
           <DataTableColumnHeader column={column} title={isArabic ? 'النوع' : 'Type'} />
         ),
         meta: { label: isArabic ? 'النوع' : 'Type' },
-        cell: ({ row }) => (
-          <Badge tone={row.original.type === 'CHECK_IN' ? 'info' : 'brand'}>
-            {row.original.type}
-          </Badge>
-        ),
+        cell: ({ row }) => renderPunchTypePill(row.original),
       },
       {
         accessorKey: 'timestamp',
@@ -391,9 +572,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'الوقت والتاريخ' : 'Time',
-          cellClassName: 'font-mono text-ink-secondary tabular-nums whitespace-nowrap',
+          cellClassName: 'text-ink-secondary tabular-nums whitespace-nowrap',
         },
-        cell: ({ row }) => row.original.timestamp,
+        cell: ({ row }) => (
+          <span title={row.original.timestamp}>{formatPunchTime(row.original)}</span>
+        ),
       },
       {
         accessorKey: 'branchName',
@@ -405,9 +588,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: {
           label: isArabic ? 'الفرع' : 'Branch',
-          cellClassName: 'text-ink-secondary',
+          cellClassName: 'text-ink-secondary max-w-[180px]',
         },
-        cell: ({ row }) => row.original.branchName,
+        cell: ({ row }) => (
+          <span className="block truncate" title={row.original.branchName}>
+            {row.original.branchName}
+          </span>
+        ),
       },
       {
         accessorKey: 'distanceMeters',
@@ -447,10 +634,248 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         ),
         meta: { label: isArabic ? 'الحالة' : 'Status' },
         cell: ({ row }) => (
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             {renderPunchStatusBadge(row.original)}
             {renderAttestationBadge(row.original)}
           </div>
+        ),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
+      },
+    ],
+    [isArabic],
+  );
+
+  const exceptionColumns = useMemo<ColumnDef<AttendanceExceptionItem>[]>(
+    () => [
+      {
+        id: 'employee',
+        accessorFn: (row) => row.day.user.fullName,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => {
+          const ex = row.original;
+          return (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={ex.day.user.fullName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {ex.day.user.fullName}
+                </span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {joinMeta(ex.day.user.employeeId, ex.day.user.department)}
+                </span>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'type',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'النوع' : 'Type'} />
+        ),
+        meta: { label: isArabic ? 'النوع' : 'Type' },
+        cell: ({ row }) => renderExceptionTypePill(row.original.type),
+      },
+      {
+        accessorKey: 'severity',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الخطورة' : 'Severity'}
+          />
+        ),
+        meta: { label: isArabic ? 'الخطورة' : 'Severity' },
+        cell: ({ row }) => renderSeverityPill(row.original.severity),
+      },
+      {
+        id: 'date',
+        accessorFn: (row) => row.day.dateIso,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'التاريخ' : 'Date'} />
+        ),
+        meta: {
+          label: isArabic ? 'التاريخ' : 'Date',
+          cellClassName: 'text-ink-secondary tabular-nums whitespace-nowrap',
+        },
+        cell: ({ row }) => formatCompactDate(row.original.day.dateIso, isArabic),
+      },
+      {
+        id: 'details',
+        enableSorting: false,
+        header: () => (isArabic ? 'التفاصيل' : 'Details'),
+        meta: {
+          label: isArabic ? 'التفاصيل' : 'Details',
+          cellClassName: 'max-w-[240px]',
+        },
+        cell: ({ row }) => (
+          <p className="truncate text-ink-secondary" title={exceptionDetailText(row.original)}>
+            {exceptionDetailText(row.original)}
+          </p>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الحالة' : 'Status'}
+          />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => renderExceptionStatusPill(row.original.status),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
+      },
+    ],
+    [isArabic],
+  );
+
+  const remoteColumns = useMemo<ColumnDef<RemoteWorkRequestItem>[]>(
+    () => [
+      {
+        id: 'employee',
+        accessorFn: (row) => row.user.fullName,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => {
+          const req = row.original;
+          return (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={req.user.fullName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {req.user.fullName}
+                </span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {joinMeta(req.user.employeeId, req.user.department)}
+                </span>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'startDateIso',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'التواريخ' : 'Dates'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'التواريخ' : 'Dates',
+          cellClassName: 'font-medium text-ink-primary whitespace-nowrap tabular-nums',
+        },
+        cell: ({ row }) =>
+          formatCompactDateRange(row.original.startDateIso, row.original.endDateIso, {
+            isArabic,
+          }),
+      },
+      {
+        id: 'reason',
+        enableSorting: false,
+        header: () => (isArabic ? 'السبب' : 'Reason'),
+        meta: {
+          label: isArabic ? 'السبب' : 'Reason',
+          cellClassName: 'max-w-[280px]',
+        },
+        cell: ({ row }) => (
+          <p className="truncate text-ink-secondary" title={row.original.reason}>
+            {row.original.reason}
+          </p>
+        ),
+      },
+      {
+        accessorKey: 'createdAt',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'تاريخ التقديم' : 'Applied'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'تاريخ التقديم' : 'Applied',
+          cellClassName: 'text-ink-secondary tabular-nums whitespace-nowrap',
+        },
+        cell: ({ row }) => formatCompactDateTime(row.original.createdAt),
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الحالة' : 'Status'}
+          />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => renderRemoteStatusPill(row.original.status),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
         ),
       },
     ],
@@ -638,58 +1063,50 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               />
             ) : (
               <>
-                {/* Mobile Responsive Cards (< md) */}
-                <div className="md:hidden space-y-3">
+                {/* Mobile compact rows (< md): tap opens the detail drawer */}
+                <div className="md:hidden divide-y divide-line/80">
                   {filteredLogs.map((log) => (
-                    <div
+                    <button
                       key={log.id}
-                      role="button"
-                      tabIndex={0}
+                      type="button"
                       onClick={() => onSelectPunch(log)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onSelectPunch(log);
-                        }
-                      }}
-                      className="p-4 rounded-xl border border-line bg-surface-subtle/50 space-y-2.5 cursor-pointer hover:border-brand-600/40 dark:hover:border-brand-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 transition-colors"
+                      aria-label={
+                        isArabic
+                          ? `فتح تفاصيل بصمة ${log.employeeName}`
+                          : `Open punch details for ${log.employeeName}`
+                      }
+                      className={cn(
+                        'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                        selectedPunch?.id === log.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                      )}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-sm font-semibold text-ink-primary block truncate">
+                      <Avatar name={log.employeeName} size="md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-ink-primary">
                             {log.employeeName}
                           </span>
-                          <span className="text-xs text-ink-muted block font-mono tabular-nums truncate">
-                            {log.employeeId} · {log.jobTitle}
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <span className="shrink-0">{renderPunchTypePill(log)}</span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                          {joinMeta(
+                            log.employeeId,
+                            log.branchName,
+                            formatPunchTime(log),
+                            `${log.distanceMeters}m`,
+                          )}
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-1">
                           {renderPunchStatusBadge(log)}
                           {renderAttestationBadge(log)}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs text-ink-secondary pt-2 border-t border-line">
-                        <div>
-                          <span className="text-[11px] text-ink-muted block">{isArabic ? 'النوع:' : 'Type:'}</span>
-                          <span className="font-semibold text-ink-primary">{log.type}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-ink-muted block">{isArabic ? 'الوقت:' : 'Time:'}</span>
-                          <span className="font-mono text-ink-primary tabular-nums">{log.timestamp}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-ink-muted block">{isArabic ? 'الفرع:' : 'Branch:'}</span>
-                          <span className="truncate block">{log.branchName}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-ink-muted block">{isArabic ? 'المسافة:' : 'Distance:'}</span>
-                          <span className="font-mono font-semibold text-ink-primary tabular-nums">
-                            {log.distanceMeters}m
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                        </span>
+                      </span>
+                      <ChevronRight
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-ink-muted rtl:rotate-180"
+                      />
+                    </button>
                   ))}
                 </div>
 
@@ -703,6 +1120,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   pageSize={15}
                   isArabic={isArabic}
                   containerClassName="hidden md:block"
+                  tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                  rowClassName={(log) =>
+                    selectedPunch?.id === log.id
+                      ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                      : ''
+                  }
                 />
               </>
             )}
@@ -743,67 +1166,71 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               }
             />
           ) : (
-            <div className="space-y-3">
-              {exceptions.map((ex) => (
-                <div
-                  key={ex.id}
-                  className="p-4 rounded-xl border border-line bg-surface-subtle/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-xs sm:text-[13px] text-ink-primary tabular-nums">
-                        {ex.day.user.fullName} ({ex.day.user.employeeId})
+            <>
+              {/* Mobile compact rows (< md): tap opens the detail drawer */}
+              <div className="md:hidden divide-y divide-line/80">
+                {exceptions.map((ex) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => setSelectedExceptionId(ex.id)}
+                    aria-label={
+                      isArabic
+                        ? `فتح تفاصيل استثناء ${ex.day.user.fullName}`
+                        : `Open exception details for ${ex.day.user.fullName}`
+                    }
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedExceptionId === ex.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
+                  >
+                    <Avatar name={ex.day.user.fullName} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {ex.day.user.fullName}
+                        </span>
+                        <span className="shrink-0">{renderExceptionStatusPill(ex.status)}</span>
                       </span>
-                      <Badge
-                        tone={
-                          ex.status === 'OPEN'
-                            ? 'warning'
-                            : ex.status === 'ACCEPTED'
-                              ? 'success'
-                              : 'danger'
-                        }
-                      >
-                        {ex.status}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-ink-secondary">
-                      <strong className="text-ink-primary">{ex.type}</strong> —{' '}
-                      {ex.detailsJson?.distanceMeters
-                        ? `${ex.detailsJson.distanceMeters}m away from ${ex.detailsJson.branchName || 'branch'}`
-                        : 'Non-standard punch telemetry'}
-                    </p>
-                    <span className="text-xs text-ink-muted block font-mono tabular-nums">
-                      {ex.day.dateIso} · {new Date(ex.createdAt).toLocaleTimeString()}
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {joinMeta(
+                          ex.day.user.employeeId,
+                          formatCompactDate(ex.day.dateIso, isArabic),
+                          exceptionDetailText(ex),
+                        )}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1">
+                        {renderExceptionTypePill(ex.type)}
+                        {renderSeverityPill(ex.severity)}
+                      </span>
                     </span>
-                  </div>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
+                ))}
+              </div>
 
-                  {ex.status === 'OPEN' && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="success-soft"
-                        size="sm"
-                        loading={busyKey === `ex:${ex.id}:ACCEPTED`}
-                        disabled={busyKey !== null}
-                        onClick={() => void handleReviewException(ex.id, 'ACCEPTED')}
-                      >
-                        <Check size={14} strokeWidth={3} aria-hidden="true" />
-                        {isArabic ? 'قبول (مبرر)' : 'Accept (Justified)'}
-                      </Button>
-                      <Button
-                        variant="warning-soft"
-                        size="sm"
-                        loading={busyKey === `ex:${ex.id}:ESCALATED`}
-                        disabled={busyKey !== null}
-                        onClick={() => void handleReviewException(ex.id, 'ESCALATED')}
-                      >
-                        <ShieldAlert size={14} aria-hidden="true" />
-                        {isArabic ? 'تصعيد' : 'Escalate'}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+              {/* Desktop compact table (md+): row click opens the drawer */}
+              <DataTable
+                columns={exceptionColumns}
+                data={exceptions}
+                getRowId={(ex) => ex.id}
+                enableColumnVisibility
+                pageSize={15}
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[720px]')}
+                onRowClick={(ex) => setSelectedExceptionId(ex.id)}
+                rowClassName={(ex) =>
+                  selectedExceptionId === ex.id
+                    ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                    : ''
+                }
+              />
+            </>
           )}
         </Card>
       )}
@@ -843,86 +1270,157 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               }
             />
           ) : (
-            <div className="space-y-3">
-              {remoteRequests.map((req) => (
-                <div
-                  key={req.id}
-                  className="p-4 rounded-xl border border-line bg-surface-subtle/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-xs sm:text-[13px] text-ink-primary tabular-nums">
-                        {req.user.fullName} ({req.user.employeeId})
+            <>
+              {/* Mobile compact rows (< md): tap opens the detail drawer */}
+              <div className="md:hidden divide-y divide-line/80">
+                {remoteRequests.map((req) => (
+                  <button
+                    key={req.id}
+                    type="button"
+                    onClick={() => setSelectedRemoteId(req.id)}
+                    aria-label={
+                      isArabic
+                        ? `فتح تفاصيل طلب العمل عن بعد لـ ${req.user.fullName}`
+                        : `Open remote request details for ${req.user.fullName}`
+                    }
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedRemoteId === req.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
+                  >
+                    <Avatar name={req.user.fullName} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {req.user.fullName}
+                        </span>
+                        <span className="shrink-0">{renderRemoteStatusPill(req.status)}</span>
                       </span>
-                      <span className="text-xs text-ink-muted font-mono tabular-nums">
-                        {req.startDateIso} → {req.endDateIso}
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {joinMeta(
+                          req.user.employeeId,
+                          formatCompactDateRange(req.startDateIso, req.endDateIso, { isArabic }),
+                        )}
                       </span>
-                    </div>
-                    <p className="text-xs text-ink-secondary italic">
-                      "{req.reason}"
-                    </p>
-                  </div>
+                      <span className="mt-0.5 block truncate text-xs text-ink-secondary">
+                        {req.reason}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
+                ))}
+              </div>
 
-                  {req.status === 'PENDING' && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="success-soft"
-                        size="sm"
-                        loading={busyKey === `rem:${req.id}:APPROVED`}
-                        disabled={busyKey !== null}
-                        onClick={() => void handleDecideRemote(req.id, 'APPROVED')}
-                      >
-                        {isArabic ? 'موافقة' : 'Approve'}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        loading={busyKey === `rem:${req.id}:REJECTED`}
-                        disabled={busyKey !== null}
-                        onClick={() => void handleDecideRemote(req.id, 'REJECTED')}
-                      >
-                        {isArabic ? 'رفض' : 'Reject'}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+              {/* Desktop compact table (md+): row click opens the drawer */}
+              <DataTable
+                columns={remoteColumns}
+                data={remoteRequests}
+                getRowId={(req) => req.id}
+                enableColumnVisibility
+                pageSize={15}
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
+                onRowClick={(req) => setSelectedRemoteId(req.id)}
+                rowClassName={(req) =>
+                  selectedRemoteId === req.id
+                    ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                    : ''
+                }
+              />
+            </>
           )}
         </Card>
       )}
 
-      {/* 6-Layer Anti-Spoofing Audit Modal */}
+      {/* Punch detail drawer (Design C): full detail + 6-layer audit */}
       {selectedPunch && (
-        <ModalShell
+        <DetailDrawer
           open={true}
           onClose={onCloseInspection}
-          maxWidthClass="max-w-lg"
           closeLabel={isArabic ? 'إغلاق التقرير' : 'Close audit report'}
           title={
-            <span className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-lg bg-brand-600/10 text-brand-600 dark:bg-brand-400/15 dark:text-brand-400">
-                <ShieldCheck size={18} aria-hidden="true" />
-              </span>
-              <span>
-                {isArabic ? 'فحص تدقيق مكافحة التزييف (6 طبقات)' : '6-Layer Anti-Spoofing Audit'}
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedPunch.employeeName} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedPunch.employeeName}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {joinMeta(selectedPunch.employeeId, selectedPunch.jobTitle)}
+                </span>
               </span>
             </span>
           }
           subtitle={
-            <span className="font-mono tabular-nums">
-              {selectedPunch.employeeName} ({selectedPunch.employeeId})
-            </span>
+            isArabic ? 'فحص تدقيق مكافحة التزييف (6 طبقات)' : '6-Layer Anti-Spoofing Audit'
           }
           footer={
-            <div className="flex justify-end">
-              <Button variant="navy" size="md" onClick={onCloseInspection}>
-                {isArabic ? 'إغلاق التقرير' : 'Close Audit Record'}
-              </Button>
-            </div>
+            <Button
+              variant="navy"
+              size="md"
+              className="w-full font-semibold"
+              onClick={onCloseInspection}
+            >
+              {isArabic ? 'إغلاق التقرير' : 'Close Audit Record'}
+            </Button>
           }
         >
-          <div className="space-y-2.5">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {renderPunchTypePill(selectedPunch)}
+              {renderPunchStatusBadge(selectedPunch)}
+              {renderAttestationBadge(selectedPunch)}
+              {selectedPunch.workMode &&
+                compactPill(
+                  isArabic
+                    ? selectedPunch.workMode === 'REMOTE'
+                      ? 'عن بعد'
+                      : 'مكتب'
+                    : humanizeEnum(selectedPunch.workMode),
+                  selectedPunch.workMode === 'REMOTE'
+                    ? 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300'
+                    : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+                  selectedPunch.workMode,
+                )}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الوقت والتاريخ' : 'Timestamp'}>
+                <span className="tabular-nums">{selectedPunch.timestamp}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الفرع' : 'Branch'}>
+                {selectedPunch.branchName}
+              </DetailField>
+              <DetailField label={isArabic ? 'المسافة' : 'Distance'}>
+                <span className="tabular-nums">{selectedPunch.distanceMeters}m</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'دقة GPS' : 'GPS accuracy'}>
+                <span className="tabular-nums">
+                  ±{selectedPunch.accuracyMeters.toFixed(1)}m
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            {selectedPunch.securityFlags.length > 0 && (
+              <DetailField label={isArabic ? 'تنبيهات أمنية' : 'Security flags'}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedPunch.securityFlags.map((flag) => (
+                    <span key={flag}>
+                      {compactPill(
+                        humanizeEnum(flag),
+                        'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                        flag,
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </DetailField>
+            )}
+
+            <div className="space-y-2.5">
             {/* Layer 1: Mock Location */}
             <div className="p-3 rounded-xl bg-surface-subtle/60 border border-line flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -1125,11 +1623,212 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 {renderAttestationBadge(selectedPunch)}
               </div>
             )}
+            </div>
           </div>
-        </ModalShell>
+        </DetailDrawer>
       )}
 
-      {/* Tab 4: Shifts */}
+      {/* Exception detail drawer (Design C): Accept / Escalate in the footer */}
+      {selectedException && (
+        <DetailDrawer
+          open={true}
+          onClose={() => {
+            if (busyKey?.startsWith(`ex:${selectedException.id}:`)) return;
+            setSelectedExceptionId(null);
+          }}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedException.day.user.fullName} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedException.day.user.fullName}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {joinMeta(
+                    selectedException.day.user.employeeId,
+                    selectedException.day.user.department,
+                  )}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            selectedException.status === 'OPEN' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="success"
+                  size="md"
+                  className="flex-1 min-w-[140px] font-semibold"
+                  loading={busyKey === `ex:${selectedException.id}:ACCEPTED`}
+                  disabled={busyKey !== null}
+                  onClick={() =>
+                    void handleReviewException(selectedException.id, 'ACCEPTED')
+                  }
+                >
+                  <Check size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'قبول (مبرر)' : 'Accept (Justified)'}
+                </Button>
+                <Button
+                  variant="warning"
+                  size="md"
+                  className="flex-1 min-w-[120px] font-semibold"
+                  loading={busyKey === `ex:${selectedException.id}:ESCALATED`}
+                  disabled={busyKey !== null}
+                  onClick={() =>
+                    void handleReviewException(selectedException.id, 'ESCALATED')
+                  }
+                >
+                  <ShieldAlert size={15} aria-hidden="true" />
+                  {isArabic ? 'تصعيد' : 'Escalate'}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {renderExceptionTypePill(selectedException.type)}
+              {renderSeverityPill(selectedException.severity)}
+              {renderExceptionStatusPill(selectedException.status)}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'التاريخ' : 'Date'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedException.day.dateIso, isArabic)}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'وقت الإنشاء' : 'Created'}>
+                <span className="tabular-nums">
+                  {formatCompactDateTime(selectedException.createdAt)}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'وضع العمل' : 'Work mode'}>
+                {humanizeEnum(selectedException.day.mode)}
+              </DetailField>
+              <DetailField label={isArabic ? 'التفاصيل' : 'Details'}>
+                {exceptionDetailText(selectedException)}
+              </DetailField>
+              {selectedException.detailsJson?.geofenceRadiusMeters != null && (
+                <DetailField label={isArabic ? 'نصف قطر النطاق' : 'Geofence radius'}>
+                  <span className="tabular-nums">
+                    {selectedException.detailsJson.geofenceRadiusMeters}m
+                  </span>
+                </DetailField>
+              )}
+              {selectedException.reviewedAt && (
+                <DetailField label={isArabic ? 'وقت المراجعة' : 'Reviewed'}>
+                  <span className="tabular-nums">
+                    {formatCompactDateTime(selectedException.reviewedAt)}
+                  </span>
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+
+            {selectedException.reviewNote?.trim() && (
+              <DetailField label={isArabic ? 'ملاحظة المراجعة' : 'Review note'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedException.reviewNote}
+                </p>
+              </DetailField>
+            )}
+
+            {selectedException.detailsJson &&
+              Object.keys(selectedException.detailsJson).length > 0 && (
+                <DetailField label={isArabic ? 'بيانات الاستثناء' : 'Exception metadata'}>
+                  <pre className="max-h-64 min-w-0 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-xl border border-line bg-brand-navyDark p-3.5 font-mono text-[11px] leading-relaxed text-emerald-300">
+                    {JSON.stringify(selectedException.detailsJson, null, 2)}
+                  </pre>
+                </DetailField>
+              )}
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Remote request detail drawer (Design C): Approve / Reject in the footer */}
+      {selectedRemote && (
+        <DetailDrawer
+          open={true}
+          onClose={() => {
+            if (busyKey?.startsWith(`rem:${selectedRemote.id}:`)) return;
+            setSelectedRemoteId(null);
+          }}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedRemote.user.fullName} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedRemote.user.fullName}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {joinMeta(selectedRemote.user.employeeId, selectedRemote.user.department)}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            selectedRemote.status === 'PENDING' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="success"
+                  size="md"
+                  className="flex-1 min-w-[120px] font-semibold"
+                  loading={busyKey === `rem:${selectedRemote.id}:APPROVED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void handleDecideRemote(selectedRemote.id, 'APPROVED')}
+                >
+                  <Check size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'موافقة' : 'Approve'}
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  className="flex-1 min-w-[110px] font-semibold"
+                  loading={busyKey === `rem:${selectedRemote.id}:REJECTED`}
+                  disabled={busyKey !== null}
+                  onClick={() => void handleDecideRemote(selectedRemote.id, 'REJECTED')}
+                >
+                  <X size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'رفض' : 'Reject'}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {renderRemoteStatusPill(selectedRemote.status)}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الفترة' : 'Date range'}>
+                <span className="font-semibold tabular-nums">
+                  {formatCompactDateRange(
+                    selectedRemote.startDateIso,
+                    selectedRemote.endDateIso,
+                    { isArabic },
+                  )}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'تاريخ التقديم' : 'Applied on'}>
+                <span className="tabular-nums">
+                  {formatCompactDateTime(selectedRemote.createdAt)}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            {selectedRemote.reason && (
+              <DetailField label={isArabic ? 'السبب' : 'Reason'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedRemote.reason}
+                </p>
+              </DetailField>
+            )}
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Tab 4: Shifts — config/form sub-list, so create/assign controls stay
+          inline (compact); there is no per-shift action or extra detail a
+          drawer would hold. */}
       {activeTab === 'SHIFTS' && (
         <Card padding="md" className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end gap-3">
@@ -1303,12 +2002,16 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               }
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {shifts.map((s) => (
-                <div key={s.id} className="rounded-xl border border-line bg-surface-subtle/40 p-3.5 text-xs space-y-1">
+                <div key={s.id} className="rounded-xl border border-line bg-surface-subtle/40 px-3 py-2.5 text-xs space-y-0.5">
                   <div className="font-semibold text-ink-primary flex items-center justify-between gap-2">
                     <span className="truncate">{s.name}</span>
-                    {s.isDefault && <Badge tone="brand">{isArabic ? 'افتراضي' : 'Default'}</Badge>}
+                    {s.isDefault && (
+                      <Badge tone="brand" className="rounded-full shrink-0">
+                        {isArabic ? 'افتراضي' : 'Default'}
+                      </Badge>
+                    )}
                   </div>
                   <div className="text-ink-secondary font-mono tabular-nums">
                     {s.startTime} – {s.endTime}

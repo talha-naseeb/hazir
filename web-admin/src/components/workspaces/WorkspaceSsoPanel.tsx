@@ -151,6 +151,12 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
   const firstIncompleteStep = setupSteps.findIndex((step) => !step.done);
   const [ssoStep, setSsoStep] = useState<'guide' | 'credentials' | 'mapping'>('guide');
 
+  // Form-like exception to Design A+C: this panel is a single editable
+  // configuration form (credentials, policy toggles, and group-mapping rows
+  // that are themselves input rows), not a read-only list with row actions.
+  // A drawer per mapping row would split one save across surfaces and break
+  // the pinned positional form order below, so controls stay inline and
+  // compact instead. The setup guide is a read-only checklist (no actions).
   return (
     <div className="space-y-4">
       <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-surface-subtle border border-line">
@@ -178,7 +184,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             type="button"
             onClick={() => setSsoStep(tab.id)}
             className={cn(
-              'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
+              'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
               ssoStep === tab.id
                 ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
                 : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
@@ -207,9 +213,9 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                 : setupDoneCount + ' of ' + setupSteps.length + ' complete'}
             </Badge>
           </div>
-          <ol className="mt-3 space-y-2.5">
+          <ol className="mt-2 divide-y divide-line/80">
             {setupSteps.map((step, idx) => (
-              <li key={step.titleEn} className="flex items-start gap-2.5">
+              <li key={step.titleEn} className="flex items-start gap-2.5 py-2">
                 {step.done ? (
                   <CheckCircle2
                     size={16}
@@ -282,11 +288,27 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
                     : 'Workspace SSO Configuration'}
               </span>
             </h2>
-            {ssoConfig?.connection.clientSecretMasked && (
-              <Badge tone="info" className="font-mono">
-                Secret: {ssoConfig.connection.clientSecretMasked}
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                tone={
+                  ssoStatus === 'VERIFIED'
+                    ? 'success'
+                    : ssoStatus === 'ERROR'
+                      ? 'danger'
+                      : ssoStatus === 'DRAFT'
+                        ? 'warning'
+                        : 'neutral'
+                }
+                className="rounded-full"
+              >
+                {ssoStatus}
               </Badge>
-            )}
+              {ssoConfig?.connection.clientSecretMasked && (
+                <Badge tone="info" className="rounded-full font-mono">
+                  Secret: {ssoConfig.connection.clientSecretMasked}
+                </Badge>
+              )}
+            </span>
           </div>
 
           <div
@@ -454,7 +476,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
           </div>
 
           {groupRows.map((row, idx) => (
-            <div key={idx} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <div key={idx} className="grid grid-cols-1 sm:grid-cols-4 gap-2 [&>*]:min-w-0">
               <input
                 type="text"
                 aria-label={`Group ID ${idx + 1}`}

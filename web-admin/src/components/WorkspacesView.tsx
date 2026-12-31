@@ -615,7 +615,10 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
 
       {loadError && <StateNotice tone="error">{loadError.text}</StateNotice>}
 
-      {/* Sub-navigation */}
+      {/* Sub-navigation. Shell only — no table/list of its own; the A+C
+          compact-table + DetailDrawer conversion lives in the panels below
+          (overview switcher, members, invites; SSO is a form exception).
+          All handlers here are passed through unchanged. */}
       <div className="flex flex-wrap gap-2">
         {(
           [
@@ -655,6 +658,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setSubTab(tab.id)}
               className={cn(
                 'min-h-[38px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',

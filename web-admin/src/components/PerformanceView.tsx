@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ClipboardList, Plus, Target } from 'lucide-react';
+import { ChevronRight, ClipboardList, Plus, Target } from 'lucide-react';
 import type { UserSession } from '../api/client';
 import { fetchEmployees, type EmployeeApiRecord } from '../api/employeesApi';
 import {
@@ -18,19 +18,15 @@ import {
   type PerformanceGoal,
   type PerformanceGoalLevel,
 } from '../api/performanceApi';
-import { Badge, type BadgeTone } from './ui/Badge';
+import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
-import { inputClassName, Select } from './ui/FormControls';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './ui/Table';
+import { cn } from './ui/cn';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { inputClassName, Select, textareaClassName } from './ui/FormControls';
+import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
@@ -40,13 +36,27 @@ interface PerformanceViewProps {
   session: UserSession;
 }
 
-const STATUS_TONES: Record<PerformanceCycleStatus, BadgeTone> = {
-  DRAFT: 'info',
-  SELF_REVIEW: 'brand',
-  MANAGER_REVIEW: 'warning',
-  CALIBRATION: 'warning',
-  RELEASED: 'success',
-  CLOSED: 'info',
+// Design A+C: one distinct soft colour per cycle status / goal level /
+// goal status (light + dark), shared by tables, mobile rows and drawers.
+const STATUS_PILL_CLASSES: Record<PerformanceCycleStatus, string> = {
+  DRAFT: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+  SELF_REVIEW: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  MANAGER_REVIEW: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  CALIBRATION: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  RELEASED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  CLOSED: 'bg-stone-500/15 text-stone-700 dark:text-stone-300',
+};
+
+const GOAL_LEVEL_PILL_CLASSES: Record<PerformanceGoalLevel, string> = {
+  COMPANY: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  TEAM: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  INDIVIDUAL: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+};
+
+const GOAL_STATUS_PILL_CLASSES: Record<PerformanceGoal['status'], string> = {
+  ACTIVE: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  COMPLETED: 'bg-teal-500/15 text-teal-800 dark:text-teal-300',
+  CANCELLED: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
 };
 
 const NEXT_STAGE_LABEL: Record<PerformanceCycleStatus, { en: string; ar: string } | null> = {
@@ -78,6 +88,10 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
   const [creatingCycle, setCreatingCycle] = useState(false);
 
   const [selectedCycle, setSelectedCycle] = useState<PerformanceCycle | null>(null);
+  // Design A+C: row click opens a detail drawer; actions live inside it.
+  const [detailCycleId, setDetailCycleId] = useState<string | null>(null);
+  const [selectedEvalUserId, setSelectedEvalUserId] = useState<string | null>(null);
+  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [evaluations, setEvaluations] = useState<PerformanceEvaluation[]>([]);
   const [evalLoading, setEvalLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -88,6 +102,35 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     Record<string, { rating: string; comments: string }>
   >({});
 
+  const statusPill = (status: PerformanceCycleStatus) => (
+    <Badge className={`rounded-full font-semibold ${STATUS_PILL_CLASSES[status]}`}>
+      {status}
+    </Badge>
+  );
+
+  const chevronColumn = <T,>(): ColumnDef<T> => ({
+    id: 'open',
+    enableSorting: false,
+    enableHiding: false,
+    header: () => (
+      <span className="sr-only">{t('Open details', 'فتح التفاصيل')}</span>
+    ),
+    meta: {
+      headerClassName: 'w-8',
+      cellClassName: 'w-8 text-end',
+      label: t('Open details', 'فتح التفاصيل'),
+    },
+    cell: () => (
+      <ChevronRight
+        size={16}
+        aria-hidden="true"
+        className="inline-block text-ink-muted rtl:rotate-180"
+      />
+    ),
+  });
+
+  // Compact dense table, no row buttons: Evaluations / advance-stage
+  // actions live in the cycle detail drawer footer.
   const cycleColumns = useMemo<ColumnDef<PerformanceCycle>[]>(
     () => [
       {
@@ -95,11 +138,20 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Cycle', 'الدورة')} />
         ),
-        meta: {
-          label: t('Cycle', 'الدورة'),
-          cellClassName: 'font-medium text-ink-primary',
-        },
-        cell: ({ row }) => row.original.name,
+        meta: { label: t('Cycle', 'الدورة') },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy dark:bg-sky-400/15 dark:text-sky-300">
+              <ClipboardList size={17} aria-hidden="true" />
+            </span>
+            <span
+              className="font-semibold text-ink-primary truncate"
+              title={row.original.name}
+            >
+              {row.original.name}
+            </span>
+          </div>
+        ),
       },
       {
         accessorKey: 'periodStart',
@@ -108,10 +160,13 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         ),
         meta: {
           label: t('Period', 'الفترة'),
-          cellClassName: 'text-ink-secondary tabular-nums',
+          cellClassName:
+            'whitespace-nowrap font-medium text-ink-primary tabular-nums',
         },
         cell: ({ row }) =>
-          `${row.original.periodStart.slice(0, 10)} → ${row.original.periodEnd.slice(0, 10)}`,
+          formatCompactDateRange(row.original.periodStart, row.original.periodEnd, {
+            isArabic,
+          }),
       },
       {
         accessorKey: 'status',
@@ -119,9 +174,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           <DataTableColumnHeader column={column} title={t('Status', 'الحالة')} />
         ),
         meta: { label: t('Status', 'الحالة') },
-        cell: ({ row }) => (
-          <Badge tone={STATUS_TONES[row.original.status]}>{row.original.status}</Badge>
-        ),
+        cell: ({ row }) => statusPill(row.original.status),
       },
       {
         accessorKey: 'participantCount',
@@ -137,41 +190,11 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         },
         cell: ({ row }) => row.original.participantCount ?? '—',
       },
-      {
-        id: 'actions',
-        enableSorting: false,
-        enableHiding: false,
-        header: () => t('Actions', 'الإجراءات'),
-        meta: { label: t('Actions', 'الإجراءات') },
-        cell: ({ row }) => {
-          const cycle = row.original;
-          const nextLabel = NEXT_STAGE_LABEL[cycle.status];
-          return (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                loading={evalLoading && selectedCycle?.id === cycle.id}
-                onClick={() => void loadEvaluations(cycle)}
-              >
-                {t('Evaluations', 'التقييمات')}
-              </Button>
-              {nextLabel && (
-                <Button
-                  size="sm"
-                  onClick={() => void handleAdvance(cycle)}
-                  loading={busyKey === `advance-${cycle.id}`}
-                  disabled={busyKey !== null}
-                >
-                  {t(nextLabel.en, nextLabel.ar)}
-                </Button>
-              )}
-            </div>
-          );
-        },
-      },
+      chevronColumn<PerformanceCycle>(),
     ],
-    [busyKey, evalLoading, selectedCycle?.id, t],
+    // statusPill/chevronColumn are recreated per render; t/isArabic drive copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, isArabic],
   );
 
   const [goalLevel, setGoalLevel] = useState<PerformanceGoalLevel>('COMPANY');
@@ -341,6 +364,180 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     }
   };
 
+  const detailCycle = detailCycleId
+    ? (cycles.find((cycle) => cycle.id === detailCycleId) ?? null)
+    : null;
+  const selectedEval = selectedEvalUserId
+    ? (evaluations.find((row) => row.userId === selectedEvalUserId) ?? null)
+    : null;
+  const selectedGoal = selectedGoalId
+    ? (goals.find((goal) => goal.id === selectedGoalId) ?? null)
+    : null;
+
+  const ratingPill = (value: number | null | undefined) =>
+    value === null || value === undefined ? (
+      <span className="text-ink-muted">—</span>
+    ) : (
+      <Badge className="rounded-full font-semibold tabular-nums bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">
+        {value} / 5
+      </Badge>
+    );
+
+  const evalColumns = useMemo<ColumnDef<PerformanceEvaluation>[]>(
+    () => [
+      {
+        id: 'employee',
+        enableSorting: false,
+        header: () => t('Employee', 'الموظف'),
+        meta: { label: t('Employee', 'الموظف') },
+        cell: ({ row }) => {
+          const name = row.original.employee?.fullName ?? row.original.userId;
+          const sub = [row.original.employee?.employeeId, row.original.employee?.department]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={name} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate" title={name}>
+                  {name}
+                </span>
+                {sub && (
+                  <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                    {sub}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'selfRating',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Self', 'الذاتي')} />
+        ),
+        meta: { label: t('Self', 'الذاتي'), cellClassName: 'tabular-nums' },
+        cell: ({ row }) => ratingText(row.original.selfRating),
+      },
+      {
+        accessorKey: 'managerRating',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Manager', 'المدير')} />
+        ),
+        meta: { label: t('Manager', 'المدير'), cellClassName: 'tabular-nums' },
+        cell: ({ row }) => ratingText(row.original.managerRating),
+      },
+      {
+        accessorKey: 'finalRating',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Final', 'النهائي')} />
+        ),
+        meta: { label: t('Final', 'النهائي') },
+        cell: ({ row }) => ratingPill(row.original.finalRating),
+      },
+      chevronColumn<PerformanceEvaluation>(),
+    ],
+    // ratingPill/chevronColumn are recreated per render; t drives copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+
+  const goalProgress = (goal: PerformanceGoal) =>
+    goal.targetValue !== null
+      ? `${goal.currentValue ?? 0}/${goal.targetValue}${goal.unit ?? ''}`
+      : (goal.target ?? '—');
+
+  const goalColumns = useMemo<ColumnDef<PerformanceGoal>[]>(
+    () => [
+      {
+        accessorKey: 'title',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Goal', 'الهدف')} />
+        ),
+        meta: { label: t('Goal', 'الهدف') },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-700 dark:text-violet-300">
+              <Target size={17} aria-hidden="true" />
+            </span>
+            <div className="flex flex-col min-w-0">
+              <span
+                className="font-semibold text-ink-primary truncate"
+                title={row.original.title}
+              >
+                {row.original.title}
+              </span>
+              <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                {row.original.period}
+              </span>
+            </div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'level',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Level', 'المستوى')} />
+        ),
+        meta: { label: t('Level', 'المستوى') },
+        cell: ({ row }) => (
+          <Badge
+            className={`rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[row.original.level]}`}
+          >
+            {row.original.level}
+          </Badge>
+        ),
+      },
+      {
+        id: 'owner',
+        enableSorting: false,
+        header: () => t('Owner / team', 'المالك / الفريق'),
+        meta: {
+          label: t('Owner / team', 'المالك / الفريق'),
+          cellClassName: 'max-w-[200px] text-ink-secondary',
+        },
+        cell: ({ row }) => {
+          const label =
+            row.original.owner?.fullName ?? row.original.department ?? '—';
+          return (
+            <span className="block truncate" title={label}>
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'progress',
+        enableSorting: false,
+        header: () => t('Progress', 'التقدم'),
+        meta: {
+          label: t('Progress', 'التقدم'),
+          cellClassName: 'whitespace-nowrap tabular-nums text-ink-secondary',
+        },
+        cell: ({ row }) => goalProgress(row.original),
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('Status', 'الحالة')} />
+        ),
+        meta: { label: t('Status', 'الحالة') },
+        cell: ({ row }) => (
+          <Badge
+            className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[row.original.status]}`}
+          >
+            {row.original.status}
+          </Badge>
+        ),
+      },
+      chevronColumn<PerformanceGoal>(),
+    ],
+    // goalProgress/chevronColumn are recreated per render; t drives copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -363,6 +560,8 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           subtitle={t('DRAFT → SELF_REVIEW → MANAGER_REVIEW → CALIBRATION → RELEASED → CLOSED', 'مسودة ← تقييم ذاتي ← تقييم المدير ← معايرة ← نشر ← إغلاق')}
         />
         <CardContent className="space-y-4">
+          {/* Config/form exception: cycle creation stays compact inline —
+              it is a create form, not a row action. */}
           <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] xl:items-end">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">
@@ -415,13 +614,67 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               description={t('Create the first cycle above; it starts as a DRAFT.', 'أنشئ أول دورة أعلاه؛ تبدأ كمسودة.')}
             />
           ) : (
-            <DataTable
-              columns={cycleColumns}
-              data={cycles}
-              getRowId={(cycle) => cycle.id}
-              bordered
-              isArabic={isArabic}
-            />
+            <>
+              <div className="md:hidden divide-y divide-line/80">
+                {cycles.map((cycle) => (
+                  <button
+                    key={`mobile-cycle-${cycle.id}`}
+                    type="button"
+                    onClick={() => setDetailCycleId(cycle.id)}
+                    aria-label={t(
+                      `Open cycle details for ${cycle.name}`,
+                      `فتح تفاصيل دورة ${cycle.name}`,
+                    )}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      detailCycleId === cycle.id &&
+                        'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy dark:bg-sky-400/15 dark:text-sky-300">
+                      <ClipboardList size={17} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {cycle.name}
+                        </span>
+                        <span className="shrink-0">{statusPill(cycle.status)}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {formatCompactDateRange(cycle.periodStart, cycle.periodEnd, {
+                          isArabic,
+                        })}
+                        {' · '}
+                        {cycle.participantCount ?? '—'}{' '}
+                        {t('participants', 'مشارك')}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
+                ))}
+              </div>
+              <DataTable
+                columns={cycleColumns}
+                data={cycles}
+                getRowId={(cycle) => cycle.id}
+                enableColumnVisibility
+                pageSize={15}
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[640px]')}
+                onRowClick={(cycle) => setDetailCycleId(cycle.id)}
+                rowClassName={(cycle) =>
+                  detailCycleId === cycle.id
+                    ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                    : ''
+                }
+              />
+            </>
           )}
         </CardContent>
       </Card>
@@ -445,77 +698,67 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 description={t('Participants are added when the cycle opens for self-review.', 'يُضاف المشاركون عند فتح الدورة للتقييم الذاتي.')}
               />
             ) : (
-              <div className="rounded-xl border border-line bg-surface-card overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent border-line">
-                      <TableHead>{t('Employee', 'الموظف')}</TableHead>
-                      <TableHead>{t('Self', 'الذاتي')}</TableHead>
-                      <TableHead>{t('Manager', 'المدير')}</TableHead>
-                      <TableHead>{t('Final', 'النهائي')}</TableHead>
-                      {selectedCycle.status === 'CALIBRATION' && (
-                        <TableHead>{t('Calibrate', 'معايرة')}</TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {evaluations.map((row) => {
-                      const draft = calibrationDrafts[row.userId] ?? { rating: '', comments: '' };
-                      return (
-                        <TableRow key={row.id} className="align-top">
-                          <TableCell>
-                            <div className="font-medium text-ink-primary">
-                              {row.employee?.fullName ?? row.userId}
-                            </div>
-                            <div className="text-xs text-ink-muted">
-                              {row.employee?.department ?? ''}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-ink-secondary">
-                            {ratingText(row.selfRating)}
-                          </TableCell>
-                          <TableCell className="text-ink-secondary">
+              <>
+                <div className="md:hidden divide-y divide-line/80">
+                  {evaluations.map((row) => {
+                    const name = row.employee?.fullName ?? row.userId;
+                    return (
+                      <button
+                        key={`mobile-eval-${row.id}`}
+                        type="button"
+                        onClick={() => setSelectedEvalUserId(row.userId)}
+                        aria-label={t(
+                          `Open evaluation details for ${name}`,
+                          `فتح تفاصيل تقييم ${name}`,
+                        )}
+                        className={cn(
+                          'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                          selectedEvalUserId === row.userId &&
+                            'bg-brand-50/70 dark:bg-brand-400/10',
+                        )}
+                      >
+                        <Avatar name={name} size="md" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-ink-primary">
+                              {name}
+                            </span>
+                            <span className="shrink-0">
+                              {ratingPill(row.finalRating)}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                            {row.employee?.department ?? ''} · {t('Self', 'الذاتي')}{' '}
+                            {ratingText(row.selfRating)} · {t('Manager', 'المدير')}{' '}
                             {ratingText(row.managerRating)}
-                          </TableCell>
-                          <TableCell className="text-ink-secondary">
-                            {ratingText(row.finalRating)}
-                          </TableCell>
-                          {selectedCycle.status === 'CALIBRATION' && (
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                <Select
-                                  value={draft.rating}
-                                  onChange={(e) =>
-                                    setCalibrationDrafts((prev) => ({
-                                      ...prev,
-                                      [row.userId]: { ...draft, rating: e.target.value },
-                                    }))
-                                  }
-                                  aria-label={t('Final rating', 'التقييم النهائي')}
-                                >
-                                  <option value="">—</option>
-                                  {[1, 2, 3, 4, 5].map((n) => (
-                                    <option key={n} value={n}>
-                                      {n}
-                                    </option>
-                                  ))}
-                                </Select>
-                                <Button
-                                  size="sm"
-                                  onClick={() => void handleCalibrate(row)}
-                                  loading={busyKey === `calibrate-${row.userId}`}
-                                >
-                                  {t('Save', 'حفظ')}
-                                </Button>
-                              </div>
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={16}
+                          aria-hidden="true"
+                          className="shrink-0 text-ink-muted rtl:rotate-180"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <DataTable
+                  columns={evalColumns}
+                  data={evaluations}
+                  getRowId={(row) => row.id}
+                  enableColumnVisibility
+                  pageSize={15}
+                  isArabic={isArabic}
+                  containerClassName="hidden md:block"
+                  tableClassName={cn(compactTableClassName, 'min-w-[560px]')}
+                  onRowClick={(row) => setSelectedEvalUserId(row.userId)}
+                  rowClassName={(row) =>
+                    selectedEvalUserId === row.userId
+                      ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                      : ''
+                  }
+                />
+              </>
             )}
           </CardContent>
         </Card>
@@ -527,6 +770,8 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
           subtitle={t('Company → team → individual. Employees see company goals, their team’s, and their own.', 'الشركة ← الفريق ← الفرد. يرى الموظفون أهداف الشركة وفريقهم وأهدافهم.')}
         />
         <CardContent className="space-y-4">
+          {/* Config/form exception: goal creation stays compact inline —
+              it is a create form, not a row action. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_auto_auto] lg:items-end">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-ink-secondary">
@@ -606,27 +851,436 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               title={t('No goals yet', 'لا أهداف بعد')}
             />
           ) : (
-            <ul className="divide-y divide-line/60">
-              {goals.map((goal: PerformanceGoal) => (
-                <li key={goal.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                  <Badge tone={goal.level === 'COMPANY' ? 'brand' : goal.level === 'TEAM' ? 'info' : 'warning'}>
-                    {goal.level}
-                  </Badge>
-                  <span className="font-medium text-ink-primary">{goal.title}</span>
-                  <span className="text-xs text-ink-muted">
-                    {goal.period}
-                    {goal.owner ? ` · ${goal.owner.fullName}` : ''}
-                    {goal.department ? ` · ${goal.department}` : ''}
-                    {goal.targetValue !== null
-                      ? ` · ${goal.currentValue ?? 0}/${goal.targetValue}${goal.unit ?? ''}`
-                      : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <div className="md:hidden divide-y divide-line/80">
+                {goals.map((goal) => (
+                  <button
+                    key={`mobile-goal-${goal.id}`}
+                    type="button"
+                    onClick={() => setSelectedGoalId(goal.id)}
+                    aria-label={t(
+                      `Open goal details for ${goal.title}`,
+                      `فتح تفاصيل هدف ${goal.title}`,
+                    )}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                      selectedGoalId === goal.id &&
+                        'bg-brand-50/70 dark:bg-brand-400/10',
+                    )}
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                      <Target size={17} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-ink-primary">
+                          {goal.title}
+                        </span>
+                        <Badge
+                          className={`shrink-0 rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[goal.level]}`}
+                        >
+                          {goal.level}
+                        </Badge>
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                        {goal.period}
+                        {goal.owner ? ` · ${goal.owner.fullName}` : ''}
+                        {goal.department ? ` · ${goal.department}` : ''}
+                        {` · ${goalProgress(goal)}`}
+                      </span>
+                      <span className="mt-1 block">
+                        <Badge
+                          className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[goal.status]}`}
+                        >
+                          {goal.status}
+                        </Badge>
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-ink-muted rtl:rotate-180"
+                    />
+                  </button>
+                ))}
+              </div>
+              <DataTable
+                columns={goalColumns}
+                data={goals}
+                getRowId={(goal) => goal.id}
+                enableColumnVisibility
+                pageSize={15}
+                isArabic={isArabic}
+                containerClassName="hidden md:block"
+                tableClassName={cn(compactTableClassName, 'min-w-[640px]')}
+                onRowClick={(goal) => setSelectedGoalId(goal.id)}
+                rowClassName={(goal) =>
+                  selectedGoalId === goal.id
+                    ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                    : ''
+                }
+              />
+            </>
           )}
         </CardContent>
       </Card>
+
+      {/* Cycle detail drawer: Evaluations + advance-stage actions,
+          exactly the handlers the row buttons used. */}
+      {detailCycle && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setDetailCycleId(null)}
+          closeLabel={t('Close details', 'إغلاق التفاصيل')}
+          title={
+            <span className="flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-navy/10 text-brand-navy dark:bg-sky-400/15 dark:text-sky-300">
+                <ClipboardList size={22} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate">{detailCycle.name}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {formatCompactDateRange(detailCycle.periodStart, detailCycle.periodEnd, {
+                    isArabic,
+                  })}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="navy"
+                size="md"
+                className="flex-1 min-w-[140px] font-semibold"
+                loading={evalLoading && selectedCycle?.id === detailCycle.id}
+                onClick={() => {
+                  setDetailCycleId(null);
+                  setSelectedEvalUserId(null);
+                  void loadEvaluations(detailCycle);
+                }}
+              >
+                {t('Evaluations', 'التقييمات')}
+              </Button>
+              {NEXT_STAGE_LABEL[detailCycle.status] && (
+                <Button
+                  variant="success"
+                  size="md"
+                  className="flex-1 min-w-[150px] font-semibold"
+                  onClick={() => void handleAdvance(detailCycle)}
+                  loading={busyKey === `advance-${detailCycle.id}`}
+                  disabled={busyKey !== null}
+                >
+                  {t(
+                    NEXT_STAGE_LABEL[detailCycle.status]!.en,
+                    NEXT_STAGE_LABEL[detailCycle.status]!.ar,
+                  )}
+                </Button>
+              )}
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {statusPill(detailCycle.status)}
+              {NEXT_STAGE_LABEL[detailCycle.status] && (
+                <span className="text-xs text-ink-muted">
+                  {t('Next:', 'التالي:')}{' '}
+                  {t(
+                    NEXT_STAGE_LABEL[detailCycle.status]!.en,
+                    NEXT_STAGE_LABEL[detailCycle.status]!.ar,
+                  )}
+                </span>
+              )}
+            </div>
+            <DetailFieldGrid>
+              <DetailField label={t('Period', 'الفترة')}>
+                <span className="font-semibold tabular-nums">
+                  {formatCompactDateRange(detailCycle.periodStart, detailCycle.periodEnd, {
+                    isArabic,
+                  })}
+                </span>
+              </DetailField>
+              <DetailField label={t('Participants', 'المشاركون')}>
+                <span className="tabular-nums">
+                  {detailCycle.participantCount ?? '—'}
+                </span>
+              </DetailField>
+              <DetailField label={t('Created', 'أُنشئت')}>
+                <span className="tabular-nums">
+                  {formatCompactDate(detailCycle.createdAt, isArabic)}
+                </span>
+              </DetailField>
+              {detailCycle.releasedAt && (
+                <DetailField label={t('Released', 'نُشرت')}>
+                  <span className="tabular-nums">
+                    {formatCompactDate(detailCycle.releasedAt, isArabic)}
+                  </span>
+                </DetailField>
+              )}
+              {detailCycle.closedAt && (
+                <DetailField label={t('Closed', 'أُغلقت')}>
+                  <span className="tabular-nums">
+                    {formatCompactDate(detailCycle.closedAt, isArabic)}
+                  </span>
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Evaluation detail drawer: ratings/comments + calibration form
+          (the former inline row select/save, handler unchanged). */}
+      {selectedEval && selectedCycle && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedEvalUserId(null)}
+          closeLabel={t('Close details', 'إغلاق التفاصيل')}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar
+                name={selectedEval.employee?.fullName ?? selectedEval.userId}
+                size="lg"
+              />
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {selectedEval.employee?.fullName ?? selectedEval.userId}
+                </span>
+                <span className="block truncate text-xs font-medium text-ink-muted tabular-nums">
+                  {[
+                    selectedEval.employee?.employeeId,
+                    selectedEval.employee?.jobTitle,
+                    selectedEval.employee?.department,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            selectedCycle.status === 'CALIBRATION' ? (
+              <Button
+                variant="success"
+                size="md"
+                className="w-full font-semibold"
+                onClick={() => void handleCalibrate(selectedEval)}
+                loading={busyKey === `calibrate-${selectedEval.userId}`}
+              >
+                {t('Save final rating', 'حفظ التقييم النهائي')}
+              </Button>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {statusPill(selectedCycle.status)}
+              <Badge
+                className={`rounded-full font-semibold ${
+                  selectedEval.resultsReleased
+                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {selectedEval.resultsReleased
+                  ? t('Results released', 'النتائج منشورة')
+                  : t('Results not released', 'النتائج غير منشورة')}
+              </Badge>
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={t('Self rating', 'التقييم الذاتي')}>
+                <span className="tabular-nums">{ratingText(selectedEval.selfRating)}</span>
+                {selectedEval.selfSubmittedAt && (
+                  <span className="block text-xs text-ink-muted tabular-nums">
+                    {formatCompactDate(selectedEval.selfSubmittedAt, isArabic)}
+                  </span>
+                )}
+              </DetailField>
+              <DetailField label={t('Manager rating', 'تقييم المدير')}>
+                <span className="tabular-nums">
+                  {ratingText(selectedEval.managerRating)}
+                </span>
+                {selectedEval.managerSubmittedAt && (
+                  <span className="block text-xs text-ink-muted tabular-nums">
+                    {formatCompactDate(selectedEval.managerSubmittedAt, isArabic)}
+                  </span>
+                )}
+              </DetailField>
+              <DetailField label={t('Final rating', 'التقييم النهائي')}>
+                {ratingPill(selectedEval.finalRating)}
+              </DetailField>
+              <DetailField label={t('Cycle', 'الدورة')}>
+                <span className="block truncate" title={selectedCycle.name}>
+                  {selectedCycle.name}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            {selectedEval.selfComments?.trim() && (
+              <DetailField label={t('Self comments', 'تعليقات الموظف')}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedEval.selfComments}
+                </p>
+              </DetailField>
+            )}
+            {selectedEval.managerComments?.trim() && (
+              <DetailField label={t('Manager comments', 'تعليقات المدير')}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedEval.managerComments}
+                </p>
+              </DetailField>
+            )}
+            {selectedEval.finalComments?.trim() &&
+              selectedCycle.status !== 'CALIBRATION' && (
+                <DetailField label={t('Final comments', 'التعليقات النهائية')}>
+                  <p className="whitespace-pre-wrap text-ink-secondary">
+                    {selectedEval.finalComments}
+                  </p>
+                </DetailField>
+              )}
+
+            {selectedCycle.status === 'CALIBRATION' &&
+              (() => {
+                const draft = calibrationDrafts[selectedEval.userId] ?? {
+                  rating: '',
+                  comments: '',
+                };
+                return (
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <DetailField label={t('Calibrate — final rating', 'المعايرة — التقييم النهائي')}>
+                      <Select
+                        className="w-full"
+                        value={draft.rating}
+                        onChange={(e) =>
+                          setCalibrationDrafts((prev) => ({
+                            ...prev,
+                            [selectedEval.userId]: {
+                              ...draft,
+                              rating: e.target.value,
+                            },
+                          }))
+                        }
+                        aria-label={t('Final rating', 'التقييم النهائي')}
+                      >
+                        <option value="">—</option>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </Select>
+                    </DetailField>
+                    <DetailField label={t('Final comments', 'التعليقات النهائية')}>
+                      <textarea
+                        rows={3}
+                        value={draft.comments}
+                        onChange={(e) =>
+                          setCalibrationDrafts((prev) => ({
+                            ...prev,
+                            [selectedEval.userId]: {
+                              ...draft,
+                              comments: e.target.value,
+                            },
+                          }))
+                        }
+                        aria-label={t('Final comments', 'التعليقات النهائية')}
+                        className={textareaClassName}
+                      />
+                    </DetailField>
+                  </div>
+                );
+              })()}
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Goal detail drawer (no row actions exist for goals). */}
+      {selectedGoal && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedGoalId(null)}
+          closeLabel={t('Close details', 'إغلاق التفاصيل')}
+          title={
+            <span className="flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                <Target size={22} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate">{selectedGoal.title}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedGoal.period}
+                </span>
+              </span>
+            </span>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                className={`rounded-full font-semibold ${GOAL_LEVEL_PILL_CLASSES[selectedGoal.level]}`}
+              >
+                {selectedGoal.level}
+              </Badge>
+              <Badge
+                className={`rounded-full font-semibold ${GOAL_STATUS_PILL_CLASSES[selectedGoal.status]}`}
+              >
+                {selectedGoal.status}
+              </Badge>
+            </div>
+
+            {selectedGoal.description?.trim() && (
+              <DetailField label={t('Description', 'الوصف')}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedGoal.description}
+                </p>
+              </DetailField>
+            )}
+
+            <DetailFieldGrid>
+              <DetailField label={t('Period', 'الفترة')}>
+                <span className="tabular-nums">{selectedGoal.period}</span>
+              </DetailField>
+              <DetailField label={t('Progress', 'التقدم')}>
+                <span className="tabular-nums">{goalProgress(selectedGoal)}</span>
+              </DetailField>
+              {selectedGoal.target && (
+                <DetailField label={t('Target', 'الهدف')}>
+                  {selectedGoal.target}
+                </DetailField>
+              )}
+              <DetailField label={t('Weight', 'الوزن')}>
+                <span className="tabular-nums">{selectedGoal.weight}</span>
+              </DetailField>
+              {selectedGoal.owner && (
+                <DetailField label={t('Owner', 'المالك')}>
+                  <span className="inline-flex items-center gap-2">
+                    <Avatar name={selectedGoal.owner.fullName} size="sm" />
+                    <span className="min-w-0 truncate">
+                      {selectedGoal.owner.fullName}
+                      <span className="text-ink-muted tabular-nums">
+                        {' · '}
+                        {selectedGoal.owner.employeeId}
+                      </span>
+                    </span>
+                  </span>
+                </DetailField>
+              )}
+              {selectedGoal.department && (
+                <DetailField label={t('Department', 'القسم')}>
+                  {selectedGoal.department}
+                </DetailField>
+              )}
+              {selectedGoal.branch && (
+                <DetailField label={t('Branch', 'الفرع')}>
+                  {selectedGoal.branch.name}
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
+      )}
     </div>
   );
 };

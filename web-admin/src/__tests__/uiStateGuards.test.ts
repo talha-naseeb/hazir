@@ -437,11 +437,11 @@ describe('Web Admin UI state guards', () => {
     });
 
     const actionMenuBtns = Array.from(
-      container.querySelectorAll('button[title="Actions"]'),
+      container.querySelectorAll('button[aria-label^="Open employee details for"]'),
     ) as HTMLButtonElement[];
     expect(actionMenuBtns).toHaveLength(2);
 
-    // Open Alice's checklist via row actions dropdown and resolve it
+    // Open Alice's checklist via row click into the detail drawer and resolve it
     await act(async () => {
       actionMenuBtns[0].click();
     });
@@ -770,7 +770,7 @@ describe('Web Admin UI state guards', () => {
     });
 
     const actionMenuBtns = Array.from(
-      container.querySelectorAll('button[title="Actions"]'),
+      container.querySelectorAll('button[aria-label^="Open employee details for"]'),
     ) as HTMLButtonElement[];
 
     // 1) Open Alice, submit task (pending), click Close, then open Bob -> + Add Task must NOT be stuck disabled
@@ -1357,6 +1357,14 @@ describe('Web Admin UI state guards', () => {
     });
 
     // Switch to Workspace B (EMPLOYEE role -> loadAll #3 resolves fast) while loadAll #2 is still pending
+    // Design A+C: row click opens the detail drawer; Switch is its footer action.
+    await act(async () => {
+      (
+        container.querySelector(
+          'button[aria-label="Open workspace details for Workspace B"]',
+        ) as HTMLButtonElement
+      ).click();
+    });
     const switchBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.trim() === 'Switch',
     ) as HTMLButtonElement;
@@ -1645,7 +1653,7 @@ describe('Web Admin UI state guards', () => {
     });
 
     const actionMenuBtn = container.querySelector(
-      'button[title="Actions"]',
+      'button[aria-label^="Open employee details for"]',
     ) as HTMLButtonElement;
     await act(async () => {
       actionMenuBtn.click();
@@ -1910,7 +1918,7 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
 
-    const actionMenuBtn = container.querySelector('button[title="Actions"]') as HTMLButtonElement;
+    const actionMenuBtn = container.querySelector('button[aria-label^="Open employee details for"]') as HTMLButtonElement;
     expect(actionMenuBtn).toBeTruthy();
     await act(async () => {
       actionMenuBtn.click();
@@ -2110,14 +2118,24 @@ describe('Web Admin UI state guards', () => {
       });
     };
 
-    const switchBtnFor = (name: string) => {
-      const p = Array.from(container.querySelectorAll('p')).find(
-        (el) => el.textContent?.trim() === name,
-      );
-      const card = p?.closest('div')?.parentElement;
-      return Array.from(card?.querySelectorAll('button') ?? []).find(
+    // Design A+C: row click opens the detail drawer; Switch is its footer action.
+    const switchToWorkspace = async (name: string) => {
+      await act(async () => {
+        (
+          container.querySelector(
+            `button[aria-label="Open workspace details for ${name}"]`,
+          ) as HTMLButtonElement
+        ).click();
+      });
+      const switchBtn = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === 'Switch',
       ) as HTMLButtonElement;
+      await act(async () => {
+        switchBtn.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
     };
 
     // 1) Send an invite on wsA -> handleSendInvite calls loadAll() on same workspace -> issuedToken must remain rendered
@@ -2178,12 +2196,7 @@ describe('Web Admin UI state guards', () => {
 
     // 3) Switch to wsB (OWNER, fetchWorkspaceSso rejects -> null) -> SSO fields, groupRows, secret & issuedToken reset
     await clickSubTab('Workspaces & Plan');
-    await act(async () => {
-      switchBtnFor('Workspace B').click();
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await switchToWorkspace('Workspace B');
 
     await clickSubTab('SSO & Group Mapping');
     const ssoB = getSsoControls();
@@ -2204,24 +2217,14 @@ describe('Web Admin UI state guards', () => {
 
     // 4) Switch back to wsA (re-populates SSO + unsaved secret), then switch to wsC (EMPLOYEE -> non-admin else branch)
     await clickSubTab('Workspaces & Plan');
-    await act(async () => {
-      switchBtnFor('Workspace A').click();
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await switchToWorkspace('Workspace A');
     await clickSubTab('SSO & Group Mapping');
     await act(async () => {
       setInputValue(getSsoControls().secretInput, 'unsaved-secret-2');
     });
 
     await clickSubTab('Workspaces & Plan');
-    await act(async () => {
-      switchBtnFor('Workspace C').click();
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await switchToWorkspace('Workspace C');
     await clickSubTab('SSO & Group Mapping');
     const ssoC = getSsoControls();
     expect(ssoC.selects[0].value).toBe('MICROSOFT');
@@ -2856,11 +2859,15 @@ describe('Web Admin UI state guards', () => {
 
     // Switch to Workspace C (EMPLOYEE) where fetchCurrentWorkspace rejects after switchAdminWorkspace succeeds
     await clickTab('Workspaces & Plan');
-    const wsCP = Array.from(container.querySelectorAll('p')).find(
-      (el) => el.textContent?.trim() === 'Workspace C',
-    );
-    const wsCCard = wsCP?.closest('div')?.parentElement;
-    const switchBtn = Array.from(wsCCard?.querySelectorAll('button') ?? []).find(
+    // Design A+C: row click opens the detail drawer; Switch is its footer action.
+    await act(async () => {
+      (
+        container.querySelector(
+          'button[aria-label="Open workspace details for Workspace C"]',
+        ) as HTMLButtonElement
+      ).click();
+    });
+    const switchBtn = Array.from(container.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === 'Switch',
     ) as HTMLButtonElement;
 

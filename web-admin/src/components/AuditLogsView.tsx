@@ -4,14 +4,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Copy,
-  FileCode2,
-  Globe,
   RefreshCw,
   Search,
   ShieldAlert,
-  UserCheck,
 } from 'lucide-react';
 import {
   ApiError,
@@ -21,12 +17,14 @@ import {
   HttpRequestLogItem,
   PaginatedAuditLogs,
 } from '../api/client';
-import { Badge, BadgeTone } from './ui/Badge';
+import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { Avatar } from './ui/Avatar';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { formatCompactDate } from '../utils/compactDate';
 import { inputClassName, Select } from './ui/FormControls';
-import { ModalShell } from './ui/ModalShell';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { cn } from './ui/cn';
@@ -57,7 +55,26 @@ const ACTION_OPTIONS = [
   { value: 'PAYROLL_', labelEn: 'Payroll (PAYROLL_*)', labelAr: 'الرواتب' },
 ];
 
-function actionTone(action: string): BadgeTone {
+// --- Design A+C compact pills: one distinct colour per value ---
+function compactPill(label: string, colorClassName: string, title?: string) {
+  return (
+    <span
+      title={title ?? label}
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+        colorClassName,
+      )}
+    >
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Action pill colour: danger/success outcomes keep their semantic colour,
+ * everything else is coloured by action family so families scan apart.
+ */
+function actionPillClassName(action: string): string {
   if (
     action.includes('FAILED') ||
     action.includes('LOCKED') ||
@@ -66,7 +83,7 @@ function actionTone(action: string): BadgeTone {
     action.includes('FORBIDDEN') ||
     action.includes('REUSE')
   ) {
-    return 'danger';
+    return 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
   }
   if (
     action.includes('CREATED') ||
@@ -75,15 +92,99 @@ function actionTone(action: string): BadgeTone {
     action.includes('REACTIVATED') ||
     action.includes('SUCCESS')
   ) {
-    return 'success';
+    return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300';
   }
-  return 'warning';
+  if (action.startsWith('AUTH_')) return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+  if (action.startsWith('EMPLOYEE_')) return 'bg-sky-500/15 text-sky-700 dark:text-sky-300';
+  if (action.startsWith('EMPLOYMENT_')) return 'bg-violet-500/15 text-violet-700 dark:text-violet-300';
+  if (action.startsWith('ATTENDANCE_')) return 'bg-teal-500/15 text-teal-800 dark:text-teal-300';
+  if (action.startsWith('LEAVE_')) return 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300';
+  if (action.startsWith('BRANCH_')) return 'bg-orange-500/15 text-orange-800 dark:text-orange-300';
+  if (action.startsWith('PAYROLL_')) return 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300';
+  return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
 }
 
-function methodTone(method: string): BadgeTone {
-  if (method === 'DELETE') return 'danger';
-  if (method === 'POST' || method === 'PUT' || method === 'PATCH') return 'brand';
-  return 'info';
+const RESOURCE_PRESENTATION: Record<
+  string,
+  { label: string; labelAr: string; colorClassName: string }
+> = {
+  User: {
+    label: 'Employees',
+    labelAr: 'الموظفون',
+    colorClassName: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  },
+  AuthSession: {
+    label: 'Auth',
+    labelAr: 'المصادقة',
+    colorClassName: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+  },
+  EmploymentChange: {
+    label: 'Employment',
+    labelAr: 'التغييرات الوظيفية',
+    colorClassName: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  },
+  AttendanceRecord: {
+    label: 'Attendance',
+    labelAr: 'الحضور',
+    colorClassName: 'bg-teal-500/15 text-teal-800 dark:text-teal-300',
+  },
+  LeaveRequest: {
+    label: 'Leave',
+    labelAr: 'الإجازات',
+    colorClassName: 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300',
+  },
+  Branch: {
+    label: 'Branch',
+    labelAr: 'الفروع',
+    colorClassName: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
+  },
+  Payroll: {
+    label: 'Payroll',
+    labelAr: 'الرواتب',
+    colorClassName: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300',
+  },
+};
+
+function resourcePill(resource: string, isArabic: boolean) {
+  const presentation = RESOURCE_PRESENTATION[resource];
+  if (!presentation) {
+    return compactPill(resource, 'bg-surface-subtle text-ink-secondary', resource);
+  }
+  return compactPill(
+    isArabic ? presentation.labelAr : presentation.label,
+    presentation.colorClassName,
+    resource,
+  );
+}
+
+function methodPillClassName(method: string): string {
+  if (method === 'GET') return 'bg-sky-500/15 text-sky-700 dark:text-sky-300';
+  if (method === 'POST') return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300';
+  if (method === 'PUT') return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+  if (method === 'PATCH') return 'bg-violet-500/15 text-violet-700 dark:text-violet-300';
+  if (method === 'DELETE') return 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+  return 'bg-slate-500/15 text-slate-700 dark:text-slate-300';
+}
+
+function statusCodePillClassName(statusCode: number): string {
+  if (statusCode >= 500) return 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+  if (statusCode >= 400) return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+  if (statusCode >= 300) return 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300';
+  return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300';
+}
+
+/** Compact local date + time for dense rows; drawers show the full value. */
+function formatCompactDateTime(value: string, isArabic: boolean): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  const localIso = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(
+    parsed.getDate(),
+  ).padStart(2, '0')}`;
+  const time = parsed.toLocaleTimeString(isArabic ? 'ar-SA' : 'en-SA', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `${formatCompactDate(localIso, isArabic)} · ${time}`;
 }
 
 type PageToken = number | 'ellipsis-start' | 'ellipsis-end';
@@ -127,6 +228,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const [selectedHttp, setSelectedHttp] = useState<HttpRequestLogItem | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
   const loadSeqRef = useRef(0);
 
@@ -191,33 +293,40 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
 
   const systemActorLabel = isArabic ? 'النظام / غير مصادق' : 'System / Unauthenticated';
 
+  // Design A+C: row click opens the read-only detail drawer.
+  const openLog = (item: AuditLogItem) => {
+    setCopiedJson(false);
+    setSelectedLog(item);
+  };
+
   const auditColumns = useMemo<ColumnDef<AuditLogItem>[]>(
     () => [
       {
-        accessorKey: 'createdAt',
+        id: 'actor',
+        accessorFn: (row) => row.actor?.name ?? systemActorLabel,
         header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={isArabic ? 'التوقيت' : 'Timestamp'}
-          />
+          <DataTableColumnHeader column={column} title={isArabic ? 'المنفذ' : 'Actor'} />
         ),
-        meta: {
-          label: isArabic ? 'التوقيت' : 'Timestamp',
-          cellClassName:
-            'whitespace-nowrap text-ink-secondary font-mono tabular-nums text-xs',
+        meta: { label: isArabic ? 'المنفذ' : 'Actor' },
+        cell: ({ row }) => {
+          const item = row.original;
+          const actorName = item.actor?.name ?? systemActorLabel;
+          return (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={actorName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {actorName}
+                </span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {item.actor
+                    ? `${item.actor.employeeId} · ${item.actor.role}`
+                    : systemActorLabel}
+                </span>
+              </div>
+            </div>
+          );
         },
-        cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1.5">
-            <Clock size={12} className="text-ink-muted" aria-hidden="true" />
-            {new Date(row.original.createdAt).toLocaleString(
-              isArabic ? 'ar-SA' : 'en-SA',
-              {
-                dateStyle: 'short',
-                timeStyle: 'medium',
-              },
-            )}
-          </span>
-        ),
       },
       {
         accessorKey: 'action',
@@ -229,11 +338,10 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         ),
         meta: {
           label: isArabic ? 'العملية' : 'Action',
-          cellClassName: 'whitespace-nowrap',
+          cellClassName: 'max-w-[220px]',
         },
-        cell: ({ row }) => (
-          <Badge tone={actionTone(row.original.action)}>{row.original.action}</Badge>
-        ),
+        cell: ({ row }) =>
+          compactPill(row.original.action, actionPillClassName(row.original.action)),
       },
       {
         accessorKey: 'resource',
@@ -243,42 +351,30 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
             title={isArabic ? 'المورد' : 'Resource'}
           />
         ),
-        meta: {
-          label: isArabic ? 'المورد' : 'Resource',
-          cellClassName: 'whitespace-nowrap font-semibold text-ink-primary',
-        },
-        cell: ({ row }) => row.original.resource,
+        meta: { label: isArabic ? 'المورد' : 'Resource' },
+        cell: ({ row }) => resourcePill(row.original.resource, isArabic),
       },
       {
-        id: 'actor',
-        accessorFn: (row) => row.actor?.name ?? systemActorLabel,
+        accessorKey: 'createdAt',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={isArabic ? 'المنفذ' : 'Actor'} />
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'التوقيت' : 'Timestamp'}
+          />
         ),
-        meta: { label: isArabic ? 'المنفذ' : 'Actor' },
-        cell: ({ row }) => {
-          const item = row.original;
-          return item.actor ? (
-            <div className="flex flex-col">
-              <span className="font-semibold text-ink-primary inline-flex items-center gap-1">
-                <UserCheck
-                  size={12}
-                  className="text-brand-teal flex-shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{item.actor.name}</span>
-                <span className="text-xs font-mono text-ink-muted tabular-nums">
-                  ({item.actor.employeeId})
-                </span>
-              </span>
-              <span className="text-xs text-ink-secondary">
-                {item.actor.email} · {item.actor.role}
-              </span>
-            </div>
-          ) : (
-            <span className="text-ink-muted italic text-xs">{systemActorLabel}</span>
-          );
+        meta: {
+          label: isArabic ? 'التوقيت' : 'Timestamp',
+          cellClassName: 'whitespace-nowrap text-ink-secondary tabular-nums',
         },
+        cell: ({ row }) => (
+          <span
+            title={new Date(row.original.createdAt).toLocaleString(
+              isArabic ? 'ar-SA' : 'en-SA',
+            )}
+          >
+            {formatCompactDateTime(row.original.createdAt, isArabic)}
+          </span>
+        ),
       },
       {
         accessorKey: 'ipAddress',
@@ -290,42 +386,32 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         ),
         meta: {
           label: isArabic ? 'عنوان IP' : 'IP Address',
-          cellClassName:
-            'whitespace-nowrap font-mono tabular-nums text-xs text-ink-secondary',
+          cellClassName: 'max-w-[140px] font-mono tabular-nums text-xs text-ink-secondary',
         },
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1">
-            <Globe size={12} className="text-ink-muted" aria-hidden="true" />
+          <span className="block truncate" title={row.original.ipAddress || undefined}>
             {row.original.ipAddress || '—'}
           </span>
         ),
       },
       {
-        id: 'details',
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'التفاصيل' : 'Details'),
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'التفاصيل' : 'Details',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row }) => (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setCopiedJson(false);
-              setSelectedLog(row.original);
-            }}
-          >
-            <FileCode2
-              size={13}
-              className="text-brand-600 dark:text-brand-400"
-              aria-hidden="true"
-            />
-            <span>{isArabic ? 'عرض البيانات' : 'Inspect JSON'}</span>
-          </Button>
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
         ),
       },
     ],
@@ -335,17 +421,6 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
   const httpColumns = useMemo<ColumnDef<HttpRequestLogItem>[]>(
     () => [
       {
-        accessorKey: 'timestamp',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={isArabic ? 'الوقت' : 'Time'} />
-        ),
-        meta: {
-          label: isArabic ? 'الوقت' : 'Time',
-          cellClassName: 'text-ink-secondary whitespace-nowrap font-mono tabular-nums text-xs',
-        },
-        cell: ({ row }) => new Date(row.original.timestamp).toLocaleTimeString(),
-      },
-      {
         accessorKey: 'method',
         header: ({ column }) => (
           <DataTableColumnHeader
@@ -354,9 +429,8 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
           />
         ),
         meta: { label: isArabic ? 'الطريقة' : 'Method' },
-        cell: ({ row }) => (
-          <Badge tone={methodTone(row.original.method)}>{row.original.method}</Badge>
-        ),
+        cell: ({ row }) =>
+          compactPill(row.original.method, methodPillClassName(row.original.method)),
       },
       {
         accessorKey: 'path',
@@ -365,9 +439,13 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         ),
         meta: {
           label: isArabic ? 'المسار' : 'Path',
-          cellClassName: 'text-ink-primary font-mono text-xs',
+          cellClassName: 'max-w-[320px] text-ink-primary font-mono text-xs',
         },
-        cell: ({ row }) => row.original.path,
+        cell: ({ row }) => (
+          <span className="block truncate" title={row.original.path}>
+            {row.original.path}
+          </span>
+        ),
       },
       {
         accessorKey: 'statusCode',
@@ -375,11 +453,11 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
           <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
         ),
         meta: { label: isArabic ? 'الحالة' : 'Status' },
-        cell: ({ row }) => (
-          <Badge tone={row.original.statusCode >= 400 ? 'danger' : 'success'}>
-            {row.original.statusCode}
-          </Badge>
-        ),
+        cell: ({ row }) =>
+          compactPill(
+            String(row.original.statusCode),
+            statusCodePillClassName(row.original.statusCode),
+          ),
       },
       {
         accessorKey: 'durationMs',
@@ -391,25 +469,56 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
         ),
         meta: {
           label: isArabic ? 'الزمن' : 'Latency',
-          cellClassName: 'text-ink-secondary font-mono tabular-nums text-xs',
+          cellClassName: 'text-ink-secondary tabular-nums whitespace-nowrap',
         },
         cell: ({ row }) => `${row.original.durationMs}ms`,
+      },
+      {
+        accessorKey: 'timestamp',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الوقت' : 'Time'} />
+        ),
+        meta: {
+          label: isArabic ? 'الوقت' : 'Time',
+          cellClassName: 'text-ink-secondary whitespace-nowrap tabular-nums',
+        },
+        cell: ({ row }) => formatCompactDateTime(row.original.timestamp, isArabic),
       },
       {
         accessorKey: 'requestId',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            align="end"
             title={isArabic ? 'معرف الطلب' : 'Request ID'}
           />
         ),
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-ink-muted text-end font-mono tabular-nums text-xs',
           label: isArabic ? 'معرف الطلب' : 'Request ID',
+          cellClassName: 'text-ink-muted font-mono tabular-nums text-xs',
         },
-        cell: ({ row }) => row.original.requestId.slice(0, 8),
+        cell: ({ row }) => (
+          <span title={row.original.requestId}>{row.original.requestId.slice(0, 8)}</span>
+        ),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
     [isArabic],
@@ -534,67 +643,43 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
             </div>
           ) : (
             data.items.map((item) => (
-              <div key={item.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <Badge tone={actionTone(item.action)}>{item.action}</Badge>
-                  <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-ink-secondary">
-                    <Clock size={12} className="text-ink-muted" aria-hidden="true" />
-                    {new Date(item.createdAt).toLocaleString(isArabic ? 'ar-SA' : 'en-SA', {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    })}
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openLog(item)}
+                aria-label={
+                  isArabic
+                    ? `فتح تفاصيل سجل ${item.action}`
+                    : `Open audit details for ${item.action}`
+                }
+                className={cn(
+                  'flex w-full items-center gap-2.5 px-4 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                  selectedLog?.id === item.id && 'bg-brand-50/70 dark:bg-brand-400/10',
+                )}
+              >
+                <Avatar name={item.actor?.name ?? systemActorLabel} size="md" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-ink-primary">
+                      {item.actor?.name ?? systemActorLabel}
+                    </span>
+                    <span className="shrink-0">{resourcePill(item.resource, isArabic)}</span>
                   </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <div className="min-w-0">
-                    {item.actor ? (
-                      <div className="space-y-0.5">
-                        <div className="font-semibold text-ink-primary inline-flex items-center gap-1 max-w-full">
-                          <UserCheck
-                            size={13}
-                            className="text-brand-teal flex-shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{item.actor.name}</span>
-                          <span className="text-xs font-mono text-ink-muted tabular-nums">
-                            ({item.actor.employeeId})
-                          </span>
-                        </div>
-                        <p className="text-xs text-ink-secondary truncate">
-                          {item.actor.email} · {item.actor.role}
-                        </p>
-                      </div>
-                    ) : (
-                      <span className="text-ink-muted italic text-xs">{systemActorLabel}</span>
-                    )}
-                  </div>
-
-                  <Badge tone="neutral">{item.resource}</Badge>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="inline-flex items-center gap-1 font-mono tabular-nums text-xs text-ink-secondary">
-                    <Globe size={12} className="text-ink-muted" aria-hidden="true" />
-                    {item.ipAddress || '—'}
+                  <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                    {item.actor ? `${item.actor.employeeId} · ${item.actor.role} · ` : ''}
+                    {formatCompactDateTime(item.createdAt, isArabic)}
+                    {item.ipAddress ? ` · ${item.ipAddress}` : ''}
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setCopiedJson(false);
-                      setSelectedLog(item);
-                    }}
-                  >
-                    <FileCode2
-                      size={13}
-                      className="text-brand-600 dark:text-brand-400"
-                      aria-hidden="true"
-                    />
-                    <span>{isArabic ? 'عرض البيانات' : 'Inspect JSON'}</span>
-                  </Button>
-                </div>
-              </div>
+                  <span className="mt-1 block max-w-full">
+                    {compactPill(item.action, actionPillClassName(item.action))}
+                  </span>
+                </span>
+                <ChevronRight
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0 text-ink-muted rtl:rotate-180"
+                />
+              </button>
             ))
           )}
         </div>
@@ -623,7 +708,11 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
           enableColumnVisibility
           isArabic={isArabic}
           containerClassName="hidden md:block p-3"
-          tableClassName="min-w-[920px] text-xs"
+          tableClassName={cn(compactTableClassName, 'min-w-[780px] text-xs')}
+          onRowClick={openLog}
+          rowClassName={(item) =>
+            selectedLog?.id === item.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
+          }
         />
 
         {/* Windowed Ellipsis Paginator Footer */}
@@ -709,28 +798,46 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
           />
           <CardContent>
             {/* Mobile HTTP Cards (< md) */}
-            <div className="md:hidden space-y-2.5">
+            <div className="md:hidden divide-y divide-line/80">
               {httpLogs.slice(0, 20).map((item) => (
-                <div
+                <button
                   key={`mobile-http-${item.requestId}-${item.timestamp}`}
-                  className="rounded-xl border border-line bg-surface-subtle/60 p-3 space-y-1.5 text-xs"
+                  type="button"
+                  onClick={() => setSelectedHttp(item)}
+                  aria-label={
+                    isArabic
+                      ? `فتح تفاصيل طلب ${item.method} ${item.path}`
+                      : `Open request details for ${item.method} ${item.path}`
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                    selectedHttp?.requestId === item.requestId &&
+                      selectedHttp?.timestamp === item.timestamp &&
+                      'bg-brand-50/70 dark:bg-brand-400/10',
+                  )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge tone={methodTone(item.method)}>{item.method}</Badge>
-                      <Badge tone={item.statusCode >= 400 ? 'danger' : 'success'}>
-                        {item.statusCode}
-                      </Badge>
-                    </div>
-                    <span className="font-mono tabular-nums text-ink-muted">
-                      {item.durationMs}ms · {new Date(item.timestamp).toLocaleTimeString()}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      {compactPill(item.method, methodPillClassName(item.method))}
+                      {compactPill(
+                        String(item.statusCode),
+                        statusCodePillClassName(item.statusCode),
+                      )}
+                      <span className="truncate font-mono text-xs text-ink-primary">
+                        {item.path}
+                      </span>
                     </span>
-                  </div>
-                  <p className="font-mono text-ink-primary break-all">{item.path}</p>
-                  <p className="font-mono text-ink-muted tabular-nums">
-                    {isArabic ? 'المعرف:' : 'Req ID:'} {item.requestId.slice(0, 8)}
-                  </p>
-                </div>
+                    <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                      {formatCompactDateTime(item.timestamp, isArabic)} · {item.durationMs}ms ·{' '}
+                      {item.requestId.slice(0, 8)}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-ink-muted rtl:rotate-180"
+                  />
+                </button>
               ))}
             </div>
 
@@ -742,94 +849,197 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
               pageSize={20}
               isArabic={isArabic}
               containerClassName="hidden md:block"
-              tableClassName="min-w-[820px] text-xs font-mono tabular-nums"
+              tableClassName={cn(compactTableClassName, 'min-w-[760px] text-xs tabular-nums')}
+              onRowClick={(item) => setSelectedHttp(item)}
+              rowClassName={(item) =>
+                selectedHttp?.requestId === item.requestId &&
+                selectedHttp?.timestamp === item.timestamp
+                  ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                  : ''
+              }
             />
           </CardContent>
         </Card>
       )}
 
-      {/* JSON Payload Modal */}
-      <ModalShell
-        open={Boolean(selectedLog)}
-        onClose={() => {
-          setSelectedLog(null);
-          setCopiedJson(false);
-        }}
-        title={
-          selectedLog ? (
+      {/* Audit detail drawer (Design C): read-only actor/action/entity/metadata */}
+      {selectedLog && (
+        <DetailDrawer
+          open={true}
+          onClose={() => {
+            setSelectedLog(null);
+            setCopiedJson(false);
+          }}
+          closeLabel={isArabic ? 'إغلاق' : 'Close'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedLog.actor?.name ?? systemActorLabel} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {selectedLog.actor?.name ?? systemActorLabel}
+                </span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedLog.actor
+                    ? `${selectedLog.actor.employeeId} · ${selectedLog.actor.role}`
+                    : systemActorLabel}
+                </span>
+              </span>
+            </span>
+          }
+          subtitle={isArabic ? 'تفاصيل سجل التدقيق' : 'Audit Event Payload'}
+          footer={
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={actionTone(selectedLog.action)}>{selectedLog.action}</Badge>
-              <span>{isArabic ? 'تفاصيل سجل التدقيق' : 'Audit Event Payload'}</span>
+              <Button
+                variant="outline"
+                size="md"
+                className="flex-1 min-w-[120px] font-semibold"
+                onClick={() => void handleCopyJson()}
+              >
+                {copiedJson ? (
+                  <>
+                    <Check size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>{isArabic ? 'تم النسخ' : 'Copied'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={14} aria-hidden="true" />
+                    <span>{isArabic ? 'نسخ JSON' : 'Copy JSON'}</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="navy"
+                size="md"
+                className="flex-1 min-w-[110px] font-semibold"
+                onClick={() => {
+                  setSelectedLog(null);
+                  setCopiedJson(false);
+                }}
+              >
+                {isArabic ? 'إغلاق' : 'Close'}
+              </Button>
             </div>
-          ) : (
-            ''
-          )
-        }
-        subtitle={selectedLog ? `ID: ${selectedLog.id}` : undefined}
-        maxWidthClass="max-w-lg"
-        closeLabel={isArabic ? 'إغلاق' : 'Close'}
-        footer={
-          <div className="flex items-center justify-between gap-2">
-            <Button variant="outline" size="sm" onClick={() => void handleCopyJson()}>
-              {copiedJson ? (
-                <>
-                  <Check size={14} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  <span>{isArabic ? 'تم النسخ' : 'Copied'}</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={14} aria-hidden="true" />
-                  <span>{isArabic ? 'نسخ JSON' : 'Copy JSON'}</span>
-                </>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {compactPill(selectedLog.action, actionPillClassName(selectedLog.action))}
+              {resourcePill(selectedLog.resource, isArabic)}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'المورد' : 'Resource'}>
+                <span className="font-semibold">{selectedLog.resource}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'التوقيت' : 'Timestamp'}>
+                <span className="tabular-nums">
+                  {new Date(selectedLog.createdAt).toLocaleString(
+                    isArabic ? 'ar-SA' : 'en-SA',
+                    { dateStyle: 'medium', timeStyle: 'medium' },
+                  )}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'المنفذ' : 'Actor'}>
+                {selectedLog.actor
+                  ? `${selectedLog.actor.name} (${selectedLog.actor.employeeId})`
+                  : systemActorLabel}
+              </DetailField>
+              <DetailField label={isArabic ? 'عنوان IP' : 'IP Address'}>
+                <span className="font-mono tabular-nums">
+                  {selectedLog.ipAddress || '—'}
+                </span>
+              </DetailField>
+              {selectedLog.actor?.email && (
+                <DetailField label={isArabic ? 'البريد الإلكتروني' : 'Email'}>
+                  <span className="break-all">{selectedLog.actor.email}</span>
+                </DetailField>
               )}
-            </Button>
+              {selectedLog.actor?.department && (
+                <DetailField label={isArabic ? 'القسم' : 'Department'}>
+                  {selectedLog.actor.department}
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+
+            <DetailField label={isArabic ? 'معرف الحدث' : 'Event ID'}>
+              <span className="break-all font-mono text-xs tabular-nums">
+                {selectedLog.id}
+              </span>
+            </DetailField>
+
+            <DetailField label={isArabic ? 'تفاصيل الحدث (JSON)' : 'Event Metadata (JSON)'}>
+              <pre className="max-h-72 overflow-x-auto rounded-xl border border-line bg-brand-navyDark p-3.5 font-mono text-xs text-emerald-300">
+                {JSON.stringify(selectedLog.detailsJson ?? {}, null, 2)}
+              </pre>
+            </DetailField>
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* HTTP request detail drawer (Design C): read-only */}
+      {selectedHttp && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedHttp(null)}
+          closeLabel={isArabic ? 'إغلاق' : 'Close'}
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {compactPill(selectedHttp.method, methodPillClassName(selectedHttp.method))}
+              {compactPill(
+                String(selectedHttp.statusCode),
+                statusCodePillClassName(selectedHttp.statusCode),
+              )}
+              <span className="min-w-0 truncate font-mono text-sm">{selectedHttp.path}</span>
+            </span>
+          }
+          subtitle={isArabic ? 'تفاصيل طلب واجهة البرمجة' : 'HTTP Request Details'}
+          footer={
             <Button
               variant="navy"
-              size="sm"
-              onClick={() => {
-                setSelectedLog(null);
-                setCopiedJson(false);
-              }}
+              size="md"
+              className="w-full font-semibold"
+              onClick={() => setSelectedHttp(null)}
             >
               {isArabic ? 'إغلاق' : 'Close'}
             </Button>
-          </div>
-        }
-      >
-        {selectedLog && (
-          <div className="space-y-4">
-            <div className="space-y-2 text-xs rounded-xl bg-surface-subtle border border-line p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">{isArabic ? 'المورد:' : 'Resource:'}</span>
-                <span className="font-semibold text-ink-primary">{selectedLog.resource}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">{isArabic ? 'المنفذ:' : 'Actor:'}</span>
-                <span className="font-semibold text-ink-primary">
-                  {selectedLog.actor
-                    ? `${selectedLog.actor.name} (${selectedLog.actor.employeeId})`
-                    : systemActorLabel}
+          }
+        >
+          <div className="space-y-5">
+            <DetailField label={isArabic ? 'المسار' : 'Path'}>
+              <span className="break-all font-mono text-xs">{selectedHttp.path}</span>
+            </DetailField>
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الطريقة' : 'Method'}>
+                {selectedHttp.method}
+              </DetailField>
+              <DetailField label={isArabic ? 'الحالة' : 'Status'}>
+                <span className="tabular-nums">{selectedHttp.statusCode}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الزمن' : 'Latency'}>
+                <span className="tabular-nums">{selectedHttp.durationMs}ms</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الوقت' : 'Time'}>
+                <span className="tabular-nums">
+                  {new Date(selectedHttp.timestamp).toLocaleString(
+                    isArabic ? 'ar-SA' : 'en-SA',
+                    { dateStyle: 'medium', timeStyle: 'medium' },
+                  )}
                 </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">{isArabic ? 'عنوان IP:' : 'IP Address:'}</span>
-                <span className="font-mono tabular-nums text-ink-primary">
-                  {selectedLog.ipAddress || '—'}
+              </DetailField>
+              <DetailField label={isArabic ? 'عنوان IP للعميل' : 'Client IP'}>
+                <span className="font-mono tabular-nums">
+                  {selectedHttp.clientIp || '—'}
                 </span>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-1.5">
-                {isArabic ? 'تفاصيل الحدث (JSON)' : 'Event Metadata (JSON)'}
-              </p>
-              <pre className="rounded-xl bg-brand-navyDark text-emerald-300 border border-line p-3.5 text-xs font-mono overflow-x-auto max-h-72">
-                {JSON.stringify(selectedLog.detailsJson ?? {}, null, 2)}
-              </pre>
-            </div>
+              </DetailField>
+              <DetailField label={isArabic ? 'معرف الطلب' : 'Request ID'}>
+                <span className="break-all font-mono text-xs tabular-nums">
+                  {selectedHttp.requestId}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
           </div>
-        )}
-      </ModalShell>
+        </DetailDrawer>
+      )}
     </div>
   );
 };

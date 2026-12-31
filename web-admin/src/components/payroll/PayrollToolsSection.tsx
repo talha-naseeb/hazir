@@ -1,11 +1,16 @@
-import React, { useId } from 'react';
-import { Calculator, PlugZap, RefreshCw, ShieldAlert } from 'lucide-react';
+import React, { useId, useMemo, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Calculator, ChevronRight, PlugZap, RefreshCw, ShieldAlert } from 'lucide-react';
 import { IntegrationConfigItem, OutboxJobRecord, OutboxQueueStats } from '../../api/client';
 import { EosbResult, PayrollAnomalyReport } from '../../api/copilotApi';
 import { PayrollRunRecord } from '../../api/client';
+import { formatCompactDate } from '../../utils/compactDate';
+import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
+import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
 
@@ -28,6 +33,80 @@ function customerSafeJobError(job: OutboxJobRecord, isArabic: boolean): string {
   }
   return isArabic ? 'فشل التسليم.' : 'Delivery failed.';
 }
+
+/**
+ * Design A+C for the tools lists (integrations, failed delivery jobs,
+ * anomaly flags): compact dense tables, distinct-colour provider/status/
+ * severity pills, compact dates, 1-line truncation, chevron, no action
+ * buttons in rows; row click / Enter / Space opens a DetailDrawer with
+ * the full record and the prominent solid actions in its footer.
+ * Handlers and their busy/disabled rules are unchanged.
+ *
+ * Exception (kept inline, compact): the EOSB calculator is a form —
+ * its inputs and result must stay together for editing — and the queue
+ * summary / retry / drain / audit controls are section-level actions,
+ * not per-row actions, so they stay in their card headers.
+ */
+const PROVIDER_PILL_CLASSES: Record<string, string> = {
+  TEAMS: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  OUTLOOK: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  ENTRA_SSO: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+  EMAIL: 'bg-teal-500/15 text-teal-800 dark:text-teal-300',
+  PUSH: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
+};
+
+const JOB_STATUS_PILL_CLASSES: Record<string, string> = {
+  DEAD: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  FAILED: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  PENDING: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  RUNNING: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  DELIVERED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+  CANCELLED: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+};
+
+const SEVERITY_PILL_CLASSES: Record<string, string> = {
+  HIGH: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  MEDIUM: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  LOW: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+};
+
+const NEUTRAL_PILL_CLASSES = 'bg-surface-subtle text-ink-secondary';
+
+const Pill: React.FC<{ className?: string; children: React.ReactNode }> = ({
+  className,
+  children,
+}) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+      className ?? NEUTRAL_PILL_CLASSES,
+    )}
+  >
+    {children}
+  </span>
+);
+
+const OpenChevron: React.FC = () => (
+  <ChevronRight
+    size={16}
+    aria-hidden="true"
+    className="inline-block text-ink-muted rtl:rotate-180"
+  />
+);
+
+function integrationActivity(cfg: IntegrationConfigItem, isArabic: boolean): string {
+  if (cfg.lastErrorMessage) {
+    return `${isArabic ? 'آخر خطأ:' : 'Last error:'} ${cfg.lastErrorMessage}`;
+  }
+  if (cfg.lastSuccessAt) {
+    return `${isArabic ? 'آخر نجاح:' : 'Last OK:'} ${new Date(
+      cfg.lastSuccessAt,
+    ).toLocaleTimeString()}`;
+  }
+  return isArabic ? 'جاهز للإرسال' : 'Ready for dispatch';
+}
+
+type AnomalyItem = PayrollAnomalyReport['anomalies'][number];
 
 interface PayrollToolsSectionProps {
   isArabic: boolean;
@@ -96,6 +175,283 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
   const totalId = useId();
   const yearsId = useId();
 
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedAnomalyIndex, setSelectedAnomalyIndex] = useState<number | null>(null);
+
+  const selectedIntegration = selectedProvider
+    ? (integrations.find((cfg) => cfg.provider === selectedProvider) ?? null)
+    : null;
+  const selectedJob = selectedJobId
+    ? (failedJobs.find((job) => job.id === selectedJobId) ?? null)
+    : null;
+  const selectedAnomaly: AnomalyItem | null =
+    selectedAnomalyIndex !== null && anomalyReport
+      ? (anomalyReport.anomalies[selectedAnomalyIndex] ?? null)
+      : null;
+
+  const integrationColumns = useMemo<ColumnDef<IntegrationConfigItem>[]>(
+    () => [
+      {
+        accessorKey: 'provider',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المزوّد' : 'Provider'}
+          />
+        ),
+        meta: { label: isArabic ? 'المزوّد' : 'Provider' },
+        cell: ({ row }) => (
+          <Pill className={PROVIDER_PILL_CLASSES[row.original.provider]}>
+            {row.original.provider}
+          </Pill>
+        ),
+      },
+      {
+        accessorKey: 'enabled',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) =>
+          row.original.enabled ? (
+            <Pill className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+              {isArabic ? 'مفعّل' : 'ENABLED'}
+            </Pill>
+          ) : (
+            <Pill className="bg-slate-500/15 text-slate-700 dark:text-slate-300">
+              {isArabic ? 'معطّل' : 'DISABLED'}
+            </Pill>
+          ),
+      },
+      {
+        id: 'activity',
+        enableSorting: false,
+        header: () => (isArabic ? 'آخر نشاط' : 'Last activity'),
+        meta: {
+          label: isArabic ? 'آخر نشاط' : 'Last activity',
+          cellClassName: 'max-w-[360px]',
+        },
+        cell: ({ row }) => {
+          const activity = integrationActivity(row.original, isArabic);
+          return (
+            <p className="truncate text-ink-secondary tabular-nums" title={activity}>
+              {activity}
+            </p>
+          );
+        },
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => <OpenChevron />,
+      },
+    ],
+    [isArabic],
+  );
+
+  const jobColumns = useMemo<ColumnDef<OutboxJobRecord>[]>(
+    () => [
+      {
+        accessorKey: 'provider',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المزوّد' : 'Provider'}
+          />
+        ),
+        meta: { label: isArabic ? 'المزوّد' : 'Provider' },
+        cell: ({ row }) => (
+          <Pill className={PROVIDER_PILL_CLASSES[row.original.provider]}>
+            {row.original.provider}
+          </Pill>
+        ),
+      },
+      {
+        accessorKey: 'eventType',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحدث' : 'Event'} />
+        ),
+        meta: {
+          label: isArabic ? 'الحدث' : 'Event',
+          cellClassName: 'max-w-[220px]',
+        },
+        cell: ({ row }) => (
+          <p
+            className="truncate font-semibold text-ink-primary"
+            title={row.original.eventType}
+          >
+            {row.original.eventType}
+          </p>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={isArabic ? 'الحالة' : 'Status'} />
+        ),
+        meta: { label: isArabic ? 'الحالة' : 'Status' },
+        cell: ({ row }) => (
+          <Pill className={JOB_STATUS_PILL_CLASSES[row.original.status]}>
+            {row.original.status === 'DEAD'
+              ? isArabic
+                ? 'متوقفة'
+                : 'DEAD'
+              : isArabic
+                ? 'فاشلة'
+                : 'FAILED'}
+          </Pill>
+        ),
+      },
+      {
+        accessorKey: 'attempts',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المحاولات' : 'Attempts'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'المحاولات' : 'Attempts',
+          cellClassName: 'tabular-nums text-ink-secondary whitespace-nowrap',
+        },
+        cell: ({ row }) => `${row.original.attempts}/${row.original.maxAttempts}`,
+      },
+      {
+        id: 'error',
+        enableSorting: false,
+        header: () => (isArabic ? 'السبب' : 'Reason'),
+        meta: {
+          label: isArabic ? 'السبب' : 'Reason',
+          cellClassName: 'max-w-[280px]',
+        },
+        cell: ({ row }) => {
+          const reason = customerSafeJobError(row.original, isArabic);
+          return (
+            <p className="truncate text-ink-secondary" title={reason}>
+              {reason}
+            </p>
+          );
+        },
+      },
+      {
+        accessorKey: 'runAt',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'المحاولة التالية' : 'Next retry'}
+          />
+        ),
+        meta: {
+          label: isArabic ? 'المحاولة التالية' : 'Next retry',
+          cellClassName: 'tabular-nums text-ink-secondary whitespace-nowrap',
+        },
+        cell: ({ row }) =>
+          row.original.status === 'DEAD'
+            ? '—'
+            : formatCompactDate(row.original.runAt, isArabic),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => <OpenChevron />,
+      },
+    ],
+    [isArabic],
+  );
+
+  const anomalyColumns = useMemo<ColumnDef<AnomalyItem>[]>(
+    () => [
+      {
+        accessorKey: 'severity',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الخطورة' : 'Severity'}
+          />
+        ),
+        meta: { label: isArabic ? 'الخطورة' : 'Severity' },
+        cell: ({ row }) => (
+          <Pill className={SEVERITY_PILL_CLASSES[row.original.severity]}>
+            {row.original.severity}
+          </Pill>
+        ),
+      },
+      {
+        id: 'employee',
+        accessorFn: (row) => row.employeeName || row.code,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف / الرمز' : 'Employee / Code'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف / الرمز' : 'Employee / Code' },
+        cell: ({ row }) => {
+          const name = row.original.employeeName || row.original.code;
+          return (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={name} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">{name}</span>
+                <span className="text-[11px] text-ink-muted truncate">
+                  {row.original.code}
+                </span>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: 'message',
+        enableSorting: false,
+        header: () => (isArabic ? 'التنبيه' : 'Flag'),
+        meta: {
+          label: isArabic ? 'التنبيه' : 'Flag',
+          cellClassName: 'max-w-[320px]',
+        },
+        cell: ({ row }) => (
+          <p className="truncate text-ink-secondary" title={row.original.message}>
+            {row.original.message}
+          </p>
+        ),
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => <OpenChevron />,
+      },
+    ],
+    [isArabic],
+  );
+
   return (
     <div className="space-y-6">
       {/* Microsoft 365 & Enterprise Integrations Panel */}
@@ -128,68 +484,67 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             }
           />
           <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* Mobile compact rows (< md): tap opens the detail drawer */}
+            <div className="md:hidden divide-y divide-line/80">
               {integrations.map((cfg) => (
-                <div
-                  key={cfg.provider}
-                  className="min-w-0 flex flex-col justify-between p-4 rounded-xl bg-surface-subtle border border-line gap-3"
+                <button
+                  key={`mobile-integration-${cfg.provider}`}
+                  type="button"
+                  onClick={() => setSelectedProvider(cfg.provider)}
+                  aria-label={
+                    isArabic
+                      ? `فتح تفاصيل تكامل ${cfg.provider}`
+                      : `Open ${cfg.provider} integration details`
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                    selectedProvider === cfg.provider &&
+                      'bg-brand-50/70 dark:bg-brand-400/10',
+                  )}
                 >
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                      <span className="font-bold text-xs text-ink-primary truncate">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <Pill className={cn('shrink-0', PROVIDER_PILL_CLASSES[cfg.provider])}>
                         {cfg.provider}
-                      </span>
-                      <Badge tone={cfg.enabled ? 'success' : 'neutral'} className="shrink-0">
-                        {cfg.enabled
-                          ? isArabic
-                            ? 'مفعّل'
-                            : 'ENABLED'
-                          : isArabic
-                            ? 'معطّل'
-                            : 'DISABLED'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-ink-secondary font-mono tabular-nums break-words">
-                      {cfg.lastErrorMessage
-                        ? `${isArabic ? 'آخر خطأ:' : 'Last error:'} ${cfg.lastErrorMessage}`
-                        : cfg.lastSuccessAt
-                          ? `${isArabic ? 'آخر نجاح:' : 'Last OK:'} ${new Date(cfg.lastSuccessAt).toLocaleTimeString()}`
-                          : isArabic
-                            ? 'جاهز للإرسال'
-                            : 'Ready for dispatch'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 min-w-[84px]"
-                      loading={busyKey === `toggle:${cfg.provider}`}
-                      disabled={busyKey !== null}
-                      onClick={() => void onToggleProvider(cfg.provider, !cfg.enabled)}
-                    >
-                      {cfg.enabled
-                        ? isArabic
-                          ? 'تعطيل'
-                          : 'Disable'
-                        : isArabic
-                          ? 'تفعيل'
-                          : 'Enable'}
-                    </Button>
-                    <Button
-                      variant="navy"
-                      size="sm"
-                      className="flex-1 min-w-[124px]"
-                      loading={busyKey === `test:${cfg.provider}`}
-                      disabled={busyKey !== null}
-                      onClick={() => void onTestProvider(cfg.provider)}
-                    >
-                      {isArabic ? 'اختبار الاتصال' : 'Test Connection'}
-                    </Button>
-                  </div>
-                </div>
+                      </Pill>
+                      {cfg.enabled ? (
+                        <Pill className="shrink-0 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                          {isArabic ? 'مفعّل' : 'ENABLED'}
+                        </Pill>
+                      ) : (
+                        <Pill className="shrink-0 bg-slate-500/15 text-slate-700 dark:text-slate-300">
+                          {isArabic ? 'معطّل' : 'DISABLED'}
+                        </Pill>
+                      )}
+                    </span>
+                    <span className="mt-1 block truncate text-[11px] text-ink-muted tabular-nums">
+                      {integrationActivity(cfg, isArabic)}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-ink-muted rtl:rotate-180"
+                  />
+                </button>
               ))}
             </div>
+
+            {/* Desktop Structured Table (md+) */}
+            <DataTable
+              columns={integrationColumns}
+              data={integrations}
+              getRowId={(cfg) => cfg.provider}
+              isArabic={isArabic}
+              containerClassName="hidden md:block"
+              tableClassName={cn(compactTableClassName, 'min-w-[560px]')}
+              onRowClick={(cfg) => setSelectedProvider(cfg.provider)}
+              rowClassName={(cfg) =>
+                selectedProvider === cfg.provider
+                  ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                  : ''
+              }
+            />
 
             <div className="mt-6 border-t border-line pt-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +552,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                   <h3 className="text-sm font-bold text-ink-primary">
                     {isArabic ? 'طابور التسليم والمهام الفاشلة' : 'Outbound Delivery Queue'}
                   </h3>
-                  <p className="text-xs text-ink-secondary mt-1">
+                  <p className="text-xs text-ink-secondary mt-1 tabular-nums">
                     {isArabic
                       ? `قيد الانتظار ${queueStats?.pending ?? 0} · قيد التنفيذ ${queueStats?.running ?? 0} · مسلّمة ${queueStats?.delivered ?? 0} · فاشلة ${queueStats?.failed ?? 0} · متوقفة ${queueStats?.dead ?? 0}`
                       : `Pending ${queueStats?.pending ?? 0} · Running ${queueStats?.running ?? 0} · Delivered ${queueStats?.delivered ?? 0} · Failed ${queueStats?.failed ?? 0} · Dead ${queueStats?.dead ?? 0}`}
@@ -221,52 +576,76 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                     : 'No failed or dead-lettered jobs.'}
                 </p>
               ) : (
-                <div className="space-y-2">
-                  {failedJobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface-subtle p-3"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-xs text-ink-primary">
-                            {job.provider} · {job.eventType}
-                          </span>
-                          <Badge tone={job.status === 'DEAD' ? 'danger' : 'warning'}>
-                            {job.status === 'DEAD'
-                              ? isArabic
-                                ? 'متوقفة'
-                                : 'DEAD'
-                              : isArabic
-                                ? 'فاشلة'
-                                : 'FAILED'}
-                          </Badge>
-                          <span className="text-[11px] text-ink-secondary tabular-nums">
-                            {job.attempts}/{job.maxAttempts}
-                          </span>
-                        </div>
-                        <p className="text-xs text-ink-secondary break-words">
-                          {customerSafeJobError(job, isArabic)}
-                        </p>
-                        {job.status !== 'DEAD' && (
-                          <p className="text-[11px] text-ink-secondary tabular-nums">
-                            {isArabic ? 'المحاولة التالية:' : 'Next retry:'}{' '}
-                            {new Date(job.runAt).toLocaleString(isArabic ? 'ar-SA' : 'en-US')}
-                          </p>
+                <>
+                  {/* Mobile compact rows (< md) */}
+                  <div className="md:hidden divide-y divide-line/80">
+                    {failedJobs.map((job) => (
+                      <button
+                        key={`mobile-job-${job.id}`}
+                        type="button"
+                        onClick={() => setSelectedJobId(job.id)}
+                        aria-label={
+                          isArabic
+                            ? `فتح تفاصيل مهمة ${job.provider} ${job.eventType}`
+                            : `Open ${job.provider} ${job.eventType} job details`
+                        }
+                        className={cn(
+                          'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                          selectedJobId === job.id && 'bg-brand-50/70 dark:bg-brand-400/10',
                         )}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        loading={busyKey === `replay:${job.id}`}
-                        disabled={busyKey !== null}
-                        onClick={() => void onReplayJob(job.id)}
                       >
-                        {isArabic ? 'إعادة المهمة' : 'Replay Job'}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <Pill
+                              className={cn('shrink-0', PROVIDER_PILL_CLASSES[job.provider])}
+                            >
+                              {job.provider}
+                            </Pill>
+                            <span className="truncate text-sm font-semibold text-ink-primary">
+                              {job.eventType}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                            {job.attempts}/{job.maxAttempts} ·{' '}
+                            {customerSafeJobError(job, isArabic)}
+                          </span>
+                          <span className="mt-1 block">
+                            <Pill className={JOB_STATUS_PILL_CLASSES[job.status]}>
+                              {job.status === 'DEAD'
+                                ? isArabic
+                                  ? 'متوقفة'
+                                  : 'DEAD'
+                                : isArabic
+                                  ? 'فاشلة'
+                                  : 'FAILED'}
+                            </Pill>
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={16}
+                          aria-hidden="true"
+                          className="shrink-0 text-ink-muted rtl:rotate-180"
+                        />
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Desktop Structured Table (md+) */}
+                  <DataTable
+                    columns={jobColumns}
+                    data={failedJobs}
+                    getRowId={(job) => job.id}
+                    enableColumnVisibility
+                    pageSize={15}
+                    isArabic={isArabic}
+                    containerClassName="hidden md:block"
+                    tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                    onRowClick={(job) => setSelectedJobId(job.id)}
+                    rowClassName={(job) =>
+                      selectedJobId === job.id ? 'bg-brand-50/70 dark:bg-brand-400/10' : ''
+                    }
+                  />
+                </>
               )}
             </div>
           </CardContent>
@@ -304,8 +683,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
               </p>
             )}
             {anomalyReport && (
-              <div className="space-y-2 text-xs">
-                <p className="font-semibold text-ink-primary">
+              <div className="space-y-3 text-xs">
+                <p className="font-semibold text-ink-primary tabular-nums">
                   {anomalyReport.anomalyCount === 0
                     ? isArabic
                       ? 'لا توجد مؤشرات شذوذ — آمن للقفل.'
@@ -314,22 +693,85 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                       ? `تم العثور على ${anomalyReport.anomalyCount} تنبيهات للفترة ${anomalyReport.period}:`
                       : `${anomalyReport.anomalyCount} flag(s) found for ${anomalyReport.period}:`}
                 </p>
-                {anomalyReport.anomalies.map((a, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200"
-                  >
-                    <span className="font-bold">
-                      [{a.severity}] {a.employeeName || a.code}:{' '}
-                    </span>
-                    <span>{a.message}</span>
-                  </div>
-                ))}
+                {anomalyReport.anomalies.length > 0 && (
+                  <>
+                    {/* Mobile compact rows (< md) */}
+                    <div className="md:hidden divide-y divide-line/80">
+                      {anomalyReport.anomalies.map((anomaly, idx) => {
+                        const name = anomaly.employeeName || anomaly.code;
+                        return (
+                          <button
+                            key={`mobile-anomaly-${idx}`}
+                            type="button"
+                            onClick={() => setSelectedAnomalyIndex(idx)}
+                            aria-label={
+                              isArabic
+                                ? `فتح تفاصيل تنبيه ${name}`
+                                : `Open anomaly details for ${name}`
+                            }
+                            className={cn(
+                              'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                              selectedAnomalyIndex === idx &&
+                                'bg-brand-50/70 dark:bg-brand-400/10',
+                            )}
+                          >
+                            <Avatar name={name} size="md" />
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5">
+                                <span className="truncate text-sm font-semibold text-ink-primary">
+                                  {name}
+                                </span>
+                                <Pill
+                                  className={cn(
+                                    'shrink-0',
+                                    SEVERITY_PILL_CLASSES[anomaly.severity],
+                                  )}
+                                >
+                                  {anomaly.severity}
+                                </Pill>
+                              </span>
+                              <span className="mt-0.5 block truncate text-[11px] text-ink-muted">
+                                {anomaly.message}
+                              </span>
+                            </span>
+                            <ChevronRight
+                              size={16}
+                              aria-hidden="true"
+                              className="shrink-0 text-ink-muted rtl:rotate-180"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Structured Table (md+) */}
+                    <DataTable
+                      columns={anomalyColumns}
+                      data={anomalyReport.anomalies}
+                      getRowId={(_anomaly, index) => String(index)}
+                      isArabic={isArabic}
+                      containerClassName="hidden md:block"
+                      tableClassName={cn(compactTableClassName, 'min-w-[480px]')}
+                      onRowClick={(anomaly) =>
+                        setSelectedAnomalyIndex(
+                          anomalyReport.anomalies.indexOf(anomaly),
+                        )
+                      }
+                      rowClassName={(anomaly) =>
+                        selectedAnomalyIndex ===
+                        anomalyReport.anomalies.indexOf(anomaly)
+                          ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                          : ''
+                      }
+                    />
+                  </>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
 
+        {/* EOSB calculator: form-like, kept inline compact (see header note) */}
         <Card>
           <CardHeader
             title={
@@ -427,6 +869,221 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
           </CardContent>
         </Card>
       </div>
+
+      {/* Integration detail drawer (Design C): full details + solid actions */}
+      {selectedIntegration && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedProvider(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-2">
+              <Pill className={PROVIDER_PILL_CLASSES[selectedIntegration.provider]}>
+                {selectedIntegration.provider}
+              </Pill>
+              <span className="truncate">
+                {isArabic ? 'تكامل' : 'Integration'}
+              </span>
+            </span>
+          }
+          footer={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant={selectedIntegration.enabled ? 'warning' : 'success'}
+                size="md"
+                className="flex-1 min-w-[120px] font-semibold"
+                loading={busyKey === `toggle:${selectedIntegration.provider}`}
+                disabled={busyKey !== null}
+                onClick={() =>
+                  void onToggleProvider(
+                    selectedIntegration.provider,
+                    !selectedIntegration.enabled,
+                  )
+                }
+              >
+                {selectedIntegration.enabled
+                  ? isArabic
+                    ? 'تعطيل'
+                    : 'Disable'
+                  : isArabic
+                    ? 'تفعيل'
+                    : 'Enable'}
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1 min-w-[140px] font-semibold"
+                loading={busyKey === `test:${selectedIntegration.provider}`}
+                disabled={busyKey !== null}
+                onClick={() => void onTestProvider(selectedIntegration.provider)}
+              >
+                {isArabic ? 'اختبار الاتصال' : 'Test Connection'}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={PROVIDER_PILL_CLASSES[selectedIntegration.provider]}>
+                {selectedIntegration.provider}
+              </Pill>
+              {selectedIntegration.enabled ? (
+                <Pill className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                  {isArabic ? 'مفعّل' : 'ENABLED'}
+                </Pill>
+              ) : (
+                <Pill className="bg-slate-500/15 text-slate-700 dark:text-slate-300">
+                  {isArabic ? 'معطّل' : 'DISABLED'}
+                </Pill>
+              )}
+            </div>
+            <DetailField label={isArabic ? 'آخر نشاط' : 'Last activity'}>
+              <p className="whitespace-pre-wrap break-words text-ink-secondary tabular-nums">
+                {integrationActivity(selectedIntegration, isArabic)}
+              </p>
+            </DetailField>
+            {selectedIntegration.lastSuccessAt && (
+              <DetailField label={isArabic ? 'آخر نجاح' : 'Last success'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedIntegration.lastSuccessAt, isArabic)}
+                  {' · '}
+                  {new Date(selectedIntegration.lastSuccessAt).toLocaleTimeString()}
+                </span>
+              </DetailField>
+            )}
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Failed-job detail drawer (Design C): full details + solid action */}
+      {selectedJob && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedJobId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-2">
+              <Pill className={PROVIDER_PILL_CLASSES[selectedJob.provider]}>
+                {selectedJob.provider}
+              </Pill>
+              <span className="truncate">{selectedJob.eventType}</span>
+            </span>
+          }
+          footer={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1 min-w-[140px] font-semibold"
+                loading={busyKey === `replay:${selectedJob.id}`}
+                disabled={busyKey !== null}
+                onClick={() => void onReplayJob(selectedJob.id)}
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                {isArabic ? 'إعادة المهمة' : 'Replay Job'}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={PROVIDER_PILL_CLASSES[selectedJob.provider]}>
+                {selectedJob.provider}
+              </Pill>
+              <Pill className={JOB_STATUS_PILL_CLASSES[selectedJob.status]}>
+                {selectedJob.status === 'DEAD'
+                  ? isArabic
+                    ? 'متوقفة'
+                    : 'DEAD'
+                  : isArabic
+                    ? 'فاشلة'
+                    : 'FAILED'}
+              </Pill>
+              <Badge tone="neutral" className="rounded-full tabular-nums">
+                {selectedJob.attempts}/{selectedJob.maxAttempts}
+              </Badge>
+            </div>
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الحدث' : 'Event'}>
+                <span className="break-all">{selectedJob.eventType}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'المحاولات' : 'Attempts'}>
+                <span className="tabular-nums">
+                  {selectedJob.attempts}/{selectedJob.maxAttempts}
+                </span>
+              </DetailField>
+              {selectedJob.status !== 'DEAD' && (
+                <DetailField label={isArabic ? 'المحاولة التالية' : 'Next retry'}>
+                  <span className="tabular-nums">
+                    {new Date(selectedJob.runAt).toLocaleString(
+                      isArabic ? 'ar-SA' : 'en-US',
+                    )}
+                  </span>
+                </DetailField>
+              )}
+              <DetailField label={isArabic ? 'تاريخ الإنشاء' : 'Created'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedJob.createdAt, isArabic)}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+            <DetailField label={isArabic ? 'السبب' : 'Reason'}>
+              <p className="whitespace-pre-wrap text-ink-secondary">
+                {customerSafeJobError(selectedJob, isArabic)}
+              </p>
+            </DetailField>
+          </div>
+        </DetailDrawer>
+      )}
+
+      {/* Anomaly detail drawer (Design C): full flag, no actions */}
+      {selectedAnomaly && anomalyReport && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedAnomalyIndex(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar
+                name={selectedAnomaly.employeeName || selectedAnomaly.code}
+                size="lg"
+              />
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {selectedAnomaly.employeeName || selectedAnomaly.code}
+                </span>
+                <span className="block text-xs font-medium text-ink-muted">
+                  {selectedAnomaly.code} · {anomalyReport.period}
+                </span>
+              </span>
+            </span>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className={SEVERITY_PILL_CLASSES[selectedAnomaly.severity]}>
+                {selectedAnomaly.severity}
+              </Pill>
+              <Badge tone="neutral" className="rounded-full tabular-nums">
+                {anomalyReport.period}
+              </Badge>
+            </div>
+            <DetailField label={isArabic ? 'التنبيه' : 'Flag'}>
+              <p className="whitespace-pre-wrap text-ink-secondary">
+                {selectedAnomaly.message}
+              </p>
+            </DetailField>
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الرمز' : 'Code'}>
+                {selectedAnomaly.code}
+              </DetailField>
+              <DetailField label={isArabic ? 'الفترة' : 'Period'}>
+                <span className="tabular-nums">{anomalyReport.period}</span>
+              </DetailField>
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
+      )}
     </div>
   );
 };

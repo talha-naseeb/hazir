@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   CheckCircle2,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Lock,
@@ -40,10 +41,12 @@ import {
   EosbResult,
   PayrollAnomalyReport,
 } from '../api/copilotApi';
-import { Badge, BadgeTone } from './ui/Badge';
+import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { inputClassName } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, NoticeTone } from './ui/StateNotice';
@@ -62,10 +65,39 @@ interface PayrollViewProps {
 
 type PayrollSectionFilter = 'ALL' | 'PAYROLL' | 'CLAIMS_VAULT' | 'TOOLS';
 
-function runStatusTone(status: string): BadgeTone {
-  if (status === 'LOCKED') return 'success';
-  if (status === 'REVIEWED') return 'warning';
-  return 'info';
+/**
+ * Design A+C: the WPS ledger / payslips list is a compact dense table
+ * (inline identity, distinct-colour run-status pill, compact money,
+ * 1-line truncation, chevron, no action buttons in rows); row click /
+ * Enter / Space opens a DetailDrawer with the full payslip breakdown.
+ * Exception (kept inline, compact): the period run pipeline
+ * (prepare / review / lock) and KPI cards are form-like section
+ * controls for the selected period, not a per-row list — there is no
+ * separate payroll-runs list in this view — so they stay inline.
+ * Handlers and their busy/disabled rules are unchanged.
+ */
+const RUN_STATUS_PILL_CLASSES: Record<string, string> = {
+  PREPARED: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  REVIEWED: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  LOCKED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
+};
+
+const RunStatusPill: React.FC<{ status: string }> = ({ status }) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
+      RUN_STATUS_PILL_CLASSES[status] ?? 'bg-surface-subtle text-ink-secondary',
+    )}
+  >
+    {status}
+  </span>
+);
+
+function formatMoneySar(value: number): string {
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 export const PayrollView: React.FC<PayrollViewProps> = ({
@@ -111,6 +143,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
   const [eosbTotal, setEosbTotal] = useState('10000');
   const [eosbYears, setEosbYears] = useState('5');
   const [eosbResult, setEosbResult] = useState<EosbResult | null>(null);
+  const [selectedLedgerId, setSelectedLedgerId] = useState<string | null>(null);
   const runsSeqRef = useRef(0);
   const auditSeqRef = useRef(0);
 
@@ -347,99 +380,96 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
 
   type WpsLedgerRow = (typeof ledgerRows)[number];
 
+  const selectedLedgerRow = selectedLedgerId
+    ? (ledgerRows.find((row) => row.id === selectedLedgerId) ?? null)
+    : null;
+
   const ledgerColumns = useMemo<ColumnDef<WpsLedgerRow>[]>(
     () => [
+      {
+        accessorKey: 'name',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={isArabic ? 'الموظف' : 'Employee'}
+          />
+        ),
+        meta: { label: isArabic ? 'الموظف' : 'Employee' },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar name={row.original.name} size="md" />
+            <div className="flex flex-col min-w-0">
+              <span className="font-semibold text-ink-primary truncate">
+                {row.original.name}
+              </span>
+              <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                {row.original.employeeId} · {row.original.nationalOrIqamaId}
+              </span>
+            </div>
+          </div>
+        ),
+      },
       {
         id: 'record',
         enableSorting: false,
         header: () => (isArabic ? 'النوع' : 'Record'),
-        meta: {
-          label: isArabic ? 'النوع' : 'Record',
-          cellClassName: 'font-mono text-xs font-bold text-brand-600 dark:text-brand-400',
-        },
-        cell: () => 'WPS',
-      },
-      {
-        accessorKey: 'employeeId',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={isArabic ? 'الرقم الوظيفي' : 'Employee ID'}
-          />
+        meta: { label: isArabic ? 'النوع' : 'Record' },
+        cell: () => (
+          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-400">
+            WPS
+          </span>
         ),
-        meta: {
-          label: isArabic ? 'الرقم الوظيفي' : 'Employee ID',
-          cellClassName: 'font-mono text-xs font-semibold text-ink-primary tabular-nums',
-        },
-        cell: ({ row }) => row.original.employeeId,
-      },
-      {
-        accessorKey: 'nationalOrIqamaId',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama'}
-          />
-        ),
-        meta: {
-          label: isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama',
-          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
-        },
-        cell: ({ row }) => row.original.nationalOrIqamaId,
-      },
-      {
-        accessorKey: 'name',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={isArabic ? 'الاسم' : 'Name'} />
-        ),
-        meta: {
-          label: isArabic ? 'الاسم' : 'Name',
-          cellClassName: 'font-sans font-semibold text-ink-primary',
-        },
-        cell: ({ row }) => row.original.name,
       },
       {
         accessorKey: 'basicSalarySar',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
+            align="end"
             title={isArabic ? 'الأساسي' : 'Basic Salary'}
           />
         ),
         meta: {
           label: isArabic ? 'الأساسي' : 'Basic Salary',
-          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
+          headerClassName: 'text-end',
+          cellClassName:
+            'font-mono text-ink-secondary tabular-nums text-end whitespace-nowrap',
         },
-        cell: ({ row }) => row.original.basicSalarySar.toFixed(2),
+        cell: ({ row }) => formatMoneySar(row.original.basicSalarySar),
       },
       {
         accessorKey: 'housingAllowanceSar',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
+            align="end"
             title={isArabic ? 'السكن' : 'Housing'}
           />
         ),
         meta: {
           label: isArabic ? 'السكن' : 'Housing',
-          cellClassName: 'font-mono text-xs text-ink-secondary tabular-nums',
+          headerClassName: 'text-end',
+          cellClassName:
+            'font-mono text-ink-secondary tabular-nums text-end whitespace-nowrap',
         },
-        cell: ({ row }) => row.original.housingAllowanceSar.toFixed(2),
+        cell: ({ row }) => formatMoneySar(row.original.housingAllowanceSar),
       },
       {
         accessorKey: 'gosiEmployeeDeductionSar',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
+            align="end"
             title={isArabic ? 'التأمينات' : 'GOSI Deduction'}
           />
         ),
         meta: {
           label: isArabic ? 'التأمينات' : 'GOSI Deduction',
+          headerClassName: 'text-end',
           cellClassName:
-            'font-mono text-xs text-rose-700 dark:text-rose-400 tabular-nums',
+            'font-mono text-rose-700 dark:text-rose-400 tabular-nums text-end whitespace-nowrap',
         },
-        cell: ({ row }) => `-${row.original.gosiEmployeeDeductionSar.toFixed(2)}`,
+        cell: ({ row }) => `-${formatMoneySar(row.original.gosiEmployeeDeductionSar)}`,
       },
       {
         accessorKey: 'netSalarySar',
@@ -453,10 +483,30 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         meta: {
           headerClassName: 'text-end',
           cellClassName:
-            'font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 text-end tabular-nums',
+            'font-mono font-bold text-emerald-700 dark:text-emerald-400 text-end tabular-nums whitespace-nowrap',
           label: isArabic ? 'الصافي المودع' : 'Net Disbursed',
         },
-        cell: ({ row }) => `${row.original.netSalarySar.toFixed(2)} SAR`,
+        cell: ({ row }) => `${formatMoneySar(row.original.netSalarySar)} SAR`,
+      },
+      {
+        id: 'open',
+        enableSorting: false,
+        enableHiding: false,
+        header: () => (
+          <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>
+        ),
+        meta: {
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
+        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
     [isArabic],
@@ -679,7 +729,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         }
         badge={
           activeRun ? (
-            <Badge tone={runStatusTone(activeRun.status)}>{activeRun.status}</Badge>
+            <RunStatusPill status={activeRun.status} />
           ) : (
             <Badge tone="neutral" className="font-mono tabular-nums">
               {selectedPeriod || '—'}
@@ -767,7 +817,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                       : 'Period Payroll Run Approval & Lock Pipeline'}
                   </h2>
                   {activeRun && (
-                    <Badge tone={runStatusTone(activeRun.status)}>{activeRun.status}</Badge>
+                    <RunStatusPill status={activeRun.status} />
                   )}
                 </div>
                 <p className="text-xs text-ink-secondary">
@@ -789,6 +839,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                     auditingAnomalyRef.current = false;
                     setAuditingAnomaly(false);
                     setSelectedPeriod(e.target.value);
+                    setSelectedLedgerId(null);
                     setAnomalyReport(null);
                   }}
                   className={cn(inputClassName, 'w-full sm:w-auto font-mono tabular-nums')}
@@ -908,51 +959,48 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 />
               ) : (
                 <>
-                  {/* Mobile Responsive Payroll Cards (< md) */}
-                  <div className="md:hidden space-y-3">
+                  {/* Mobile compact rows (< md): tap opens the detail drawer */}
+                  <div className="md:hidden divide-y divide-line/80">
                     {ledgerRows.map((emp) => (
-                      <div
+                      <button
                         key={`mobile-pay-${emp.id}`}
-                        className="p-4 rounded-xl bg-surface-subtle border border-line space-y-2.5"
+                        type="button"
+                        onClick={() => setSelectedLedgerId(emp.id)}
+                        aria-label={
+                          isArabic
+                            ? `فتح تفاصيل راتب ${emp.name}`
+                            : `Open payslip details for ${emp.name}`
+                        }
+                        className={cn(
+                          'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                          selectedLedgerId === emp.id &&
+                            'bg-brand-50/70 dark:bg-brand-400/10',
+                        )}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-ink-primary truncate">{emp.name}</p>
-                            <p className="text-xs font-mono text-ink-secondary tabular-nums">
-                              {emp.employeeId} • {isArabic ? 'الهوية:' : 'ID:'} {emp.nationalOrIqamaId}
-                            </p>
-                          </div>
-                          <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                            {emp.netSalarySar.toLocaleString()} SAR
+                        <Avatar name={emp.name} size="md" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-ink-primary">
+                              {emp.name}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-400">
+                              WPS
+                            </span>
                           </span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line text-xs font-mono tabular-nums">
-                          <div>
-                            <span className="text-ink-muted font-sans block text-[11px]">
-                              {isArabic ? 'الأساسي' : 'Basic'}
-                            </span>
-                            <span className="text-ink-primary">
-                              {emp.basicSalarySar.toLocaleString()}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-ink-muted font-sans block text-[11px]">
-                              {isArabic ? 'السكن' : 'Housing'}
-                            </span>
-                            <span className="text-ink-primary">
-                              {emp.housingAllowanceSar.toLocaleString()}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-ink-muted font-sans block text-[11px]">
-                              {isArabic ? 'التأمينات' : 'GOSI'}
-                            </span>
-                            <span className="text-rose-700 dark:text-rose-400">
-                              -{emp.gosiEmployeeDeductionSar.toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                          <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                            {emp.employeeId} · {emp.nationalOrIqamaId} ·{' '}
+                            {selectedPeriod || '—'}
+                          </span>
+                          <span className="mt-1 block text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                            {formatMoneySar(emp.netSalarySar)} SAR
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={16}
+                          aria-hidden="true"
+                          className="shrink-0 text-ink-muted rtl:rotate-180"
+                        />
+                      </button>
                     ))}
                   </div>
 
@@ -965,7 +1013,13 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                     pageSize={20}
                     isArabic={isArabic}
                     containerClassName="hidden md:block"
-                    tableClassName="min-w-[700px] text-xs"
+                    tableClassName={cn(compactTableClassName, 'min-w-[760px]')}
+                    onRowClick={(emp) => setSelectedLedgerId(emp.id)}
+                    rowClassName={(emp) =>
+                      selectedLedgerId === emp.id
+                        ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                        : ''
+                    }
                   />
                 </>
               )}
@@ -1017,6 +1071,87 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           eosbResult={eosbResult}
           onCalculateEosb={handleCalculateEosb}
         />
+      )}
+
+      {/* Payslip detail drawer (Design C): full breakdown, no row actions */}
+      {selectedLedgerRow && (
+        <DetailDrawer
+          open={true}
+          onClose={() => setSelectedLedgerId(null)}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedLedgerRow.name} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedLedgerRow.name}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedLedgerRow.employeeId} ·{' '}
+                  {selectedLedgerRow.nationalOrIqamaId}
+                </span>
+              </span>
+            </span>
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-400">
+                WPS
+              </span>
+              {activeRun ? (
+                <RunStatusPill status={activeRun.status} />
+              ) : (
+                <Badge tone="neutral" className="rounded-full">
+                  {isArabic ? 'معاينة' : 'Preview'}
+                </Badge>
+              )}
+              <Badge tone="neutral" className="rounded-full tabular-nums">
+                {selectedPeriod || '—'}
+              </Badge>
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الرقم الوظيفي' : 'Employee ID'}>
+                <span className="tabular-nums">{selectedLedgerRow.employeeId}</span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الهوية / الإقامة' : 'National ID / Iqama'}>
+                <span className="tabular-nums">
+                  {selectedLedgerRow.nationalOrIqamaId}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الفترة' : 'Period'}>
+                <span className="tabular-nums">{selectedPeriod || '—'}</span>
+              </DetailField>
+              {activeRun && (
+                <DetailField label={isArabic ? 'حالة المسير' : 'Run status'}>
+                  <RunStatusPill status={activeRun.status} />
+                </DetailField>
+              )}
+            </DetailFieldGrid>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الأساسي' : 'Basic Salary'}>
+                <span className="tabular-nums">
+                  {formatMoneySar(selectedLedgerRow.basicSalarySar)} SAR
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'السكن' : 'Housing'}>
+                <span className="tabular-nums">
+                  {formatMoneySar(selectedLedgerRow.housingAllowanceSar)} SAR
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'التأمينات' : 'GOSI Deduction'}>
+                <span className="tabular-nums text-rose-700 dark:text-rose-400">
+                  -{formatMoneySar(selectedLedgerRow.gosiEmployeeDeductionSar)} SAR
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'الصافي المودع' : 'Net Disbursed'}>
+                <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {formatMoneySar(selectedLedgerRow.netSalarySar)} SAR
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+          </div>
+        </DetailDrawer>
       )}
     </div>
   );
