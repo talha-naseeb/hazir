@@ -1110,7 +1110,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               <Button
                 type="submit"
                 variant="primary"
-                size="sm"
+                size="md"
                 loading={addingChecklistTask}
                 disabled={addingChecklistTask || newTaskTitle.trim().length < 2}
               >

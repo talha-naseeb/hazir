@@ -538,7 +538,7 @@ export const Select: React.FC<SelectProps> = ({
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
-          'w-full min-h-[38px] inline-flex items-center justify-between gap-2 rounded-xl border bg-surface-card ps-3 pe-2.5 py-2 text-start text-xs sm:text-[13px] font-medium text-ink-primary shadow-card transition-[border-color,background-color,box-shadow,color] duration-150 cursor-pointer',
+          'w-full h-[38px] inline-flex items-center justify-between gap-2 rounded-xl border bg-surface-card ps-3 pe-2.5 py-0 text-start text-xs sm:text-[13px] font-medium text-ink-primary shadow-card transition-[border-color,background-color,box-shadow,color] duration-150 cursor-pointer',
           'hover:border-brand-500/55 hover:bg-surface-subtle/40 dark:hover:border-brand-400/55 dark:hover:bg-surface-subtle/60',
           'focus-visible:outline-none focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/20 dark:focus-visible:border-brand-400 dark:focus-visible:ring-brand-400/25',
           open

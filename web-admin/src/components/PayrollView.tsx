@@ -846,7 +846,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 />
                 <Button
                   variant="navy"
-                  size="sm"
+                  size="md"
                   loading={busyKey === 'prepare'}
                   disabled={busyAction || !selectedPeriod || activeRun?.status === 'LOCKED'}
                   onClick={handlePrepare}
@@ -855,7 +855,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 </Button>
                 <Button
                   variant="primary"
-                  size="sm"
+                  size="md"
                   loading={busyKey === 'review'}
                   disabled={busyAction || !activeRun || activeRun.status === 'LOCKED'}
                   onClick={handleReview}
@@ -864,7 +864,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   <span>{isArabic ? '2. مراجعة' : '2. Review'}</span>
                 </Button>
                 <Button
-                  size="sm"
+                  size="md"
                   className="bg-emerald-700 hover:bg-emerald-800 text-white"
                   loading={busyKey === 'lock'}
                   disabled={busyAction || !activeRun || activeRun.status !== 'REVIEWED'}

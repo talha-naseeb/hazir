@@ -476,7 +476,10 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
           </div>
 
           {groupRows.map((row, idx) => (
-            <div key={idx} className="grid grid-cols-1 sm:grid-cols-4 gap-2 [&>*]:min-w-0">
+            <div
+              key={idx}
+              className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_180px_auto] [&>*]:min-w-0"
+            >
               <input
                 type="text"
                 aria-label={`Group ID ${idx + 1}`}
@@ -527,7 +530,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
               {isOwner && (
                 <Button
                   variant="danger"
-                  size="sm"
+                  size="md"
                   onClick={() => setGroupRows((prev) => prev.filter((_, i) => i !== idx))}
                 >
                   {isArabic ? 'حذف' : 'Remove'}

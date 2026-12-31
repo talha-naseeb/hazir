@@ -25,7 +25,12 @@ import { Card, CardContent, CardHeader } from './ui/Card';
 import { cn } from './ui/cn';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
-import { inputClassName, Select, textareaClassName } from './ui/FormControls';
+import {
+  inputClassName,
+  labelClassName,
+  Select,
+  textareaClassName,
+} from './ui/FormControls';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
@@ -562,9 +567,9 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         <CardContent className="space-y-4">
           {/* Config/form exception: cycle creation stays compact inline —
               it is a create form, not a row action. */}
-          <div className="grid gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_auto_auto_auto] xl:items-end">
+          <div className="grid max-w-[980px] items-end gap-3 grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_190px_190px_auto]">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Cycle name', 'اسم الدورة')}
               </span>
               <input
@@ -576,7 +581,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Period start', 'بداية الفترة')}
               </span>
               <input
@@ -588,7 +593,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Period end', 'نهاية الفترة')}
               </span>
               <input
@@ -599,7 +604,11 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 onChange={(e) => setPeriodEnd(e.target.value)}
               />
             </label>
-            <Button onClick={handleCreateCycle} loading={creatingCycle}>
+            <Button
+              onClick={handleCreateCycle}
+              loading={creatingCycle}
+              className="justify-self-start xl:justify-self-auto"
+            >
               <Plus size={14} aria-hidden="true" />
               {t('Create cycle', 'إنشاء دورة')}
             </Button>
@@ -772,9 +781,15 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         <CardContent className="space-y-4">
           {/* Config/form exception: goal creation stays compact inline —
               it is a create form, not a row action. */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_auto_auto] lg:items-end">
+          <div
+            className={`grid items-end gap-3 sm:grid-cols-2 ${
+              goalLevel === 'COMPANY'
+                ? 'max-w-[920px] lg:grid-cols-[170px_minmax(240px,1fr)_160px_auto]'
+                : 'max-w-[1080px] lg:grid-cols-[160px_minmax(220px,1fr)_200px_150px_auto]'
+            }`}
+          >
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Level', 'المستوى')}
               </span>
               <Select
@@ -788,7 +803,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               </Select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Title', 'العنوان')}
               </span>
               <input
@@ -799,7 +814,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
             </label>
             {goalLevel === 'TEAM' && (
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-ink-secondary">
+                <span className={labelClassName}>
                   {t('Department', 'القسم')}
                 </span>
                 <input
@@ -811,7 +826,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
             )}
             {goalLevel === 'INDIVIDUAL' && (
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-ink-secondary">
+                <span className={labelClassName}>
                   {t('Owner', 'المالك')}
                 </span>
                 <Select
@@ -829,7 +844,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               </label>
             )}
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-ink-secondary">
+              <span className={labelClassName}>
                 {t('Period', 'الفترة')}
               </span>
               <input
@@ -839,7 +854,11 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 placeholder="2026-Q1"
               />
             </label>
-            <Button onClick={handleCreateGoal} loading={creatingGoal}>
+            <Button
+              onClick={handleCreateGoal}
+              loading={creatingGoal}
+              className="justify-self-start lg:justify-self-auto"
+            >
               <Target size={14} aria-hidden="true" />
               {t('Add goal', 'إضافة هدف')}
             </Button>

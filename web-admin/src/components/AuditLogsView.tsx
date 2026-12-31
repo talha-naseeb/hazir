@@ -579,7 +579,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
                 className={cn(inputClassName, 'ps-9 pe-3')}
               />
             </div>
-            <Button type="submit" variant="primary" size="sm" className="min-h-[38px] shrink-0">
+            <Button type="submit" variant="primary" size="md" className="shrink-0">
               {isArabic ? 'بحث' : 'Search'}
             </Button>
           </div>
