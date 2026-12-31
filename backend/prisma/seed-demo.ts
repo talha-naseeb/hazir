@@ -18,7 +18,12 @@
  *   marker (demo slugs, *.test emails, DRE-/DLG- employeeIds,
  *   deterministic clientEventIds / idempotency keys) and written with
  *   upserts or find-then-create guards. Re-run it any number of times.
- *   It NEVER deletes and NEVER touches the platform seed data
+ *   Re-running RESETS every demo user's password to Password123! (so a
+ *   password changed/reset during manual testing cannot drift the demo
+ *   logins) and collapses duplicate OPEN attendance exceptions for demo
+ *   users (same day + type, earliest kept) left by repeated test punches.
+ *   Apart from those duplicate demo exception rows it NEVER deletes and
+ *   NEVER touches the platform seed data
  *   (admin@shiftly.app, workspace slug "shiftly") or any other data.
  * - Every demo user shares the password: Password123!
  */
@@ -299,8 +304,20 @@ async function seedCore(biz: DemoBusiness, passwordHash: string): Promise<BizCtx
     const user = await prisma.user.upsert({
       where: { email },
       update: {
+        // Reset the demo password on every reseed: without this, a demo
+        // account whose password was changed/reset in manual testing kept
+        // the drifted credential forever and the documented demo login
+        // (Password123!) failed with 401 (H1, 2027-01-01 UI test).
+        passwordHash,
+        // Also clear any login lockout: repeated failed attempts during
+        // manual testing lock the demo admin for 15 minutes and the
+        // correct password then still returns 401 (the actual H1 state
+        // found on 2027-01-01: 5 failed attempts, lockedUntil set).
+        failedLoginAttempts: 0,
+        lockedUntil: null,
         role: person.role,
         isActive: true,
+        canAccessWebAdmin: person.role === UserRole.HR_ADMIN,
         branchId: branchIds[person.branchIdx],
         basicSalarySar: person.basic,
         housingAllowanceSar: person.housing,
@@ -539,6 +556,59 @@ async function seedDevices(ctx: BizCtx) {
 // Mix: mostly on-time, ~1 in 4 late, ~1 absent (no-show) day each, plus one
 // FLAGGED geofence day per business with an OPEN exception.
 // ---------------------------------------------------------------------------
+/** Recompute a day's openExceptionCount from its OPEN exceptions. */
+async function recomputeOpenExceptionCount(dayId: string) {
+  const open = await prisma.attendanceException.count({
+    where: { dayId, status: ExceptionStatus.OPEN },
+  });
+  const day = await prisma.attendanceDay.findUnique({
+    where: { id: dayId },
+    select: { status: true },
+  });
+  await prisma.attendanceDay.update({
+    where: { id: dayId },
+    data: {
+      openExceptionCount: open,
+      // A day whose only flag was a moved/removed duplicate is verified
+      // again; never touch INCOMPLETE (absent) days.
+      ...(day && day.status !== AttendanceStatus.INCOMPLETE
+        ? { status: open > 0 ? AttendanceStatus.FLAGGED : AttendanceStatus.VERIFIED }
+        : {}),
+    },
+  });
+}
+
+/**
+ * Collapse duplicate OPEN exceptions (same day + type) for demo users,
+ * keeping the earliest. Repeated test punches used to mint one exception
+ * per punch (Sara x6 in the 2027-01-01 UI test, M8); the punch service now
+ * dedupes at creation, and this makes a reseed clean rows left behind.
+ * Scoped to this business's demo people only.
+ */
+async function dedupeOpenExceptions(ctx: BizCtx) {
+  const userIds = [...ctx.users.values()].map((u) => u.id);
+  const open = await prisma.attendanceException.findMany({
+    where: { status: ExceptionStatus.OPEN, day: { userId: { in: userIds } } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, dayId: true, type: true },
+  });
+  const seen = new Set<string>();
+  const touchedDayIds = new Set<string>();
+  for (const e of open) {
+    const key = `${e.dayId}|${e.type}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      continue;
+    }
+    await prisma.attendanceException.delete({ where: { id: e.id } });
+    touchedDayIds.add(e.dayId);
+  }
+  for (const dayId of touchedDayIds) await recomputeOpenExceptionCount(dayId);
+  if (touchedDayIds.size > 0) {
+    console.log(`   deduped duplicate OPEN exceptions on ${touchedDayIds.size} demo day(s)`);
+  }
+}
+
 async function seedAttendance(ctx: BizCtx) {
   const days = lastWorkingDays(10);
   const rand = mulberry32(ctx.biz.slug === 'demo-retail' ? 42 : 77);
@@ -649,10 +719,25 @@ async function seedAttendance(ctx: BizCtx) {
 
       if (flagged) {
         flaggedDone = true;
-        const existing = await prisma.attendanceException.findFirst({
-          where: { dayId: day.id, type: ExceptionType.OUTSIDE_OFFICE_GEOFENCE },
-        });
-        if (!existing) {
+        // The flagged day is relative ("2 working days ago"), so a reseed
+        // weeks later lands on a NEW date. Keying the guard only by dayId
+        // stacked a fresh OPEN geofence exception per reseed period (M8).
+        // Reuse the user's existing OPEN demo exception instead: move the
+        // earliest onto this day and drop any further OPEN demo duplicates.
+        const openDemo = (
+          await prisma.attendanceException.findMany({
+            where: {
+              type: ExceptionType.OUTSIDE_OFFICE_GEOFENCE,
+              status: ExceptionStatus.OPEN,
+              day: { userId: u.id },
+            },
+            orderBy: { createdAt: 'asc' },
+          })
+        ).filter((e) => (e.detailsJson as { demo?: boolean } | null)?.demo === true);
+        const onThisDay = openDemo.find((e) => e.dayId === day.id);
+        const keep = onThisDay ?? openDemo[0];
+        const staleDayIds = new Set<string>();
+        if (!keep) {
           await prisma.attendanceException.create({
             data: {
               dayId: day.id,
@@ -662,6 +747,22 @@ async function seedAttendance(ctx: BizCtx) {
               detailsJson: { demo: true, distanceMeters: 2840, note: 'Demo flagged punch outside the branch geofence' },
             },
           });
+        } else {
+          if (keep.dayId !== day.id) {
+            staleDayIds.add(keep.dayId);
+            await prisma.attendanceException.update({
+              where: { id: keep.id },
+              data: { dayId: day.id },
+            });
+          }
+          for (const dup of openDemo) {
+            if (dup.id === keep.id) continue;
+            staleDayIds.add(dup.dayId);
+            await prisma.attendanceException.delete({ where: { id: dup.id } });
+          }
+        }
+        for (const staleDayId of staleDayIds) {
+          if (staleDayId !== day.id) await recomputeOpenExceptionCount(staleDayId);
         }
       }
     }
@@ -740,6 +841,8 @@ async function seedAttendance(ctx: BizCtx) {
       data: { userId: remoteFan.id, label: 'Home Office', latitude: 24.72, longitude: 46.69, radiusMeters: 500, isDefault: true },
     });
   }
+
+  await dedupeOpenExceptions(ctx);
 }
 
 // ---------------------------------------------------------------------------

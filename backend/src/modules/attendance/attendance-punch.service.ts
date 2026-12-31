@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   PunchAttendanceDto,
@@ -182,6 +183,31 @@ export class AttendancePunchService {
     }
 
     return day;
+  }
+
+  /**
+   * Creates an OPEN exception unless one of the same type is already OPEN
+   * for the day. Without this, every punch (check-in, check-out, check-in
+   * again in the same minute) minted another identical exception row, so
+   * the review queue showed the same flag x3/x6 (M8, 2027-01-01 UI test).
+   * A resolved (accepted/rejected) exception does not block a fresh one.
+   * Returns true when a row was created.
+   */
+  private async createOpenExceptionOnce(data: {
+    dayId: string;
+    recordId: string;
+    type: 'OUTSIDE_OFFICE_GEOFENCE' | 'UNATTESTED_PUNCH' | 'ATTESTATION_FAILED' | 'CLIENT_TRUST_SIGNAL';
+    severity: 'MEDIUM' | 'HIGH';
+    status: 'OPEN';
+    detailsJson: Prisma.InputJsonValue;
+  }): Promise<boolean> {
+    const existing = await this.prisma.attendanceException.findFirst?.({
+      where: { dayId: data.dayId, type: data.type, status: 'OPEN' },
+      select: { id: true },
+    });
+    if (existing) return false;
+    await this.prisma.attendanceException.create({ data });
+    return true;
   }
 
   async punch(
@@ -451,23 +477,23 @@ export class AttendancePunchService {
           todayDay.openExceptionCount > 0 || recordStatus === 'FLAGGED' ? 'FLAGGED' : 'VERIFIED';
       }
 
-      // Record non-blocking geofence exception
+      // Record non-blocking geofence exception (once per day + type while OPEN)
       if (isGeofenceException && this.prisma.attendanceException) {
-        await this.prisma.attendanceException.create({
-          data: {
-            dayId: todayDay.id,
-            recordId: record.id,
-            type: 'OUTSIDE_OFFICE_GEOFENCE',
-            severity: 'MEDIUM',
-            status: 'OPEN',
-            detailsJson: {
-              distanceMeters: Math.round(distanceMeters),
-              geofenceRadiusMeters: branch.geofenceRadiusMeters,
-              branchName: branch.name,
-            },
+        const created = await this.createOpenExceptionOnce({
+          dayId: todayDay.id,
+          recordId: record.id,
+          type: 'OUTSIDE_OFFICE_GEOFENCE',
+          severity: 'MEDIUM',
+          status: 'OPEN',
+          detailsJson: {
+            distanceMeters: Math.round(distanceMeters),
+            geofenceRadiusMeters: branch.geofenceRadiusMeters,
+            branchName: branch.name,
           },
         });
-        updateData.openExceptionCount = (todayDay.openExceptionCount || 0) + 1;
+        if (created) {
+          updateData.openExceptionCount = (todayDay.openExceptionCount || 0) + 1;
+        }
       }
 
       // Phase B: device evidence exceptions, so a reviewer sees why a punch is flagged
@@ -484,24 +510,24 @@ export class AttendancePunchService {
         }
 
         for (const evidenceException of evidenceExceptions) {
-          await this.prisma.attendanceException.create({
-            data: {
-              dayId: todayDay.id,
-              recordId: record.id,
-              type: evidenceException.type,
-              severity: evidenceException.severity,
-              status: 'OPEN',
-              detailsJson: {
-                attestationStatus: attestation.status,
-                attestationReason: attestation.reason,
-                attestationProvider: attestation.provider,
-                clientSignals,
-                deviceId: dto.deviceId ?? null,
-              },
+          const created = await this.createOpenExceptionOnce({
+            dayId: todayDay.id,
+            recordId: record.id,
+            type: evidenceException.type,
+            severity: evidenceException.severity,
+            status: 'OPEN',
+            detailsJson: {
+              attestationStatus: attestation.status,
+              attestationReason: attestation.reason,
+              attestationProvider: attestation.provider,
+              clientSignals,
+              deviceId: dto.deviceId ?? null,
             },
           });
-          updateData.openExceptionCount =
-            (updateData.openExceptionCount ?? todayDay.openExceptionCount ?? 0) + 1;
+          if (created) {
+            updateData.openExceptionCount =
+              (updateData.openExceptionCount ?? todayDay.openExceptionCount ?? 0) + 1;
+          }
           updateData.status = 'FLAGGED';
         }
       }

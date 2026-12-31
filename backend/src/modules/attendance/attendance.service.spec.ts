@@ -61,6 +61,7 @@ describe('AttendanceService', () => {
       },
       attendanceException: {
         create: jest.fn().mockResolvedValue({ id: 'ex-1' }),
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn().mockResolvedValue({
           id: 'ex-1',
           dayId: 'day-1',
@@ -240,6 +241,45 @@ describe('AttendanceService', () => {
         data: expect.objectContaining({ type: 'UNATTESTED_PUNCH', severity: 'MEDIUM' }),
       }),
     );
+  });
+
+  it('does not duplicate an OPEN exception of the same type for the day (M8)', async () => {
+    const { service, prisma } = createService(
+      {
+        attendanceException: {
+          create: jest.fn().mockResolvedValue({ id: 'ex-new' }),
+          // CLIENT_TRUST_SIGNAL already OPEN today; ATTESTATION_FAILED is not.
+          findFirst: jest.fn().mockImplementation(({ where }: any) =>
+            Promise.resolve(where.type === 'CLIENT_TRUST_SIGNAL' ? { id: 'ex-open' } : null),
+          ),
+        },
+      },
+      {
+        verify: jest.fn().mockResolvedValue({
+          status: 'FAILED',
+          reason: 'Signature verification failed.',
+          provider: 'DEVICE_KEY_HMAC',
+          deviceRegistrationId: 'dev-reg-1',
+        }),
+      },
+    );
+
+    const res = await service.punch('user-1', {
+      ...insideOfficePayload,
+      isMockLocation: true,
+    });
+
+    expect(res.status).toBe('FLAGGED');
+    // Only the not-yet-open type is created; the duplicate is skipped.
+    expect(prisma.attendanceException.create).toHaveBeenCalledTimes(1);
+    expect(prisma.attendanceException.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: 'ATTESTATION_FAILED', severity: 'HIGH' }),
+      }),
+    );
+    // Count increments once (for the created row), not once per punch flag.
+    const dayUpdate = prisma.attendanceDay.update.mock.calls.at(-1)[0];
+    expect(dayUpdate.data.openExceptionCount).toBe(1);
   });
 
   it('rejects a replayed punch before writing any attendance record', async () => {
