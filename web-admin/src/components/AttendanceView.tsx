@@ -41,6 +41,7 @@ import { Avatar } from './ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
 import { FormField, inputClassName, Select } from './ui/FormControls';
+import { ShiftTimePicker } from './ui/DatePickers';
 import { cn } from './ui/cn';
 
 interface AttendanceViewProps {
@@ -1852,13 +1853,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               label={isArabic ? 'وقت البدء' : 'Start Time'}
               htmlFor="shift-start-input"
             >
-              <input
+              <ShiftTimePicker
                 id="shift-start-input"
-                type="time"
                 value={shiftStart}
-                onChange={(e) => setShiftStart(e.target.value)}
-                aria-label={isArabic ? 'وقت بدء الوردية' : 'Shift start time'}
-                className={cn(inputClassName, 'tabular-nums')}
+                onChange={setShiftStart}
+                isArabic={isArabic}
+                ariaLabel={isArabic ? 'وقت بدء الوردية' : 'Shift start time'}
               />
             </FormField>
 
@@ -1866,13 +1866,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               label={isArabic ? 'وقت الانتهاء' : 'End Time'}
               htmlFor="shift-end-input"
             >
-              <input
+              <ShiftTimePicker
                 id="shift-end-input"
-                type="time"
                 value={shiftEnd}
-                onChange={(e) => setShiftEnd(e.target.value)}
-                aria-label={isArabic ? 'وقت انتهاء الوردية' : 'Shift end time'}
-                className={cn(inputClassName, 'tabular-nums')}
+                onChange={setShiftEnd}
+                isArabic={isArabic}
+                ariaLabel={isArabic ? 'وقت انتهاء الوردية' : 'Shift end time'}
               />
             </FormField>
 

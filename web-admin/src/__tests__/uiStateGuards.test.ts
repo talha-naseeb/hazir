@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminEmployee } from '../data/mockAdminData';
@@ -173,6 +174,49 @@ function setInputValue(input: HTMLInputElement, value: string) {
   setter?.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** Drives the MonthPicker that replaced the native type="month" input. */
+function setPayrollPeriod(value: string) {
+  if (!value) {
+    const clear = document.querySelector(
+      'button[aria-label="Clear"]',
+    ) as HTMLButtonElement | null;
+    if (clear) flushSync(() => clear.click());
+    return;
+  }
+  const [year, month] = value.split('-').map(Number);
+  const trigger = document.querySelector(
+    'button[aria-label="Payroll Period"]',
+  ) as HTMLButtonElement;
+  flushSync(() => trigger.click());
+  const dialog = document.querySelector(
+    '[role="dialog"][aria-label="Payroll Period"]',
+  ) as HTMLElement;
+  const shownYear = () =>
+    Number(
+      Array.from(dialog.querySelectorAll('span')).find((el) =>
+        /^\d{4}$/.test(el.textContent?.trim() ?? ''),
+      )?.textContent,
+    );
+  let guard = 0;
+  while (shownYear() !== year && guard < 24) {
+    const label = shownYear() < year ? 'Next year' : 'Previous year';
+    flushSync(() =>
+      (dialog.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement
+    ).click());
+    guard += 1;
+  }
+  const monthButton = Array.from(dialog.querySelectorAll('button')).find(
+    (b) => b.textContent?.trim() === MONTH_NAMES[month - 1],
+  ) as HTMLButtonElement;
+  flushSync(() => monthButton.click());
 }
 
 describe('Web Admin UI state guards', () => {
@@ -594,9 +638,8 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
 
-    const periodInput = container.querySelector('input[aria-label="Payroll Period"]') as HTMLInputElement;
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
 
     const findBtn = (label: string) =>
@@ -606,12 +649,12 @@ describe('Web Admin UI state guards', () => {
 
     // Empty period disables 1. Prepare Run
     await act(async () => {
-      setInputValue(periodInput, '');
+      setPayrollPeriod('');
     });
     expect(findBtn('1. Prepare Run').disabled).toBe(true);
 
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
 
@@ -642,7 +685,7 @@ describe('Web Admin UI state guards', () => {
     expect(container.textContent).toContain('No anomalies detected — safe to lock.');
 
     await act(async () => {
-      setInputValue(periodInput, '2027-06');
+      setPayrollPeriod('2027-06');
     });
     expect(container.textContent).not.toContain('No anomalies detected — safe to lock.');
   });
@@ -1146,14 +1189,13 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
 
-    const periodInput = container.querySelector('input[aria-label="Payroll Period"]') as HTMLInputElement;
     const findBtn = (label: string) =>
       Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes(label),
       ) as HTMLButtonElement;
 
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
 
     // 1) Start Run Anomaly Audit on 2027-05, switch to unprepared 2027-06, then resolve audit 1
@@ -1162,7 +1204,7 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
     await act(async () => {
-      setInputValue(periodInput, '2027-06');
+      setPayrollPeriod('2027-06');
     });
     await act(async () => {
       auditDeferred1.resolve({
@@ -1180,7 +1222,7 @@ describe('Web Admin UI state guards', () => {
 
     // Switch back to 2027-05 and verify busyAction is NOT stuck true
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
     expect(findBtn('Run Anomaly Audit').disabled).toBe(false);
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
@@ -1192,7 +1234,7 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
     await act(async () => {
-      setInputValue(periodInput, '2027-06');
+      setPayrollPeriod('2027-06');
     });
     await act(async () => {
       auditDeferred2.reject(new Error('Audit 500 timeout'));
@@ -1203,7 +1245,7 @@ describe('Web Admin UI state guards', () => {
     expect(container.textContent).not.toContain('Audit 500 timeout');
 
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
     expect(findBtn('Run Anomaly Audit').disabled).toBe(false);
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
@@ -1498,14 +1540,13 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
 
-    const periodInput = container.querySelector('input[aria-label="Payroll Period"]') as HTMLInputElement;
     const findBtn = (label: string) =>
       Array.from(container.querySelectorAll('button')).find((b) =>
         b.textContent?.includes(label),
       ) as HTMLButtonElement;
 
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
 
     // Trigger loadPhase11Data #2 via 1. Prepare Run while mount claims/docs are pending
@@ -1560,13 +1601,13 @@ describe('Web Admin UI state guards', () => {
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
 
     await act(async () => {
-      setInputValue(periodInput, '2027-06');
+      setPayrollPeriod('2027-06');
     });
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
 
     // Switch back to 2027-05 -> all 3 buttons (1. Prepare Run, 2. Review, Run Anomaly Audit) enabled immediately
     await act(async () => {
-      setInputValue(periodInput, '2027-05');
+      setPayrollPeriod('2027-05');
     });
     expect(findBtn('1. Prepare Run').disabled).toBe(false);
     expect(findBtn('2. Review').disabled).toBe(false);

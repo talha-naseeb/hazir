@@ -42,12 +42,12 @@ import {
   PayrollAnomalyReport,
 } from '../api/copilotApi';
 import { Avatar } from './ui/Avatar';
+import { MonthPicker } from './ui/DatePickers';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader } from './ui/Card';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
-import { inputClassName } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, NoticeTone } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
@@ -828,21 +828,22 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                <input
-                  type="month"
-                  aria-label="Payroll Period"
+                <MonthPicker
+                  ariaLabel={isArabic ? 'فترة الرواتب' : 'Payroll Period'}
+                  isArabic={isArabic}
+                  clearable
                   value={selectedPeriod}
-                  onChange={(e) => {
+                  onChange={(period) => {
                     auditSeqRef.current += 1;
                     // Abandon the in-flight audit for the old period so a new
                     // audit can start right away.
                     auditingAnomalyRef.current = false;
                     setAuditingAnomaly(false);
-                    setSelectedPeriod(e.target.value);
+                    setSelectedPeriod(period);
                     setSelectedLedgerId(null);
                     setAnomalyReport(null);
                   }}
-                  className={cn(inputClassName, 'w-full sm:w-auto font-mono tabular-nums')}
+                  className="w-full sm:w-[190px]"
                 />
                 <Button
                   variant="navy"

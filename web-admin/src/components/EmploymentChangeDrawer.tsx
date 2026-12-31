@@ -5,6 +5,7 @@ import { getStoredAdminSession } from '../api/adminSession';
 import { DrawerShell } from './ui/DrawerShell';
 import { Button } from './ui/Button';
 import { FormField, inputClassName, Select, textareaClassName } from './ui/FormControls';
+import { DatePicker } from './ui/DatePickers';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 
@@ -388,14 +389,14 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
             htmlFor="change-date"
             error={fieldErrors.effectiveDate}
           >
-            <input
+            <DatePicker
               id="change-date"
-              type="date"
               value={effectiveDate}
               max={today}
-              aria-invalid={Boolean(fieldErrors.effectiveDate) || undefined}
-              onChange={(event) => setEffectiveDate(event.target.value)}
-              className={cn(inputClassName, 'tabular-nums')}
+              isArabic={isArabic}
+              ariaLabel={isArabic ? 'تاريخ السريان' : 'Effective date'}
+              ariaInvalid={Boolean(fieldErrors.effectiveDate)}
+              onChange={setEffectiveDate}
             />
           </FormField>
 

@@ -32,6 +32,7 @@ import {
   textareaClassName,
 } from './ui/FormControls';
 import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
+import { DateRangePicker } from './ui/DatePickers';
 import { PageHeader } from './ui/PageHeader';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
@@ -580,33 +581,26 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 placeholder={t('FY2026 Annual Review', 'التقييم السنوي 2026')}
               />
             </label>
-            <label className="block">
+            <div className="block xl:col-span-2">
               <span className={labelClassName}>
-                {t('Period start', 'بداية الفترة')}
+                {t('Period', 'الفترة')}
               </span>
-              <input
-                type="date"
-                className={inputClassName}
-                autoComplete="off"
-                value={periodStart}
-                onChange={(e) => setPeriodStart(e.target.value)}
+              <DateRangePicker
+                start={periodStart}
+                end={periodEnd}
+                isArabic={isArabic}
+                clearable
+                ariaLabel={t('Review cycle period', 'فترة دورة التقييم')}
+                onChange={(start, end) => {
+                  setPeriodStart(start);
+                  setPeriodEnd(end);
+                }}
               />
-            </label>
-            <label className="block">
-              <span className={labelClassName}>
-                {t('Period end', 'نهاية الفترة')}
-              </span>
-              <input
-                type="date"
-                className={inputClassName}
-                autoComplete="off"
-                value={periodEnd}
-                onChange={(e) => setPeriodEnd(e.target.value)}
-              />
-            </label>
+            </div>
             <Button
               onClick={handleCreateCycle}
               loading={creatingCycle}
+              disabled={!cycleName.trim() || !periodStart || !periodEnd || periodEnd < periodStart}
               className="justify-self-start xl:justify-self-auto"
             >
               <Plus size={14} aria-hidden="true" />
