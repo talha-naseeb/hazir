@@ -6,8 +6,10 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
 } from 'class-validator';
+import { MAX_PAYROLL_ADJUSTMENT_SAR } from '../../../common/utils/compensation.util';
 
 /**
  * R6: was an inline body type on POST /payroll/runs — invisible to the
@@ -63,6 +65,8 @@ export class CreatePayrollAdjustmentDto {
   @IsOptional()
   @Transform(({ obj }) => obj.amountSar)
   @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-MAX_PAYROLL_ADJUSTMENT_SAR)
+  @Max(MAX_PAYROLL_ADJUSTMENT_SAR)
   amountSar?: number;
 
   @ApiPropertyOptional({
@@ -73,6 +77,7 @@ export class CreatePayrollAdjustmentDto {
   @Transform(({ obj }) => obj.overtimeHours)
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
+  @Max(744)
   overtimeHours?: number;
 
   @ApiProperty({ example: 'Performance bonus for Q4 delivery' })

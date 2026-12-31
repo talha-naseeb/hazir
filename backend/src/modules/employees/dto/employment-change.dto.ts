@@ -4,15 +4,21 @@ import {
   IsEnum,
   IsISO8601,
   IsNumber,
+  IsPositive,
   IsOptional,
   IsString,
   Length,
+  Max,
   Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
 import { EmploymentChangeType } from '@prisma/client';
 import { UserRole } from '../../../common/decorators/roles.decorator';
+import {
+  MAX_ALLOWANCE_SAR,
+  MAX_BASIC_SALARY_SAR,
+} from '../../../common/utils/compensation.util';
 
 export class EmploymentChangeDto {
   @IsEnum(EmploymentChangeType)
@@ -36,20 +42,23 @@ export class EmploymentChangeDto {
 
   @ValidateIf((o) => o.type === EmploymentChangeType.SALARY)
   @Type(() => Number)
-  @IsNumber()
-  @Min(0)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @IsPositive()
+  @Max(MAX_BASIC_SALARY_SAR)
   basicSalarySar?: number;
 
   @ValidateIf((o) => o.type === EmploymentChangeType.SALARY)
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
+  @Max(MAX_ALLOWANCE_SAR)
   housingAllowanceSar?: number;
 
   @ValidateIf((o) => o.type === EmploymentChangeType.SALARY)
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
+  @Max(MAX_ALLOWANCE_SAR)
   transportAllowanceSar?: number;
 
   @ValidateIf((o) => o.type === EmploymentChangeType.ROLE)

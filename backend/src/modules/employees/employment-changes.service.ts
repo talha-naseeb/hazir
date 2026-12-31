@@ -101,19 +101,31 @@ export class EmploymentChangesService {
         if (dto.role === user.role) {
           throw new BadRequestException('The employee already holds this role.');
         }
-        if (
-          user.role === 'SUPER_ADMIN' &&
-          dto.role !== 'SUPER_ADMIN' &&
-          actor.role !== 'SUPER_ADMIN'
-        ) {
-          throw new ForbiddenException('Only a Super Admin can change a Super Admin role.');
+        // H1 (QA 2027-01-01): same rank allowlist as employee creation.
+        // actor.role is the active-workspace role (OWNER == SUPER_ADMIN).
+        // SUPER_ADMIN is never granted through an employment change (it
+        // silently became workspace OWNER membership); HR_ADMINs cannot
+        // grant HR_ADMIN or modify HR_ADMIN/SUPER_ADMIN targets.
+        if (dto.role === 'SUPER_ADMIN') {
+          throw new ForbiddenException(
+            'SUPER_ADMIN cannot be granted through an employment change. Use the workspace member role (OWNER) instead.',
+          );
         }
-        if (dto.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
-          throw new ForbiddenException('Only a Super Admin can grant the Super Admin role.');
+        if (actor.role !== 'SUPER_ADMIN') {
+          if (dto.role === 'HR_ADMIN') {
+            throw new ForbiddenException(
+              'Only a Workspace Owner can grant the HR Admin role.',
+            );
+          }
+          if (user.role === 'SUPER_ADMIN' || user.role === 'HR_ADMIN') {
+            throw new ForbiddenException(
+              'HR Admins cannot change the role of an Owner or another HR Admin.',
+            );
+          }
         }
         patch = {
           role: dto.role,
-          canAccessWebAdmin: dto.role === 'HR_ADMIN' || dto.role === 'SUPER_ADMIN',
+          canAccessWebAdmin: dto.role === 'HR_ADMIN',
         };
         after = { role: dto.role };
         break;

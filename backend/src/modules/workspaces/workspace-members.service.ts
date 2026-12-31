@@ -72,7 +72,7 @@ export class WorkspaceMembersService {
     actorUserId: string,
     options?: ListQueryOptions,
   ) {
-    await this.requireMembership(workspaceId, actorUserId);
+    const actor = await this.requireMembership(workspaceId, actorUserId);
     // Phase E (WS4): member lists are seat-bounded, but gain ?limit=&offset=
     // paging for consistency (uncapped by default, as before).
     const page = resolveListPagination(options);
@@ -105,7 +105,28 @@ export class WorkspaceMembersService {
       },
       orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
     });
-    return members;
+    // C1 (QA 2027-01-01): Membership rows carry salary columns, so the raw
+    // rows leaked every member's pay (incl. the OWNER's) to any employee or
+    // manager. Salary fields are only for OWNER/HR_ADMIN actors and for a
+    // member viewing their own row; everyone else gets them stripped.
+    const canSeeAllSalaries =
+      actor.role === MembershipRole.OWNER ||
+      actor.role === MembershipRole.HR_ADMIN;
+    if (canSeeAllSalaries) {
+      return members;
+    }
+    return members.map((member) => {
+      if (member.userId === actorUserId) {
+        return member;
+      }
+      const {
+        basicSalarySar: _basic,
+        housingAllowanceSar: _housing,
+        transportAllowanceSar: _transport,
+        ...safeMember
+      } = member;
+      return safeMember;
+    });
   }
 
   async updateMember(

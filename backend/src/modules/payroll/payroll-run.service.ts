@@ -20,6 +20,7 @@ import {
   summarizeUnpaidLeaveRequests,
 } from './payroll-shared';
 import { resolvePayrollRuleSet } from './payroll-rules';
+import { payrollAdjustmentCapSar } from '../../common/utils/compensation.util';
 import {
   ListQueryOptions,
   resolveListPagination,
@@ -424,6 +425,30 @@ export class PayrollRunService {
     });
     if (!user) {
       throw new NotFoundException('Employee not found.');
+    }
+
+    // H7 (QA 2027-01-01): -999,999 and 0 adjustments were accepted and
+    // could wipe ~5x monthly payroll. An adjustment must move money (or
+    // record overtime), and a single amount is capped at three months of
+    // the employee's gross pay (50,000 SAR floor, 1,000,000 SAR ceiling —
+    // see compensation.util).
+    const amountSar = input.amountSar ?? 0;
+    const overtimeHours = input.overtimeHours ?? 0;
+    if (!Number.isFinite(amountSar) || !Number.isFinite(overtimeHours)) {
+      throw new BadRequestException('Adjustment amount must be a finite number.');
+    }
+    if (amountSar === 0 && overtimeHours <= 0) {
+      throw new BadRequestException(
+        'Adjustment amount must be non-zero (or record overtime hours).',
+      );
+    }
+    const monthlyGrossSar =
+      user.basicSalarySar + user.housingAllowanceSar + user.transportAllowanceSar;
+    const capSar = payrollAdjustmentCapSar(monthlyGrossSar);
+    if (Math.abs(amountSar) > capSar) {
+      throw new BadRequestException(
+        `Adjustment amount ${amountSar} SAR exceeds the single-adjustment cap of ${capSar} SAR for this employee (three months of gross pay). Split it or correct the amount.`,
+      );
     }
 
     const adjustment = await this.prisma.payrollAdjustment.create({

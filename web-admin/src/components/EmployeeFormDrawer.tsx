@@ -98,11 +98,14 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
   );
   const formValid = Object.keys(validateEmployeeDraft(draft)).length === 0;
 
-  const canAssignSuperAdmin =
+  // H1 (QA 2027-01-01): SUPER_ADMIN is never grantable here (server
+  // rejects it); only a Workspace Owner (stored SUPER_ADMIN) may create
+  // an HR_ADMIN, HR Admins create EMPLOYEE/MANAGER only.
+  const isWorkspaceOwner =
     getStoredAdminSession()?.user.role === 'SUPER_ADMIN';
-  const roleOptions: EmployeeDraft['role'][] = canAssignSuperAdmin
-    ? ['EMPLOYEE', 'MANAGER', 'HR_ADMIN', 'SUPER_ADMIN']
-    : ['EMPLOYEE', 'MANAGER', 'HR_ADMIN'];
+  const roleOptions: EmployeeDraft['role'][] = isWorkspaceOwner
+    ? ['EMPLOYEE', 'MANAGER', 'HR_ADMIN']
+    : ['EMPLOYEE', 'MANAGER'];
 
   const setField = <K extends keyof EmployeeDraft>(key: K, value: EmployeeDraft[K]) => {
     setDraft((current) => {

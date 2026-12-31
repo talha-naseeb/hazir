@@ -249,10 +249,12 @@ describe('Phase 12: Allowances, Reimbursement Claims & Personal Document Vault (
       })
       .expect(201);
 
+    // H3 (QA 2027-01-01): HR deciding a Stage 1 claim must explicitly
+    // override; a plain HR approval no longer skips the line manager.
     await request(app.getHttpServer())
       .patch(`/api/claims/${claimRes.body.id}/decision`)
       .set('Authorization', `Bearer ${hrToken}`)
-      .send({ decision: 'APPROVED' })
+      .send({ decision: 'APPROVED', isHrOverride: true })
       .expect(200);
 
     // Prepare -> Review -> Lock the 2026-10 Payroll Run

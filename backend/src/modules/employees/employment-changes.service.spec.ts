@@ -316,7 +316,7 @@ describe('EmploymentChangesService', () => {
         role: 'MANAGER',
       } as any, actor, 'ws-1'),
     ).rejects.toThrow(
-      new ForbiddenException('Only a Super Admin can change a Super Admin role.'),
+      new ForbiddenException('HR Admins cannot change the role of an Owner or another HR Admin.'),
     );
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -366,7 +366,7 @@ describe('EmploymentChangesService', () => {
     ).rejects.toThrow('audit down');
   });
 
-  it('grants web admin access when the role becomes HR_ADMIN', async () => {
+  it('grants web admin access when an Owner makes the role HR_ADMIN (H1: HR cannot)', async () => {
     const { prisma, service } = build();
     prisma.user.findFirst.mockResolvedValue(user);
     prisma.employmentChange.create.mockResolvedValue({ id: 'change-7' });
@@ -377,7 +377,7 @@ describe('EmploymentChangesService', () => {
       effectiveDate: today,
       reason: 'HR transfer',
       role: 'HR_ADMIN',
-    } as any, actor, 'ws-1');
+    } as any, { ...actor, role: 'SUPER_ADMIN' }, 'ws-1');
 
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
@@ -396,7 +396,7 @@ describe('EmploymentChangesService', () => {
       effectiveDate: today,
       reason: 'Moving back to operations',
       role: 'MANAGER',
-    } as any, actor, 'ws-1');
+    } as any, { ...actor, role: 'SUPER_ADMIN' }, 'ws-1');
 
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },

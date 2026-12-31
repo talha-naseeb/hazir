@@ -84,6 +84,15 @@ export class ClaimDecisionDto {
   @IsOptional()
   @IsString()
   comments?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'True only when HR Admin is explicitly overriding Stage 1 line-manager review (mirrors leave HR Override)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isHrOverride?: boolean;
 }
 
 export class UpdateClaimPolicyDto {

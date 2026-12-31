@@ -611,7 +611,11 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
     }
   };
 
-  const handleDecideClaim = async (claimId: string, decision: 'APPROVED' | 'REJECTED') => {
+  const handleDecideClaim = async (
+    claimId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    isHrOverride?: boolean,
+  ) => {
     if (busyKeyRef.current) return;
     const key = `claim:${claimId}:${decision}`;
     busyKeyRef.current = key;
@@ -621,6 +625,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         claimId,
         decision,
         decision === 'APPROVED' ? 'Approved in HR Admin Console' : 'Rejected in HR Admin Console',
+        isHrOverride,
       );
       notifyStatus({
         tone: 'success',

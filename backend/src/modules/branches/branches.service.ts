@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branches.dto';
 
@@ -70,16 +76,49 @@ export class BranchesService {
     if (!workspaceId) {
       throw new ForbiddenException('Workspace context is required.');
     }
-    const created = await this.prisma.branch.create({
-      data: {
-        ...createDto,
+    // H6 (QA 2027-01-01): duplicate (workspaceId, name|code) hit the DB
+    // unique constraint and surfaced as a 500. Pre-check for a clean 409
+    // and still translate a racing P2002 the same way.
+    const duplicate = await this.prisma.branch.findFirst({
+      where: {
         workspaceId,
-        nameAr: createDto.nameAr || createDto.name,
-        cityAr: createDto.cityAr || createDto.city,
-        geofenceRadiusMeters: createDto.geofenceRadiusMeters ?? 150,
-        radiusMeters: createDto.geofenceRadiusMeters ?? 150,
+        OR: [
+          { name: createDto.name },
+          ...(createDto.code ? [{ code: createDto.code }] : []),
+        ],
       },
+      select: { id: true, name: true, code: true },
     });
+    if (duplicate) {
+      throw new ConflictException(
+        duplicate.name === createDto.name
+          ? `A branch named "${createDto.name}" already exists in this workspace.`
+          : `A branch with code "${createDto.code}" already exists in this workspace.`,
+      );
+    }
+    let created;
+    try {
+      created = await this.prisma.branch.create({
+        data: {
+          ...createDto,
+          workspaceId,
+          nameAr: createDto.nameAr || createDto.name,
+          cityAr: createDto.cityAr || createDto.city,
+          geofenceRadiusMeters: createDto.geofenceRadiusMeters ?? 150,
+          radiusMeters: createDto.geofenceRadiusMeters ?? 150,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'A branch with this name or code already exists in this workspace.',
+        );
+      }
+      throw error;
+    }
     if (this.prisma.auditLog?.create) {
       await this.prisma.auditLog.create({
         data: {
@@ -136,6 +175,21 @@ export class BranchesService {
       throw new ForbiddenException('Workspace context is required.');
     }
     const branch = await this.findById(id, workspaceId);
+
+    // H2 (QA 2027-01-01): deleting a branch silently unassigned every
+    // employee on it. Refuse while staff are assigned (active members of
+    // this workspace); HR must reassign them first.
+    const assignedStaff = await this.prisma.user.count({
+      where: {
+        branchId: id,
+        memberships: { some: { workspaceId, status: 'ACTIVE' } },
+      },
+    });
+    if (assignedStaff > 0) {
+      throw new ConflictException(
+        `Cannot delete branch "${branch.name}": ${assignedStaff} staff member(s) are still assigned. Reassign them to another branch first.`,
+      );
+    }
 
     if (this.prisma.user?.updateMany) {
       await this.prisma.user.updateMany({

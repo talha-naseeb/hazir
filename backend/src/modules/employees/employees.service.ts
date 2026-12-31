@@ -364,8 +364,27 @@ export class EmployeesService {
     // Admin create flow: fail closed without a workspace context so the new
     // employee, membership and leave balances are always tenant-scoped.
     this.requireWorkspaceId(actor.workspaceId);
-    if (dto.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
-      throw new ForbiddenException('Only a Super Admin can create another Super Admin.');
+    // H1 (QA 2027-01-01): role allowlist by actor rank. actor.role here is
+    // the ACTIVE-workspace role (OWNER arrives mapped to SUPER_ADMIN), so
+    // the old check let a workspace Owner mint a global SUPER_ADMIN who
+    // became another OWNER. SUPER_ADMIN is never grantable through
+    // employee creation (platform onboarding / member-role OWNER are the
+    // ownership paths), and HR_ADMINs may only create EMPLOYEE/MANAGER —
+    // mirroring the member-update and invite guards.
+    if (dto.role === 'SUPER_ADMIN') {
+      throw new ForbiddenException(
+        'SUPER_ADMIN cannot be granted through employee creation.',
+      );
+    }
+    if (dto.role === 'HR_ADMIN' && actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException(
+        'Only a Workspace Owner can create an HR Admin.',
+      );
+    }
+    if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'HR_ADMIN') {
+      throw new ForbiddenException(
+        'Only a Workspace Owner or HR Admin can create employees.',
+      );
     }
     await this.assertWorkspaceSeatAvailable(actor.workspaceId);
 

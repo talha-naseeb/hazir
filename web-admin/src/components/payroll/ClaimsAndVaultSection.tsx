@@ -22,7 +22,11 @@ interface ClaimsAndVaultSectionProps {
   claims: AdminClaimRecord[];
   documents: AdminDocumentRecord[];
   busyKey?: string | null;
-  onDecideClaim: (claimId: string, decision: 'APPROVED' | 'REJECTED') => Promise<void>;
+  onDecideClaim: (
+    claimId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    isHrOverride?: boolean,
+  ) => Promise<void>;
   onSendExpiryReminders: () => Promise<void>;
   onVerifyDocument: (docId: string, status: 'VERIFIED' | 'REJECTED') => Promise<void>;
 }
@@ -638,10 +642,26 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                   className="flex-1 min-w-[120px] font-semibold"
                   loading={busyKey === `claim:${selectedClaim.id}:APPROVED`}
                   disabled={busyKey !== null}
-                  onClick={() => void onDecideClaim(selectedClaim.id, 'APPROVED')}
+                  onClick={() =>
+                    void onDecideClaim(
+                      selectedClaim.id,
+                      'APPROVED',
+                      // H3: Stage 1 approval from the HR console is an
+                      // explicit HR override, mirroring leave.
+                      selectedClaim.stage === 'STAGE_1_MANAGER'
+                        ? true
+                        : undefined,
+                    )
+                  }
                 >
                   <Check size={15} strokeWidth={3} aria-hidden="true" />
-                  {isArabic ? 'اعتماد' : 'Approve'}
+                  {selectedClaim.stage === 'STAGE_1_MANAGER'
+                    ? isArabic
+                      ? 'تجاوز واعتماد'
+                      : 'HR Override'
+                    : isArabic
+                      ? 'اعتماد'
+                      : 'Approve'}
                 </Button>
                 <Button
                   variant="danger"

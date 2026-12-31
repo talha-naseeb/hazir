@@ -783,6 +783,22 @@ export class ClaimsService {
       );
     }
 
+    // H3 (QA 2027-01-01): an HR approval at Stage 1 used to fall through
+    // to this Stage 2 path and land directly APPROVED, silently skipping
+    // the line manager. Mirror leave semantics: HR may only decide a
+    // Stage 1 claim early via an explicit isHrOverride (recorded as an HR
+    // review below, manager fields stay empty). HR rejection at Stage 1
+    // stays allowed and is recorded truthfully as an HR review.
+    if (
+      claim.stage === ClaimStage.STAGE_1_MANAGER &&
+      dto.decision !== 'REJECTED' &&
+      !dto.isHrOverride
+    ) {
+      throw new ConflictException(
+        'This claim is still at Stage 1 (line manager review). HR approval now requires an explicit HR override (isHrOverride).',
+      );
+    }
+
     if (dto.decision === 'REJECTED') {
       const rejected = await this.prisma.reimbursementClaim.update({
         where: { id: claim.id },
@@ -840,6 +856,10 @@ export class ClaimsService {
         category: claim.category,
         period: claim.period,
         amountSar: halalasToSar(claim.amountHalalas),
+        isHrOverride:
+          claim.stage === ClaimStage.STAGE_1_MANAGER &&
+          Boolean(dto.isHrOverride),
+        decidedAtStage: claim.stage,
       },
     });
 

@@ -315,6 +315,12 @@ async function seedCore(biz: DemoBusiness, passwordHash: string): Promise<BizCtx
         // found on 2027-01-01: 5 failed attempts, lockedUntil set).
         failedLoginAttempts: 0,
         lockedUntil: null,
+        // H8 (QA 2027-01-01): a demo admin whose mustChangePassword flag
+        // was set (temp-password reset in manual testing) stayed gated
+        // behind "Set new password" forever — the documented demo login
+        // could never reach the dashboard. Reseeding resets the demo
+        // password, so it must also clear the forced-change gate.
+        mustChangePassword: false,
         role: person.role,
         isActive: true,
         canAccessWebAdmin: person.role === UserRole.HR_ADMIN,
@@ -327,6 +333,7 @@ async function seedCore(biz: DemoBusiness, passwordHash: string): Promise<BizCtx
         employeeId,
         email,
         passwordHash,
+        mustChangePassword: false,
         role: person.role,
         firstName: person.firstName,
         lastName: person.lastName,

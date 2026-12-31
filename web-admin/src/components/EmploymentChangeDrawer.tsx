@@ -125,10 +125,19 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
       [basicSalarySar, housingAllowanceSar, transportAllowanceSar].every(
         (v) => v.trim() !== '' && Number(v) >= 0 && !Number.isNaN(Number(v)),
       ));
-  const canAssignSuperAdmin = storedRole === 'SUPER_ADMIN';
-  const roleOptions: AdminEmployee['role'][] = canAssignSuperAdmin
-    ? ['EMPLOYEE', 'MANAGER', 'HR_ADMIN', 'SUPER_ADMIN']
-    : ['EMPLOYEE', 'MANAGER', 'HR_ADMIN'];
+  // H1 (QA 2027-01-01): SUPER_ADMIN is never grantable via a role change
+  // (server rejects it; ownership moves via member role OWNER). Only a
+  // Workspace Owner may grant HR_ADMIN. The target's current SUPER_ADMIN
+  // value stays listed so an Owner demoting them sees a valid select.
+  const isWorkspaceOwner = storedRole === 'SUPER_ADMIN';
+  const roleOptions: AdminEmployee['role'][] = [
+    ...(employee.role === 'SUPER_ADMIN' ? ['SUPER_ADMIN' as const] : []),
+    'EMPLOYEE',
+    'MANAGER',
+    ...(isWorkspaceOwner || employee.role === 'HR_ADMIN'
+      ? ['HR_ADMIN' as const]
+      : []),
+  ];
 
   const validate = (): Record<string, string> => {
     const errors: Record<string, string> = {};

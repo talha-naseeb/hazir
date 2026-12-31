@@ -1026,11 +1026,13 @@ export async function decideAdminClaim(
   id: string,
   decision: 'APPROVED' | 'REJECTED',
   comments?: string,
+  isHrOverride?: boolean,
 ): Promise<AdminClaimRecord> {
   try {
     const { data } = await apiClient.patch<AdminClaimRecord>(`/claims/${id}/decision`, {
       decision,
       comments,
+      isHrOverride,
     });
     return data;
   } catch (error) {

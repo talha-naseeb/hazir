@@ -3,6 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
@@ -597,9 +598,21 @@ export class LeavesService {
       leaveRequest.status === 'APPROVED' &&
       dto.decision === LeaveDecision.APPROVED
     ) {
+      // C1 audit: leaveRequest.user is the full User row (salary, IBAN,
+      // national ID, password hash) — never return it to a manager/HR
+      // re-deciding an approved request.
+      const { user: _fullUser, ...safeRequest } = leaveRequest;
       return {
         message: 'Leave request is already approved.',
-        request: leaveRequest,
+        request: {
+          ...safeRequest,
+          user: {
+            id: leaveRequest.user.id,
+            firstName: leaveRequest.user.firstName,
+            lastName: leaveRequest.user.lastName,
+            email: leaveRequest.user.email,
+          },
+        },
         idempotent: true,
       };
     }
@@ -631,7 +644,11 @@ export class LeavesService {
           decidedById: decisionUserId,
           decidedAt: new Date(),
           rejectionReason: dto.comments || 'Rejected by approver',
-          ...(leaveRequest.status === 'PENDING_MANAGER'
+          // H4: record the actual reviewer. An HR rejection at Stage 1
+          // is an HR review, not a line-manager review (unless the HR
+          // user is also the employee's actual line manager).
+          ...(leaveRequest.status === 'PENDING_MANAGER' &&
+          leaveRequest.user.managerId === decisionUserId
             ? {
                 managerReviewedById: decisionUserId,
                 managerReviewedAt: new Date(),
@@ -686,6 +703,24 @@ export class LeavesService {
         message: 'Leave request has been rejected.',
         request: updated,
       };
+    }
+
+    // H4 (QA 2027-01-01): HR approving at Stage 1 without isHrOverride
+    // used to be recorded as "approved by Line Manager" with
+    // managerReviewedBy = the HR user. HR must either wait for the line
+    // manager or explicitly override (final approval, HR recorded).
+    // An HR user who IS the employee's line manager may still do a
+    // truthful Stage 1 manager approval.
+    if (
+      (leaveRequest.status === 'PENDING' ||
+        leaveRequest.status === 'PENDING_MANAGER') &&
+      isHrOrSuperAdmin &&
+      leaveRequest.user.managerId !== decisionUserId &&
+      !dto.isHrOverride
+    ) {
+      throw new ConflictException(
+        'This leave request is still at Stage 1 (line manager review). HR approval now requires an explicit HR override (isHrOverride).',
+      );
     }
 
     // ─── STAGE 1 APPROVAL (Manager Review -> Advances to PENDING_HR) (LV-06) ──

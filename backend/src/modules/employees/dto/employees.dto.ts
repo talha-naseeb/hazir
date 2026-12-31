@@ -7,6 +7,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsPositive,
   IsOptional,
   IsString,
   Length,
@@ -20,6 +21,10 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '../../../common/decorators/roles.decorator';
+import {
+  MAX_ALLOWANCE_SAR,
+  MAX_BASIC_SALARY_SAR,
+} from '../../../common/utils/compensation.util';
 
 export class InitialLeaveBalanceDto {
   @ApiProperty({ example: 'ANNUAL' })
@@ -90,18 +95,24 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   role: UserRole;
 
-  @ApiProperty({ example: 12000 })
-  @IsNumber()
+  @ApiProperty({ example: 12000, description: 'Monthly basic salary in SAR (> 0)' })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @IsPositive()
+  @Max(MAX_BASIC_SALARY_SAR)
   @IsNotEmpty()
   basicSalarySar: number;
 
   @ApiPropertyOptional({ example: 3000, default: 0 })
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(MAX_ALLOWANCE_SAR)
   @IsOptional()
   housingAllowanceSar?: number;
 
   @ApiPropertyOptional({ example: 1000, default: 0 })
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(MAX_ALLOWANCE_SAR)
   @IsOptional()
   transportAllowanceSar?: number;
 
