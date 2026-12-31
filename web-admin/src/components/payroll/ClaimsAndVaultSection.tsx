@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { FileCheck2, Receipt } from 'lucide-react';
+import { Check, FileCheck2, Receipt, X } from 'lucide-react';
 import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
 import { Badge, BadgeTone } from '../ui/Badge';
 import { safeExternalHref } from '../../utils/safeUrl';
@@ -151,20 +151,22 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             <div className="inline-flex items-center justify-end gap-1.5">
               <Button
                 size="sm"
-                className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                variant="success-soft"
                 loading={busyKey === `claim:${claim.id}:APPROVED`}
                 disabled={busyKey !== null}
                 onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
               >
+                <Check size={14} strokeWidth={3} aria-hidden="true" />
                 {isArabic ? 'اعتماد' : 'Approve'}
               </Button>
               <Button
                 size="sm"
-                variant="danger"
+                variant="danger-soft"
                 loading={busyKey === `claim:${claim.id}:REJECTED`}
                 disabled={busyKey !== null}
                 onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
               >
+                <X size={14} strokeWidth={3} aria-hidden="true" />
                 {isArabic ? 'رفض' : 'Reject'}
               </Button>
             </div>
@@ -297,20 +299,22 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
             <div className="inline-flex items-center justify-end gap-1.5">
               <Button
                 size="sm"
-                className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                variant="success-soft"
                 loading={busyKey === `doc:${doc.id}:VERIFIED`}
                 disabled={busyKey !== null}
                 onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
               >
+                <Check size={14} strokeWidth={3} aria-hidden="true" />
                 {isArabic ? 'توثيق' : 'Verify'}
               </Button>
               <Button
                 size="sm"
-                variant="danger"
+                variant="danger-soft"
                 loading={busyKey === `doc:${doc.id}:REJECTED`}
                 disabled={busyKey !== null}
                 onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
               >
+                <X size={14} strokeWidth={3} aria-hidden="true" />
                 {isArabic ? 'رفض' : 'Reject'}
               </Button>
             </div>
@@ -411,21 +415,23 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                         <div className="flex items-center justify-end gap-2 pt-1">
                           <Button
                             size="sm"
-                            className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                            variant="success-soft"
                             loading={busyKey === `claim:${claim.id}:APPROVED`}
                             disabled={busyKey !== null}
                             onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
                           >
-                            {isArabic ? 'اعتماد' : 'Approve'}
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                {isArabic ? 'اعتماد' : 'Approve'}
                           </Button>
                           <Button
                             size="sm"
-                            variant="danger"
+                            variant="danger-soft"
                             loading={busyKey === `claim:${claim.id}:REJECTED`}
                             disabled={busyKey !== null}
                             onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
                           >
-                            {isArabic ? 'رفض' : 'Reject'}
+                            <X size={14} strokeWidth={3} aria-hidden="true" />
+                {isArabic ? 'رفض' : 'Reject'}
                           </Button>
                         </div>
                       )}
@@ -538,21 +544,23 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                       <div className="flex items-center justify-end gap-2 pt-1 border-t border-line">
                         <Button
                           size="sm"
-                          className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                          variant="success-soft"
                           loading={busyKey === `doc:${doc.id}:VERIFIED`}
                           disabled={busyKey !== null}
                           onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
                         >
-                          {isArabic ? 'توثيق' : 'Verify'}
+                          <Check size={14} strokeWidth={3} aria-hidden="true" />
+                {isArabic ? 'توثيق' : 'Verify'}
                         </Button>
                         <Button
                           size="sm"
-                          variant="danger"
+                          variant="danger-soft"
                           loading={busyKey === `doc:${doc.id}:REJECTED`}
                           disabled={busyKey !== null}
                           onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
                         >
-                          {isArabic ? 'رفض' : 'Reject'}
+                          <X size={14} strokeWidth={3} aria-hidden="true" />
+                {isArabic ? 'رفض' : 'Reject'}
                         </Button>
                       </div>
                     )}

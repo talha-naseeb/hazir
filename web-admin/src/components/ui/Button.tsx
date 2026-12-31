@@ -2,7 +2,16 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from './cn';
 
-export type ButtonVariant = 'primary' | 'navy' | 'secondary' | 'outline' | 'ghost' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'navy'
+  | 'secondary'
+  | 'outline'
+  | 'ghost'
+  | 'danger'
+  | 'success-soft'
+  | 'danger-soft'
+  | 'warning-soft';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -24,10 +33,18 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
   danger:
     'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-600',
+  // Design B — soft tinted table actions: tinted fill, dark text, calm in
+  // dense tables. Dark theme keeps the tint translucent with light text.
+  'success-soft':
+    'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 active:bg-emerald-300/70 focus-visible:ring-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25',
+  'danger-soft':
+    'bg-rose-100 text-rose-800 hover:bg-rose-200 active:bg-rose-300/70 focus-visible:ring-rose-600 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25',
+  'warning-soft':
+    'bg-amber-100 text-amber-900 hover:bg-amber-200 active:bg-amber-300/70 focus-visible:ring-amber-600 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs leading-none',
+  sm: 'h-8 rounded-[10px] px-3 text-xs font-semibold leading-none',
   md: 'h-[38px] px-3.5 text-xs leading-none sm:text-[13px]',
   lg: 'h-[42px] px-4 text-sm leading-none',
 };

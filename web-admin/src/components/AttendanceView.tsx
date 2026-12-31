@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  Check,
   ShieldCheck,
   ShieldAlert,
   CheckCircle2,
@@ -779,22 +780,23 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   {ex.status === 'OPEN' && (
                     <div className="flex items-center gap-2 shrink-0">
                       <Button
-                        variant="primary"
+                        variant="success-soft"
                         size="sm"
-                        className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
                         loading={busyKey === `ex:${ex.id}:ACCEPTED`}
                         disabled={busyKey !== null}
                         onClick={() => void handleReviewException(ex.id, 'ACCEPTED')}
                       >
+                        <Check size={14} strokeWidth={3} aria-hidden="true" />
                         {isArabic ? 'قبول (مبرر)' : 'Accept (Justified)'}
                       </Button>
                       <Button
-                        variant="danger"
+                        variant="warning-soft"
                         size="sm"
                         loading={busyKey === `ex:${ex.id}:ESCALATED`}
                         disabled={busyKey !== null}
                         onClick={() => void handleReviewException(ex.id, 'ESCALATED')}
                       >
+                        <ShieldAlert size={14} aria-hidden="true" />
                         {isArabic ? 'تصعيد' : 'Escalate'}
                       </Button>
                     </div>
@@ -864,9 +866,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   {req.status === 'PENDING' && (
                     <div className="flex items-center gap-2 shrink-0">
                       <Button
-                        variant="primary"
+                        variant="success-soft"
                         size="sm"
-                        className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
                         loading={busyKey === `rem:${req.id}:APPROVED`}
                         disabled={busyKey !== null}
                         onClick={() => void handleDecideRemote(req.id, 'APPROVED')}

@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  Check,
   CheckCircle2,
+  ShieldCheck,
+  X,
   XCircle,
   Clock,
   Send,
@@ -339,9 +342,9 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             <div className="flex flex-nowrap items-center justify-end gap-1.5">
               {req.status === 'PENDING_MANAGER' ? (
                 <Button
-                  variant="primary"
+                  variant="warning-soft"
                   size="sm"
-                  className="min-w-[104px] bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
+                  className="min-w-[118px]"
                   loading={pendingId === req.id}
                   disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
@@ -351,27 +354,30 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                       : 'Approve directly as HR Admin'
                   }
                 >
+                  <ShieldCheck size={14} aria-hidden="true" />
                   {isArabic ? 'تجاوز واعتماد' : 'HR Override'}
                 </Button>
               ) : (
                 <Button
-                  variant="primary"
+                  variant="success-soft"
                   size="sm"
-                  className="min-w-[84px] bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
+                  className="min-w-[96px]"
                   loading={pendingId === req.id}
                   disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED')}
                 >
+                  <Check size={14} strokeWidth={3} aria-hidden="true" />
                   {isArabic ? 'اعتماد' : 'Approve'}
                 </Button>
               )}
               <Button
-                variant="danger"
+                variant="danger-soft"
                 size="sm"
-                className="min-w-[76px]"
+                className="min-w-[86px]"
                 disabled={pendingId !== null}
                 onClick={() => setRejectingItem(req)}
               >
+                <X size={14} strokeWidth={3} aria-hidden="true" />
                 {isArabic ? 'رفض' : 'Reject'}
               </Button>
             </div>
@@ -540,29 +546,29 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                       <div className="flex flex-nowrap items-center gap-2 pt-1">
                         {req.status === 'PENDING_MANAGER' ? (
                           <Button
-                            variant="primary"
+                            variant="warning-soft"
                             size="sm"
-                            className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
                             loading={pendingId === req.id}
                             disabled={pendingId !== null}
                             onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
                           >
+                            <ShieldCheck size={14} aria-hidden="true" />
                             {isArabic ? 'اعتماد الموارد البشرية (تجاوز)' : 'HR Override & Approve'}
                           </Button>
                         ) : (
                           <Button
-                            variant="primary"
+                            variant="success-soft"
                             size="sm"
-                            className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
                             loading={pendingId === req.id}
                             disabled={pendingId !== null}
                             onClick={() => void handleDecision(req.id, 'APPROVED')}
                           >
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
                             {isArabic ? 'اعتماد نهائي' : 'Final Approve'}
                           </Button>
                         )}
                         <Button
-                          variant="danger"
+                          variant="danger-soft"
                           size="sm"
                           disabled={pendingId !== null}
                           onClick={() => setRejectingItem(req)}
@@ -622,7 +628,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                 {isArabic ? 'إلغاء' : 'Cancel'}
               </Button>
               <Button
-                variant="danger"
+                variant="danger-soft"
                 size="md"
                 disabled={!rejectionComments.trim() || pendingId === rejectingItem.id}
                 loading={pendingId === rejectingItem.id}
