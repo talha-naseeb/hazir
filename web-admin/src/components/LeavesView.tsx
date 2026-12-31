@@ -336,12 +336,12 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             );
           }
           return (
-            <div className="flex items-center justify-end gap-1.5">
+            <div className="flex flex-nowrap items-center justify-end gap-1.5">
               {req.status === 'PENDING_MANAGER' ? (
                 <Button
                   variant="primary"
                   size="sm"
-                  className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
+                  className="min-w-[104px] bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
                   loading={pendingId === req.id}
                   disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
@@ -357,7 +357,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                 <Button
                   variant="primary"
                   size="sm"
-                  className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
+                  className="min-w-[84px] bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
                   loading={pendingId === req.id}
                   disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED')}
@@ -368,6 +368,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
               <Button
                 variant="danger"
                 size="sm"
+                className="min-w-[76px]"
                 disabled={pendingId !== null}
                 onClick={() => setRejectingItem(req)}
               >
@@ -536,7 +537,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                     {renderStatusBadge(req)}
 
                     {isPendingStatus(req.status) && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <div className="flex flex-nowrap items-center gap-2 pt-1">
                         {req.status === 'PENDING_MANAGER' ? (
                           <Button
                             variant="primary"

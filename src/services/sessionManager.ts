@@ -1,4 +1,5 @@
 import type { AuthSession } from './authService';
+import { normalizeApiBaseUrl } from './apiBase';
 
 declare const process: {
   env: {
@@ -207,5 +208,8 @@ export function signOutStoredSession(): Promise<void> {
 }
 
 function getApiBaseUrl(): string {
-  return process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:4000/api';
+  return normalizeApiBaseUrl(
+    process.env.EXPO_PUBLIC_API_BASE_URL,
+    'http://localhost:4000/api/v1',
+  );
 }

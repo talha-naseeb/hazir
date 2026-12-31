@@ -28,6 +28,7 @@ import {
 } from '../services/punchSignature';
 import { buildSmoothBezierCradleGeometry } from '../services/bottomNavGeometry';
 import { buildOrgTree } from '../services/orgTreeService';
+import { normalizeApiBaseUrl } from '../services/apiBase';
 import { getHazirLogoSpec } from '../services/logoSpec';
 import {
   deriveAvatarInitials,
@@ -1820,6 +1821,20 @@ describeSuite('EAS build profiles', () => {
       assertTrue(
         /^https:\/\//.test(baseUrl ?? ''),
         `${profile} EXPO_PUBLIC_API_BASE_URL must be an absolute URL`
+      );
+    }
+  });
+
+  itCase('API base normalizes to canonical /api/v1 without double-versioning', () => {
+    const fb = 'http://localhost:4000/api/v1';
+    assertEqual(normalizeApiBaseUrl(undefined, fb), fb);
+    assertEqual(normalizeApiBaseUrl('http://192.168.1.10:4000/api', fb), 'http://192.168.1.10:4000/api/v1');
+    assertEqual(normalizeApiBaseUrl('https://api.hazir.online/api/v1/', fb), 'https://api.hazir.online/api/v1');
+    assertEqual(normalizeApiBaseUrl('https://api.hazir.online', fb), 'https://api.hazir.online/api/v1');
+    for (const config of Object.values(easConfig.build)) {
+      assertTrue(
+        (config.env?.EXPO_PUBLIC_API_BASE_URL ?? '').endsWith('/api/v1'),
+        'every EAS profile must point at canonical /api/v1',
       );
     }
   });

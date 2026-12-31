@@ -698,7 +698,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = ({ isArabic }) => {
             title={
               isArabic
                 ? 'سجل طلبات واجهة البرمجة الحية (HTTP API Logs)'
-                : 'Live HTTP API Request Stream (/api/audit-logs/http)'
+                : 'Live HTTP API Request Stream (/api/v1/audit-logs/http)'
             }
             action={
               <Badge tone="neutral" className="font-mono tabular-nums">

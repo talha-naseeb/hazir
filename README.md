@@ -112,14 +112,14 @@ cd backend
 npx prisma migrate resolve --applied 20261031000000_baseline
 ```
 
-The API is then available at `http://localhost:4000/api`, with Swagger at `http://localhost:4000/api/docs`. Swagger must be disabled or protected before production.
+The API is then available at `http://localhost:4000/api/v1` (legacy `/api` alias kept), with Swagger at `http://localhost:4000/api/docs`. Swagger must be disabled or protected before production.
 
 ### 2. Web admin
 
 ```bash
 cd web-admin
 npm install
-printf 'VITE_API_BASE_URL=http://localhost:4000/api\n' > .env.local
+printf 'VITE_API_BASE_URL=http://localhost:4000/api/v1\n' > .env.local
 npm run dev
 ```
 
@@ -130,7 +130,7 @@ Open the Vite URL (default `http://localhost:5173`). Use an HR Admin or Super Ad
 ```bash
 npm install
 cp .env.example .env
-# Set EXPO_PUBLIC_API_BASE_URL=http://localhost:4000/api
+# Set EXPO_PUBLIC_API_BASE_URL=http://localhost:4000/api/v1
 npm start          # Expo dev server
 npm run ios        # build/run the iOS app (Xcode required)
 npm run web        # run the web build

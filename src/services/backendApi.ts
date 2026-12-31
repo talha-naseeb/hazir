@@ -1,4 +1,5 @@
 import { EditableEmployeeProfile, deriveAvatarInitials } from './profileSettingsService';
+import { normalizeApiBaseUrl } from './apiBase';
 import { UserRole } from './dashboardOptimizationService';
 import { MACQUIRES_PALETTE } from '../theme/colors';
 import {
@@ -35,9 +36,10 @@ declare const process: {
   };
 };
 
-export const API_BASE_URL = (
-  process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:4000/api'
-).replace(/\/$/, '');
+export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.EXPO_PUBLIC_API_BASE_URL,
+  'http://localhost:4000/api/v1',
+);
 
 export interface BackendUser {
   id: string;

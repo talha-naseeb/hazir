@@ -27,9 +27,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[34px] px-3 py-1.5 text-xs',
-  md: 'min-h-[38px] px-3.5 py-2 text-xs sm:text-[13px]',
-  lg: 'min-h-[42px] px-4 py-2.5 text-sm',
+  sm: 'h-8 px-3 text-xs leading-none',
+  md: 'h-[38px] px-3.5 text-xs leading-none sm:text-[13px]',
+  lg: 'h-[42px] px-4 text-sm leading-none',
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -48,7 +48,7 @@ export const Button: React.FC<ButtonProps> = ({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card dark:focus-visible:ring-brand-400',
+        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card dark:focus-visible:ring-brand-400',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,

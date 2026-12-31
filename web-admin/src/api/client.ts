@@ -14,10 +14,14 @@ import {
   type UserSession,
 } from './adminSession';
 import type { EmployeeApiRecord } from './employeesApi';
+import { normalizeApiBaseUrl } from './apiBase';
 
 export type { UserSession } from './adminSession';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+export const API_BASE_URL = normalizeApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL,
+  '/api/v1',
+);
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

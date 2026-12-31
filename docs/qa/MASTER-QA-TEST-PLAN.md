@@ -29,7 +29,7 @@ Run against the **local PostgreSQL (`shiftly`)** database — do not test agains
    ```bash
    npx expo start
    ```
-   *(Ensure `EXPO_PUBLIC_API_BASE_URL` points to your Mac's LAN IP `http://<MAC_LAN_IP>:4000/api` when testing on physical devices.)*
+   *(Ensure `EXPO_PUBLIC_API_BASE_URL` points to your Mac's LAN IP `http://<MAC_LAN_IP>:4000/api/v1` when testing on physical devices.)*
 
 ### 0.2 Test Accounts Reference
 > Password for all demo tenant accounts below: **`Password123!`**
