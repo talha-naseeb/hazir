@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 
@@ -12,6 +12,12 @@ export interface DrawerShellProps {
   children: React.ReactNode;
   closeLabel?: string;
   zIndexClass?: string;
+  /**
+   * While a modal sits on top of the drawer (e.g. a rejection-reason
+   * dialog), suspend Esc-to-close and the focus trap so the modal owns
+   * keyboard interaction.
+   */
+  interactionSuspended?: boolean;
 }
 
 export const DrawerShell: React.FC<DrawerShellProps> = ({
@@ -24,14 +30,59 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
   children,
   closeLabel = 'Close',
   zIndexClass = 'z-50',
+  interactionSuspended = false,
 }) => {
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const suspendedRef = useRef(interactionSuspended);
+  suspendedRef.current = interactionSuspended;
+
+  // Focus the drawer on open, return focus to the opener (e.g. the table
+  // row) on close, and lock body scroll while open.
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    panelRef.current?.focus({ preventScroll: true });
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previouslyFocusedRef.current?.focus({ preventScroll: true });
+      previouslyFocusedRef.current = null;
+    };
+  }, [open ]);
 
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (suspendedRef.current) return;
       if (event.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return;
+      // Lightweight focus trap: keep Tab cycling inside the drawer.
+      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        panelRef.current.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === panelRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -49,12 +100,14 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full h-full flex flex-col bg-surface-card border-s border-line shadow-2xl',
+          'drawer-slide-in relative w-full h-full flex flex-col bg-surface-card border-s border-line shadow-2xl outline-none',
           widthClass,
         )}
       >

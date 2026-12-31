@@ -303,3 +303,37 @@ html.theme-vt-active:not(.theme-vt-contract)::view-transition-new(root) {
 @media (prefers-reduced-motion: reduce) {
   .auth-splash-mark, .auth-caption-in, .auth-login-in { animation: none; }
 }
+
+/* Off-canvas drawer slide-in from the inline-end side (right in LTR,
+   left in RTL). Used by DrawerShell / DetailDrawer. */
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideInRtl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-slide-in {
+  animation: drawerSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[dir='rtl'] .drawer-slide-in {
+  animation-name: drawerSlideInRtl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-slide-in {
+    animation: none;
+  }
+}

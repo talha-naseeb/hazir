@@ -11,7 +11,9 @@ export type ButtonVariant =
   | 'danger'
   | 'success-soft'
   | 'danger-soft'
-  | 'warning-soft';
+  | 'warning-soft'
+  | 'success'
+  | 'warning';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,6 +35,13 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
   danger:
     'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-600',
+  // Solid prominent actions (detail drawer): green approve, amber
+  // override; paired with the solid `danger` reject. White text,
+  // same height/weight so the three balance each other.
+  success:
+    'bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 focus-visible:ring-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-[#041122]',
+  warning:
+    'bg-amber-600 text-white hover:bg-amber-700 active:bg-amber-800 focus-visible:ring-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-[#041122]',
   // Design B — soft tinted table actions: tinted fill, dark text, calm in
   // dense tables. Dark theme keeps the tint translucent with light text.
   'success-soft':

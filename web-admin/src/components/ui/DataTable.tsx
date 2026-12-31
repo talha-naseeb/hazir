@@ -30,6 +30,14 @@ import {
 } from './Table';
 import { cn } from './cn';
 
+/**
+ * Design A compact density for DataTable: short rows, tighter cells.
+ * Pass as `tableClassName={compactTableClassName}` (combine with a
+ * min-width utility when the table needs horizontal scroll on mobile).
+ */
+export const compactTableClassName =
+  '[&_th]:h-9 [&_th]:px-3 [&_td]:px-3 [&_td]:py-2';
+
 export interface ShiftlyColumnMeta {
   headerClassName?: string;
   cellClassName?: string;

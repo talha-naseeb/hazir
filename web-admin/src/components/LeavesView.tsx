@@ -11,6 +11,7 @@ import {
   Paperclip,
   ShieldAlert,
   Calendar,
+  ChevronRight,
   UserCheck,
 } from 'lucide-react';
 import { AdminLeaveItem } from '../data/mockAdminData';
@@ -23,7 +24,11 @@ import { EmptyState, StateNotice } from './ui/StateNotice';
 import { fetchCurrentWorkspace } from '../api/workspacesApi';
 import { safeExternalHref } from '../utils/safeUrl';
 import { useToast } from './ui/ToastProvider';
-import { DataTable, DataTableColumnHeader } from './ui/DataTable';
+import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
+import { Avatar } from './ui/Avatar';
+import { LeaveTypePill } from './ui/LeaveTypePill';
+import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate';
 import { FormField, textareaClassName } from './ui/FormControls';
 import { cn } from './ui/cn';
 
@@ -66,6 +71,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
   const [activeTab, setActiveTab] = useState<'PENDING' | 'HISTORY'>('PENDING');
   const toast = useToast();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // Design A+C: row click opens the detail drawer; actions live inside it.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const pendingRef = useRef(false);
 
   // Rejection Dialog State
@@ -83,6 +90,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
     setPendingId(id);
     try {
       await onDecision(id, decision, comments, isHrOverride);
+      setSelectedId(null);
       if (rejectingItem) {
         setRejectingItem(null);
         setRejectionComments('');
@@ -116,13 +124,24 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
   const pendingRequests = requests.filter((r) => isPendingStatus(r.status));
   const historyRequests = requests.filter((r) => !isPendingStatus(r.status));
   const displayedRequests = activeTab === 'PENDING' ? pendingRequests : historyRequests;
+  const selectedItem = selectedId
+    ? (requests.find((r) => r.id === selectedId) ?? null)
+    : null;
 
-  const renderStatusBadge = (req: AdminLeaveItem) => {
+  const renderStatusBadge = (req: AdminLeaveItem, variant: 'full' | 'compact' = 'full') => {
     if (req.status === 'PENDING_MANAGER' || (req.status === 'PENDING' && req.stage === 'STAGE_1_MANAGER')) {
       return (
-        <Badge tone="warning" className="gap-1.5">
+        <Badge tone="warning" className="gap-1.5 rounded-full">
           <Clock size={11} aria-hidden="true" />
-          <span>{isArabic ? 'المرحلة 1: مراجعة المدير المباشر' : 'Stage 1: Line Manager Review'}</span>
+          <span>
+            {variant === 'compact'
+              ? isArabic
+                ? 'المرحلة 1 · المدير'
+                : 'Stage 1 · Manager'
+              : isArabic
+                ? 'المرحلة 1: مراجعة المدير المباشر'
+                : 'Stage 1: Line Manager Review'}
+          </span>
         </Badge>
       );
     }
@@ -130,16 +149,24 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
     if (req.status === 'PENDING_HR' || (req.status === 'PENDING' && req.stage === 'STAGE_2_HR')) {
       return (
         <div className="flex flex-col items-start gap-1">
-          <Badge tone="info" className="gap-1.5">
+          <Badge tone="info" className="gap-1.5 rounded-full">
             <UserCheck size={11} aria-hidden="true" />
-            <span>{isArabic ? 'المرحلة 2: اعتماد الموارد البشرية' : 'Stage 2: HR Final Approval'}</span>
+            <span>
+              {variant === 'compact'
+                ? isArabic
+                  ? 'المرحلة 2 · الموارد البشرية'
+                  : 'Stage 2 · HR Final'
+                : isArabic
+                  ? 'المرحلة 2: اعتماد الموارد البشرية'
+                  : 'Stage 2: HR Final Approval'}
+            </span>
           </Badge>
-          {req.managerReviewedByName && (
+          {variant === 'full' && req.managerReviewedByName && (
             <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold px-1">
               {isArabic ? `✓ تم التأييد من ${req.managerReviewedByName}` : `✓ Endorsed by ${req.managerReviewedByName}`}
             </span>
           )}
-          {req.routedDirectlyToHr && (
+          {variant === 'full' && req.routedDirectlyToHr && (
             <span className="text-xs text-purple-700 dark:text-purple-300 font-semibold px-1">
               {isArabic ? 'تحويل مباشر (بدون مدير مباشر)' : 'Direct to HR (Manager / Executive)'}
             </span>
@@ -150,7 +177,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
 
     if (req.status === 'APPROVED') {
       return (
-        <Badge tone="success" className="gap-1.5">
+        <Badge tone="success" className="gap-1.5 rounded-full">
           <CheckCircle2 size={11} aria-hidden="true" />
           <span>{isArabic ? 'معتمد نهائياً' : 'Approved'}</span>
         </Badge>
@@ -159,7 +186,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
 
     if (req.status === 'REJECTED') {
       return (
-        <Badge tone="danger" className="gap-1.5">
+        <Badge tone="danger" className="gap-1.5 rounded-full">
           <XCircle size={11} aria-hidden="true" />
           <span>{isArabic ? 'مرفوض' : 'Rejected'}</span>
         </Badge>
@@ -168,7 +195,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
 
     if (req.status === 'CANCELLED') {
       return (
-        <Badge tone="neutral" className="gap-1.5">
+        <Badge tone="neutral" className="gap-1.5 rounded-full">
           <XCircle size={11} aria-hidden="true" />
           <span>{isArabic ? 'ملغي من الموظف' : 'Cancelled'}</span>
         </Badge>
@@ -176,33 +203,6 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
     }
 
     return null;
-  };
-
-  const renderDecisionNotes = (req: AdminLeaveItem) => {
-    const hasRejection = Boolean(req.rejectionReason?.trim());
-    const hasHrNote = Boolean(req.hrComments?.trim() && req.hrComments !== req.rejectionReason);
-    const hasManagerNote = Boolean(req.managerComments?.trim());
-    if (!hasRejection && !hasHrNote && !hasManagerNote) return null;
-
-    return (
-      <div className="mt-1.5 space-y-1 text-xs">
-        {hasRejection && (
-          <p className="text-rose-700 dark:text-rose-300 font-medium">
-            {isArabic ? 'سبب الرفض:' : 'Rejection:'} {req.rejectionReason}
-          </p>
-        )}
-        {hasHrNote && (
-          <p className="text-ink-secondary">
-            {isArabic ? 'ملاحظات الموارد البشرية:' : 'HR note:'} {req.hrComments}
-          </p>
-        )}
-        {hasManagerNote && (
-          <p className="text-ink-secondary">
-            {isArabic ? 'ملاحظات المدير:' : 'Manager note:'} {req.managerComments}
-          </p>
-        )}
-      </div>
-    );
   };
 
   const closeRejectionModal = () => {
@@ -225,11 +225,16 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         cell: ({ row }) => {
           const req = row.original;
           return (
-            <div className="flex flex-col">
-              <span className="font-semibold text-ink-primary">{req.employeeName}</span>
-              <span className="text-xs text-ink-muted tabular-nums">
-                {req.employeeId} • {req.department}
-              </span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Avatar name={req.employeeName} size="md" />
+              <div className="flex flex-col min-w-0">
+                <span className="font-semibold text-ink-primary truncate">
+                  {req.employeeName}
+                </span>
+                <span className="text-[11px] text-ink-muted tabular-nums truncate">
+                  {req.employeeId} · {req.department}
+                </span>
+              </div>
             </div>
           );
         },
@@ -239,14 +244,16 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={isArabic ? 'نوع الإجازة' : 'Leave Type'}
+            title={isArabic ? 'النوع' : 'Type'}
           />
         ),
         meta: { label: isArabic ? 'نوع الإجازة' : 'Leave Type' },
         cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge tone="warning">{row.original.type}</Badge>
-            {row.original.isHalfDay && <Badge tone="info">0.5</Badge>}
+          <div className="flex items-center gap-1.5 flex-nowrap">
+            <LeaveTypePill type={row.original.type} />
+            {row.original.isHalfDay && (
+              <Badge tone="info" className="rounded-full">0.5</Badge>
+            )}
           </div>
         ),
       },
@@ -255,137 +262,66 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={isArabic ? 'الفترة' : 'Date Range'}
+            title={isArabic ? 'التواريخ' : 'Dates'}
           />
         ),
         meta: {
-          label: isArabic ? 'الفترة' : 'Date Range',
-          cellClassName: 'font-semibold text-ink-primary whitespace-nowrap tabular-nums',
+          label: isArabic ? 'التواريخ' : 'Dates',
+          cellClassName: 'font-medium text-ink-primary whitespace-nowrap tabular-nums',
         },
-        cell: ({ row }) => `${row.original.startDate} → ${row.original.endDate}`,
-      },
-      {
-        accessorKey: 'daysCount',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={isArabic ? 'المدة' : 'Days'} />
-        ),
-        meta: { label: isArabic ? 'المدة' : 'Days' },
-        cell: ({ row }) => (
-          <span className="font-semibold text-ink-primary tabular-nums">
-            {row.original.daysCount} {isArabic ? 'أيام' : 'days'}
-          </span>
-        ),
+        cell: ({ row }) =>
+          formatCompactDateRange(row.original.startDate, row.original.endDate, {
+            daysCount: row.original.daysCount,
+            isArabic,
+          }),
       },
       {
         accessorKey: 'status',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={isArabic ? 'مرحلة الاعتماد' : 'Approval Stage'}
+            title={isArabic ? 'المرحلة' : 'Stage'}
           />
         ),
         meta: { label: isArabic ? 'مرحلة الاعتماد' : 'Approval Stage' },
-        cell: ({ row }) => renderStatusBadge(row.original),
+        cell: ({ row }) => renderStatusBadge(row.original, 'compact'),
       },
       {
         id: 'details',
         enableSorting: false,
-        header: () => (isArabic ? 'المرفقات والسبب' : 'Details & Proof'),
+        header: () => (isArabic ? 'التفاصيل' : 'Details'),
         meta: {
-          label: isArabic ? 'المرفقات والسبب' : 'Details & Proof',
-          cellClassName: 'max-w-xs',
+          label: isArabic ? 'التفاصيل' : 'Details',
+          cellClassName: 'max-w-[240px]',
         },
-        cell: ({ row }) => {
-          const req = row.original;
-          return (
-            <>
-              <p className="text-ink-secondary font-medium">{req.reason}</p>
-              {renderDecisionNotes(req)}
-              {(() => {
-                const href = safeExternalHref(req.attachmentUrl);
-                return href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline mt-1"
-                  >
-                    <Paperclip size={12} aria-hidden="true" />
-                    <span>{isArabic ? 'مرفق داعم' : 'Attachment'}</span>
-                  </a>
-                ) : null;
-              })()}
-            </>
-          );
-        },
+        cell: ({ row }) => (
+          <p className="truncate text-ink-secondary" title={row.original.reason}>
+            {row.original.reason}
+          </p>
+        ),
       },
       {
-        id: 'action',
+        id: 'open',
         enableSorting: false,
         enableHiding: false,
-        header: () => (isArabic ? 'القرار' : 'Action'),
+        header: () => <span className="sr-only">{isArabic ? 'فتح التفاصيل' : 'Open details'}</span>,
         meta: {
-          headerClassName: 'text-end',
-          cellClassName: 'text-end',
-          label: isArabic ? 'القرار' : 'Action',
+          headerClassName: 'w-8',
+          cellClassName: 'w-8 text-end',
+          label: isArabic ? 'فتح التفاصيل' : 'Open details',
         },
-        cell: ({ row }) => {
-          const req = row.original;
-          if (!isPendingStatus(req.status)) {
-            return (
-              <span className="text-xs font-semibold text-ink-muted">
-                {req.status === 'APPROVED' ? '✓' : '—'}
-              </span>
-            );
-          }
-          return (
-            <div className="flex flex-nowrap items-center justify-end gap-1.5">
-              {req.status === 'PENDING_MANAGER' ? (
-                <Button
-                  variant="warning-soft"
-                  size="sm"
-                  className="min-w-[118px]"
-                  loading={pendingId === req.id}
-                  disabled={pendingId !== null}
-                  onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
-                  title={
-                    isArabic
-                      ? 'تجاوز مدير الخط والاعتماد كمسؤول موارد بشرية'
-                      : 'Approve directly as HR Admin'
-                  }
-                >
-                  <ShieldCheck size={14} aria-hidden="true" />
-                  {isArabic ? 'تجاوز واعتماد' : 'HR Override'}
-                </Button>
-              ) : (
-                <Button
-                  variant="success-soft"
-                  size="sm"
-                  className="min-w-[96px]"
-                  loading={pendingId === req.id}
-                  disabled={pendingId !== null}
-                  onClick={() => void handleDecision(req.id, 'APPROVED')}
-                >
-                  <Check size={14} strokeWidth={3} aria-hidden="true" />
-                  {isArabic ? 'اعتماد' : 'Approve'}
-                </Button>
-              )}
-              <Button
-                variant="danger-soft"
-                size="sm"
-                className="min-w-[86px]"
-                disabled={pendingId !== null}
-                onClick={() => setRejectingItem(req)}
-              >
-                <X size={14} strokeWidth={3} aria-hidden="true" />
-                {isArabic ? 'رفض' : 'Reject'}
-              </Button>
-            </div>
-          );
-        },
+        cell: () => (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="inline-block text-ink-muted rtl:rotate-180"
+          />
+        ),
       },
     ],
-    [isArabic, pendingId],
+    // renderStatusBadge is recreated per render; isArabic drives its copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isArabic],
   );
 
   return (
@@ -440,7 +376,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab('PENDING')}
+            onClick={() => { setActiveTab('PENDING'); setSelectedId(null); }}
             className={cn(
               'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
               activeTab === 'PENDING'
@@ -452,7 +388,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('HISTORY')}
+            onClick={() => { setActiveTab('HISTORY'); setSelectedId(null); }}
             className={cn(
               'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
               activeTab === 'HISTORY'
@@ -483,102 +419,48 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
           />
         ) : (
           <>
-            {/* Mobile Responsive Cards (< md) */}
-            <div className="md:hidden space-y-3">
+            {/* Mobile compact rows (< md): tap opens the detail drawer */}
+            <div className="md:hidden divide-y divide-line/80">
               {displayedRequests.map((req) => (
-                <div
+                <button
                   key={`mobile-leave-${req.id}`}
-                  className="p-4 rounded-xl bg-surface-subtle/60 border border-line space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink-primary truncate">
-                        {req.employeeName}
-                      </p>
-                      <p className="text-xs text-ink-secondary tabular-nums truncate">
-                        {req.employeeId} • {req.department}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      <Badge tone="warning">{req.type}</Badge>
-                      {req.isHalfDay && (
-                        <Badge tone="info">
-                          {isArabic ? 'نصف يوم' : `0.5 Day (${req.halfDayPeriod || 'Day'})`}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-ink-primary font-semibold flex items-center gap-1.5 tabular-nums">
-                    <Calendar size={13} className="text-ink-muted shrink-0" aria-hidden="true" />
-                    <span>
-                      {req.startDate} → {req.endDate} ({req.daysCount} {isArabic ? 'أيام' : 'days'})
-                    </span>
-                  </div>
-
-                  {req.reason && (
-                    <p className="text-xs text-ink-secondary">
-                      {req.reason}
-                    </p>
+                  type="button"
+                  onClick={() => setSelectedId(req.id)}
+                  aria-label={
+                    isArabic
+                      ? `فتح تفاصيل طلب إجازة ${req.employeeName}`
+                      : `Open leave request details for ${req.employeeName}`
+                  }
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-1 py-2.5 text-start transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
+                    selectedId === req.id && 'bg-brand-50/70 dark:bg-brand-400/10',
                   )}
-
-                  {renderDecisionNotes(req)}
-
-                  {(() => {
-                    const href = safeExternalHref(req.attachmentUrl);
-                    return href ? (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-                      >
-                        <Paperclip size={12} aria-hidden="true" />
-                        <span>{isArabic ? 'عرض المرفق الطبي / الداعم' : 'View Attachment'}</span>
-                      </a>
-                    ) : null;
-                  })()}
-
-                  <div className="pt-2.5 border-t border-line flex flex-col gap-2">
-                    {renderStatusBadge(req)}
-
-                    {isPendingStatus(req.status) && (
-                      <div className="flex flex-nowrap items-center gap-2 pt-1">
-                        {req.status === 'PENDING_MANAGER' ? (
-                          <Button
-                            variant="warning-soft"
-                            size="sm"
-                            loading={pendingId === req.id}
-                            disabled={pendingId !== null}
-                            onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
-                          >
-                            <ShieldCheck size={14} aria-hidden="true" />
-                            {isArabic ? 'اعتماد الموارد البشرية (تجاوز)' : 'HR Override & Approve'}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="success-soft"
-                            size="sm"
-                            loading={pendingId === req.id}
-                            disabled={pendingId !== null}
-                            onClick={() => void handleDecision(req.id, 'APPROVED')}
-                          >
-                            <Check size={14} strokeWidth={3} aria-hidden="true" />
-                            {isArabic ? 'اعتماد نهائي' : 'Final Approve'}
-                          </Button>
-                        )}
-                        <Button
-                          variant="danger-soft"
-                          size="sm"
-                          disabled={pendingId !== null}
-                          onClick={() => setRejectingItem(req)}
-                        >
-                          {isArabic ? 'رفض' : 'Reject'}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                >
+                  <Avatar name={req.employeeName} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-ink-primary">
+                        {req.employeeName}
+                      </span>
+                      <LeaveTypePill type={req.type} className="shrink-0" />
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
+                      {req.employeeId} · {req.department} ·{' '}
+                      {formatCompactDateRange(req.startDate, req.endDate, {
+                        daysCount: req.daysCount,
+                        isArabic,
+                      })}
+                    </span>
+                    <span className="mt-1 block">
+                      {renderStatusBadge(req, 'compact')}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-ink-muted rtl:rotate-180"
+                  />
+                </button>
               ))}
             </div>
 
@@ -591,11 +473,176 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
               pageSize={15}
               isArabic={isArabic}
               containerClassName="hidden md:block"
-              tableClassName="min-w-[760px]"
+              tableClassName={cn(compactTableClassName, 'min-w-[680px]')}
+              onRowClick={(req) => setSelectedId(req.id)}
+              rowClassName={(req) =>
+                selectedId === req.id
+                  ? 'bg-brand-50/70 dark:bg-brand-400/10'
+                  : ''
+              }
             />
           </>
         )}
       </Card>
+
+      {/* Detail drawer (Design C): full details + Design B actions */}
+      {selectedItem && (
+        <DetailDrawer
+          open={true}
+          onClose={() => {
+            if (pendingId === selectedItem.id) return;
+            setSelectedId(null);
+          }}
+          interactionSuspended={rejectingItem !== null}
+          closeLabel={isArabic ? 'إغلاق التفاصيل' : 'Close details'}
+          title={
+            <span className="flex items-center gap-3">
+              <Avatar name={selectedItem.employeeName} size="lg" />
+              <span className="min-w-0">
+                <span className="block truncate">{selectedItem.employeeName}</span>
+                <span className="block text-xs font-medium text-ink-muted tabular-nums">
+                  {selectedItem.employeeId} · {selectedItem.department}
+                </span>
+              </span>
+            </span>
+          }
+          footer={
+            isPendingStatus(selectedItem.status) ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedItem.status === 'PENDING_MANAGER' ? (
+                  <Button
+                    variant="warning"
+                    size="md"
+                    className="flex-1 min-w-[140px] font-semibold"
+                    loading={pendingId === selectedItem.id}
+                    disabled={pendingId !== null}
+                    onClick={() =>
+                      void handleDecision(selectedItem.id, 'APPROVED', undefined, true)
+                    }
+                    title={
+                      isArabic
+                        ? 'تجاوز مدير الخط والاعتماد كمسؤول موارد بشرية'
+                        : 'Approve directly as HR Admin'
+                    }
+                  >
+                    <ShieldCheck size={15} aria-hidden="true" />
+                    {isArabic ? 'تجاوز واعتماد' : 'HR Override'}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="success"
+                    size="md"
+                    className="flex-1 min-w-[120px] font-semibold"
+                    loading={pendingId === selectedItem.id}
+                    disabled={pendingId !== null}
+                    onClick={() => void handleDecision(selectedItem.id, 'APPROVED')}
+                  >
+                    <Check size={15} strokeWidth={3} aria-hidden="true" />
+                    {isArabic ? 'اعتماد' : 'Approve'}
+                  </Button>
+                )}
+                <Button
+                  variant="danger"
+                  size="md"
+                  className="flex-1 min-w-[110px] font-semibold"
+                  disabled={pendingId !== null}
+                  onClick={() => setRejectingItem(selectedItem)}
+                >
+                  <X size={15} strokeWidth={3} aria-hidden="true" />
+                  {isArabic ? 'رفض' : 'Reject'}
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <LeaveTypePill type={selectedItem.type} />
+              {selectedItem.isHalfDay && (
+                <Badge tone="info" className="rounded-full">
+                  {isArabic
+                    ? 'نصف يوم'
+                    : `0.5 Day (${selectedItem.halfDayPeriod || 'Day'})`}
+                </Badge>
+              )}
+              {renderStatusBadge(selectedItem)}
+            </div>
+
+            <DetailFieldGrid>
+              <DetailField label={isArabic ? 'الفترة' : 'Date range'}>
+                <span className="font-semibold tabular-nums">
+                  {formatCompactDateRange(selectedItem.startDate, selectedItem.endDate, { isArabic })}
+                </span>
+                <span className="text-ink-secondary tabular-nums">
+                  {' · '}
+                  {selectedItem.daysCount} {isArabic ? 'أيام' : 'days'}
+                </span>
+              </DetailField>
+              <DetailField label={isArabic ? 'تاريخ التقديم' : 'Applied on'}>
+                <span className="tabular-nums">
+                  {formatCompactDate(selectedItem.appliedOn, isArabic)}
+                </span>
+              </DetailField>
+            </DetailFieldGrid>
+
+            {selectedItem.reason && (
+              <DetailField label={isArabic ? 'السبب' : 'Reason'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedItem.reason}
+                </p>
+              </DetailField>
+            )}
+
+            {(() => {
+              const href = safeExternalHref(selectedItem.attachmentUrl);
+              return href ? (
+                <DetailField label={isArabic ? 'المرفق الداعم' : 'Supporting proof'}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  >
+                    <Paperclip size={14} aria-hidden="true" />
+                    <span>{isArabic ? 'عرض المرفق' : 'View attachment'}</span>
+                  </a>
+                </DetailField>
+              ) : null;
+            })()}
+
+            {selectedItem.managerReviewedByName && (
+              <DetailField label={isArabic ? 'تم التأييد من' : 'Endorsed by'}>
+                {selectedItem.managerReviewedByName}
+              </DetailField>
+            )}
+
+            {selectedItem.managerComments?.trim() && (
+              <DetailField label={isArabic ? 'ملاحظات المدير' : 'Manager note'}>
+                <p className="whitespace-pre-wrap text-ink-secondary">
+                  {selectedItem.managerComments}
+                </p>
+              </DetailField>
+            )}
+
+            {selectedItem.hrComments?.trim() &&
+              selectedItem.hrComments !== selectedItem.rejectionReason && (
+                <DetailField label={isArabic ? 'ملاحظات الموارد البشرية' : 'HR note'}>
+                  <p className="whitespace-pre-wrap text-ink-secondary">
+                    {selectedItem.hrComments}
+                  </p>
+                </DetailField>
+              )}
+
+            {selectedItem.rejectionReason?.trim() && (
+              <DetailField label={isArabic ? 'سبب الرفض' : 'Rejection reason'}>
+                <p className="whitespace-pre-wrap font-medium text-rose-700 dark:text-rose-300">
+                  {selectedItem.rejectionReason}
+                </p>
+              </DetailField>
+            )}
+          </div>
+        </DetailDrawer>
+      )}
 
       {/* Rejection Reason Modal */}
       {rejectingItem && (
