@@ -298,7 +298,7 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
               </FormField>
             </div>
 
-            <Button type="submit" variant="primary" size="md" loading={busy} className="w-full">
+            <Button type="submit" variant="primary" size="md" loading={busy} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim())} className="w-full">
               {isArabic ? 'إرسال الدعوة' : 'Send Invitation'}
             </Button>
           </form>
@@ -443,7 +443,7 @@ export const WorkspaceInvitesPanel: React.FC<WorkspaceInvitesPanelProps> = ({
                   placeholder={isArabic ? 'الصق رابط الدعوة أو الرمز' : 'Paste invite link or token'}
                   className={cn(inputClassName, 'flex-1')}
                 />
-                <Button type="submit" variant="navy" size="md" loading={busy}>
+                <Button type="submit" variant="navy" size="md" loading={busy} disabled={!acceptTokenInput.trim()}>
                   {isArabic ? 'قبول' : 'Join'}
                 </Button>
               </div>

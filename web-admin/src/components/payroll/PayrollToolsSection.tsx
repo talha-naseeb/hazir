@@ -850,7 +850,12 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                 variant="navy"
                 size="sm"
                 loading={busyKey === 'eosb'}
-                disabled={busyKey !== null}
+                disabled={
+                  busyKey !== null ||
+                  !(Number(eosbBasic) > 0) ||
+                  !(Number(eosbTotal) > 0) ||
+                  !(Number(eosbYears) > 0)
+                }
                 onClick={() => void onCalculateEosb()}
               >
                 {isArabic ? 'احسب المكافأة' : 'Calculate EOSB'}

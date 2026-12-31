@@ -26,6 +26,7 @@ import { useToast } from './ui/ToastProvider';
 import { firstBranchError, validateBranchDraft } from '../services/branchForm';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { isFormDirty } from '../utils/dirtyForm';
 
 interface BranchesViewProps {
   isArabic: boolean;
@@ -66,6 +67,34 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
   const [formLat, setFormLat] = useState('24.7136');
   const [formLng, setFormLng] = useState('46.6753');
   const [formRadius, setFormRadius] = useState(150);
+
+  // Disabled-until-action: edit Save enables only on change; create
+  // enables only once the draft is valid.
+  const branchDraft = {
+    name: formName,
+    nameAr: formNameAr,
+    code: formCode,
+    city: formCity,
+    latitude: formLat,
+    longitude: formLng,
+    radiusMeters: formRadius,
+  };
+  const branchDirty = editingBranch
+    ? isFormDirty(
+        {
+          name: editingBranch.name,
+          nameAr: editingBranch.nameAr,
+          code: editingBranch.code,
+          city: editingBranch.city,
+          latitude: editingBranch.latitude,
+          longitude: editingBranch.longitude,
+          radiusMeters: editingBranch.geofenceRadiusMeters,
+        },
+        branchDraft,
+      )
+    : true;
+  const branchValid =
+    firstBranchError(validateBranchDraft(branchDraft), isArabic) === null;
 
   const handleOpenAdd = () => {
     setEditingBranch(null);
@@ -648,7 +677,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
                 >
                   {isArabic ? 'إلغاء' : 'Cancel'}
                 </Button>
-                <Button type="submit" form={formId} variant="primary" size="md" loading={savePending}>
+                <Button type="submit" form={formId} variant="primary" size="md" loading={savePending} disabled={!branchDirty || !branchValid}>
                   {isArabic ? 'حفظ إعدادات الفرع' : 'Save Branch Geofence'}
                 </Button>
               </div>

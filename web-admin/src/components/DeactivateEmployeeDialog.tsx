@@ -117,6 +117,7 @@ export const DeactivateEmployeeDialog: React.FC<DeactivateEmployeeDialogProps> =
             variant={isDeactivation ? 'danger' : 'primary'}
             size="md"
             loading={pending}
+            disabled={reason.trim().length < 3}
             className={
               !isDeactivation
                 ? 'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600'

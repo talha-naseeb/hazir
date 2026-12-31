@@ -28,6 +28,7 @@ import { EmptyState, StateNotice } from './ui/StateNotice';
 import { Avatar } from './ui/Avatar';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
+import { isFormDirty } from '../utils/dirtyForm';
 import { formatCompactDate } from '../utils/compactDate';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
@@ -385,6 +386,18 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
         seatsPurchased: String(selectedTenant.seats.seatsPurchased),
       })
     : null;
+  // Disabled-until-action: tenant Save enables only when plan/seats change.
+  const selectedTenantDirty =
+    selectedTenant !== null &&
+    selectedDraft !== null &&
+    isFormDirty(
+      {
+        planCode: selectedTenant.planCode,
+        seatsPurchased: selectedTenant.seats.seatsPurchased,
+      },
+      selectedDraft,
+    ) &&
+    Number(selectedDraft.seatsPurchased) > 0;
   const selectedIsCurrentSessionWs =
     selectedTenant !== null && session.workspace?.id === selectedTenant.id;
 
@@ -1247,7 +1260,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                 size="md"
                 className="flex-1 min-w-[120px] font-semibold"
                 loading={busyId === selectedTenant.id && busyAction === 'save'}
-                disabled={busyId !== null}
+                disabled={busyId !== null || !selectedTenantDirty}
                 onClick={() => void handleSave(selectedTenant)}
               >
                 {isArabic ? 'حفظ' : 'Save'}

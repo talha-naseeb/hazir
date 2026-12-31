@@ -15,6 +15,7 @@ import { Avatar } from '../ui/Avatar';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
+import { isFormDirty } from '../../utils/dirtyForm';
 
 export type MemberDraftMap = Record<
   string,
@@ -103,6 +104,16 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
         reportsToMembershipId: selectedMember.reportsToMembershipId || '',
       })
     : null;
+  const selectedMemberDirty = selectedMember
+    ? isFormDirty(
+        {
+          role: selectedMember.role,
+          status: selectedMember.status,
+          reportsToMembershipId: selectedMember.reportsToMembershipId || '',
+        },
+        selectedDraft ?? {},
+      )
+    : false;
   const selectedLockedForNonOwner =
     selectedMember !== null &&
     !isOwner &&
@@ -361,7 +372,7 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
               variant="primary"
               size="md"
               className="w-full font-semibold"
-              disabled={busy || selectedLockedForNonOwner}
+              disabled={busy || selectedLockedForNonOwner || !selectedMemberDirty}
               onClick={() => void onSaveMember(selectedMember.id)}
             >
               {isArabic ? 'حفظ' : 'Save'}

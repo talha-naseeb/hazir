@@ -12,6 +12,7 @@ import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { Avatar } from '../ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
+import { isFormDirty } from '../../utils/dirtyForm';
 import {
   APPROVAL_POLICIES,
   PLAN_LABELS,
@@ -141,6 +142,35 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
   const selectedWorkspace = selectedWorkspaceId
     ? (workspaces.find((item) => item.workspace.id === selectedWorkspaceId) ?? null)
     : null;
+  // Disabled-until-action: settings Save enables only on change vs the
+  // current workspace; create enables only once a name is entered.
+  const settingsDirty = current
+    ? isFormDirty(
+        {
+          name: current.workspace.name || '',
+          nameAr: current.workspace.nameAr || '',
+          country: current.workspace.country || 'SA',
+          timezone: current.workspace.timezone || 'Asia/Riyadh',
+          currency: current.workspace.currency || 'SAR',
+          policy: current.workspace.leaveApprovalPolicy || 'MANAGER_THEN_HR',
+          ...(isPlatformAdmin
+            ? {
+                plan: current.workspace.planCode,
+                seats: current.seats?.seatsPurchased ?? current.entitlements.maxSeats,
+              }
+            : {}),
+        },
+        {
+          name: wsName,
+          nameAr: wsNameAr,
+          country: wsCountry,
+          timezone: wsTimezone,
+          currency: wsCurrency,
+          policy: wsPolicy,
+          ...(isPlatformAdmin ? { plan: wsPlan, seats: wsSeats } : {}),
+        },
+      )
+    : false;
   const selectedIsActive =
     selectedWorkspace !== null && selectedWorkspace.workspace.id === current?.workspace.id;
 
@@ -469,7 +499,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
             {canManageAdmin && (
               <div className="pt-1">
-                <Button type="submit" variant="primary" size="md" loading={busy}>
+                <Button type="submit" variant="primary" size="md" loading={busy} disabled={!settingsDirty || !wsName.trim()}>
                   {isArabic ? 'حفظ الإعدادات' : 'Save Company Settings'}
                 </Button>
               </div>
@@ -540,7 +570,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               </FormField>
             )}
 
-            <Button type="submit" variant="navy" size="md" loading={busy}>
+            <Button type="submit" variant="navy" size="md" loading={busy} disabled={newWsName.trim().length < 2}>
               {isArabic ? 'إنشاء والتبديل' : 'Create & Switch Workspace'}
             </Button>
           </form>

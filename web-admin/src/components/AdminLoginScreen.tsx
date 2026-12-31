@@ -683,6 +683,20 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                   variant="primary"
                   size="lg"
                   loading={submitting}
+                  disabled={
+                    mode === 'forgot'
+                      ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                      : mode === 'reset'
+                        ? newPassword.length < 8 || confirmPassword !== newPassword
+                        : mode === 'register'
+                          ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+                            password.length < 8 ||
+                            !firstName.trim() ||
+                            !lastName.trim() ||
+                            !workspaceName.trim()
+                          : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+                            !password
+                  }
                   className="w-full mt-1 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
                 >
                   {submitting

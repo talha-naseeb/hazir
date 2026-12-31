@@ -96,6 +96,34 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
   const [pending, setPending] = useState(false);
 
   const today = localToday();
+  // Disabled-until-action: Review/Confirm stays disabled while the
+  // selected change is a no-op (target equals current value) or the
+  // required reason/date is missing.
+  const isNoOpChange =
+    (type === 'TRANSFER' && branchId === (employee.branchId ?? '')) ||
+    (type === 'PROMOTION' && jobTitle.trim() === employee.jobTitle.trim()) ||
+    (type === 'SALARY' &&
+      [basicSalarySar, housingAllowanceSar, transportAllowanceSar].every(
+        (v) => v.trim() !== '',
+      ) &&
+      Number(basicSalarySar) === employee.basicSalarySar &&
+      Number(housingAllowanceSar) === employee.housingAllowanceSar &&
+      Number(transportAllowanceSar) === employee.transportAllowanceSar) ||
+    (type === 'ROLE' && role === employee.role) ||
+    (type === 'MANAGER' && managerId === (employee.managerId ?? NO_MANAGER)) ||
+    (type === 'REMOTE_ELIGIBILITY' &&
+      isRemoteAllowed === (employee.isRemoteAllowed ?? false));
+  const changeFormValid =
+    reason.trim().length >= 3 &&
+    reason.trim().length <= 300 &&
+    Boolean(effectiveDate) &&
+    effectiveDate <= today &&
+    (type !== 'TRANSFER' || Boolean(branchId)) &&
+    (type !== 'PROMOTION' || jobTitle.trim().length >= 2) &&
+    (type !== 'SALARY' ||
+      [basicSalarySar, housingAllowanceSar, transportAllowanceSar].every(
+        (v) => v.trim() !== '' && Number(v) >= 0 && !Number.isNaN(Number(v)),
+      ));
   const canAssignSuperAdmin = storedRole === 'SUPER_ADMIN';
   const roleOptions: AdminEmployee['role'][] = canAssignSuperAdmin
     ? ['EMPLOYEE', 'MANAGER', 'HR_ADMIN', 'SUPER_ADMIN']
@@ -305,7 +333,7 @@ export const EmploymentChangeDrawer: React.FC<EmploymentChangeDrawerProps> = ({
               {isArabic ? 'إلغاء' : 'Cancel'}
             </Button>
           )}
-          <Button type="submit" form={formId} variant="primary" size="md" loading={pending}>
+          <Button type="submit" form={formId} variant="primary" size="md" loading={pending} disabled={isNoOpChange || !changeFormValid}>
             {pending
               ? isArabic
                 ? 'جارٍ التطبيق…'

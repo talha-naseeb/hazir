@@ -9,6 +9,7 @@ import { Button } from './ui/Button';
 import { FormField, inputClassName, Select } from './ui/FormControls';
 import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
+import { isFormDirty } from '../utils/dirtyForm';
 
 interface EmployeeFormDrawerProps {
   mode: 'create' | 'edit';
@@ -88,6 +89,13 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
   const [hasValidated, setHasValidated] = useState(false);
   const [pending, setPending] = useState(false);
   const isEdit = mode === 'edit';
+  // Disabled-until-action: Save/Create stays disabled while pristine
+  // (edit) or incomplete (create); enables on change + valid.
+  const formDirty = isFormDirty(
+    { ...seedDraft(employee), isRemoteAllowed: employee?.isRemoteAllowed ?? false },
+    { ...draft, isRemoteAllowed },
+  );
+  const formValid = Object.keys(validateEmployeeDraft(draft)).length === 0;
 
   const canAssignSuperAdmin =
     getStoredAdminSession()?.user.role === 'SUPER_ADMIN';
@@ -195,7 +203,7 @@ export const EmployeeFormDrawer: React.FC<EmployeeFormDrawerProps> = ({
           <Button variant="outline" size="md" onClick={onClose} disabled={pending}>
             {isArabic ? 'إلغاء' : 'Cancel'}
           </Button>
-          <Button type="submit" form={formId} variant="primary" size="md" loading={pending}>
+          <Button type="submit" form={formId} variant="primary" size="md" loading={pending} disabled={!formDirty || !formValid}>
             {pending
               ? isArabic
                 ? 'جارٍ الحفظ…'

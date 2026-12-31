@@ -203,6 +203,12 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
               variant="primary"
               size="lg"
               loading={submitting}
+              disabled={
+                !currentPassword ||
+                newPassword.length < 8 ||
+                newPassword === currentPassword ||
+                confirmPassword !== newPassword
+              }
               className="w-full mt-1"
             >
               {submitting

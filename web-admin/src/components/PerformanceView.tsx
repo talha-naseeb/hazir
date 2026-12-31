@@ -851,6 +851,12 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
             <Button
               onClick={handleCreateGoal}
               loading={creatingGoal}
+              disabled={
+                !goalTitle.trim() ||
+                !goalPeriod.trim() ||
+                (goalLevel === 'TEAM' && !goalDepartment.trim()) ||
+                (goalLevel === 'INDIVIDUAL' && !goalOwnerId)
+              }
               className="justify-self-start lg:justify-self-auto"
             >
               <Target size={14} aria-hidden="true" />
@@ -1080,6 +1086,16 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                 className="w-full font-semibold"
                 onClick={() => void handleCalibrate(selectedEval)}
                 loading={busyKey === `calibrate-${selectedEval.userId}`}
+                disabled={
+                  busyKey !== null ||
+                  !calibrationDrafts[selectedEval.userId]?.rating ||
+                  (selectedEval.finalRating !== null &&
+                    selectedEval.finalRating !== undefined &&
+                    Number(calibrationDrafts[selectedEval.userId]?.rating) ===
+                      selectedEval.finalRating &&
+                    (calibrationDrafts[selectedEval.userId]?.comments ?? '') ===
+                      (selectedEval.finalComments ?? ''))
+                }
               >
                 {t('Save final rating', 'حفظ التقييم النهائي')}
               </Button>

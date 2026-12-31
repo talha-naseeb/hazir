@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
+import { isFormDirty } from '../../utils/dirtyForm';
 
 export interface SsoGroupRow {
   providerGroupId: string;
@@ -147,6 +148,54 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
       done: ssoStatus === 'VERIFIED',
     },
   ];
+  // Disabled-until-action: Save SSO enables only when the form differs
+  // from the loaded config (or defaults when not configured yet).
+  const ssoDirty = isFormDirty(
+    ssoConfig
+      ? {
+          provider: ssoConfig.connection.provider,
+          domain: ssoConfig.connection.domain || '',
+          tenantId: ssoConfig.connection.tenantId || '',
+          clientId: ssoConfig.connection.clientId || '',
+          secret: '',
+          enforced: ssoConfig.connection.enforced,
+          autoProvision: ssoConfig.connection.autoProvision,
+          allowHr: ssoConfig.connection.allowHrGroupMapping,
+          defaultRole: ssoConfig.connection.defaultRole,
+          status: ssoConfig.connection.status,
+          groupRows: ssoConfig.groupMappings.map((g) => ({
+            providerGroupId: g.providerGroupId,
+            providerGroupName: g.providerGroupName,
+            role: g.role,
+          })),
+        }
+      : {
+          provider: 'MICROSOFT',
+          domain: '',
+          tenantId: '',
+          clientId: '',
+          secret: '',
+          enforced: false,
+          autoProvision: false,
+          allowHr: false,
+          defaultRole: 'EMPLOYEE',
+          status: 'DRAFT',
+          groupRows: [],
+        },
+    {
+      provider: ssoProvider,
+      domain: ssoDomain,
+      tenantId: ssoTenantId,
+      clientId: ssoClientId,
+      secret: ssoClientSecret,
+      enforced: ssoEnforced,
+      autoProvision: ssoAutoProvision,
+      allowHr: ssoAllowHrMapping,
+      defaultRole: ssoDefaultRole,
+      status: ssoStatus,
+      groupRows,
+    },
+  );
   const setupDoneCount = setupSteps.filter((step) => step.done).length;
   const firstIncompleteStep = setupSteps.findIndex((step) => !step.done);
   const [ssoStep, setSsoStep] = useState<'guide' | 'credentials' | 'mapping'>('guide');
@@ -561,7 +610,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             </Button>
           )}
           {isOwner && (
-            <Button type="submit" variant="primary" size="md" loading={busy}>
+            <Button type="submit" variant="primary" size="md" loading={busy} disabled={!ssoDirty}>
               {isArabic ? 'حفظ إعدادات SSO' : 'Save SSO & Mappings'}
             </Button>
           )}
