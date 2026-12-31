@@ -39,7 +39,10 @@ apiClient.interceptors.response.use(
       url.includes('/auth/admin/login') ||
       url.includes('/auth/register') ||
       url.includes('/auth/discover') ||
-      url.includes('/auth/change-password');
+      url.includes('/auth/change-password') ||
+      url.includes('/auth/forgot-password') ||
+      url.includes('/auth/verify-reset-token') ||
+      url.includes('/auth/reset-password');
     const data = error.response?.data as { code?: string } | undefined;
     const status = error.response?.status;
     const isPasswordChangeRequired =
@@ -139,16 +142,19 @@ export interface AuditLogsQuery {
 }
 
 export class ApiError extends Error {
-  constructor(message: string) {
+  readonly code?: string;
+
+  constructor(message: string, code?: string) {
     super(message);
     this.name = 'ApiError';
+    this.code = code;
   }
 }
 
 export const SERVICE_UNAVAILABLE_MESSAGE =
   'The service is temporarily unavailable. Please try again in a moment.';
 
-function getApiMessage(error: unknown): string {
+export function getApiMessage(error: unknown): string {
   if (error instanceof AxiosError) {
     const status = error.response?.status;
     const message = error.response?.data?.message;
@@ -166,6 +172,14 @@ function getApiMessage(error: unknown): string {
     return text;
   }
   return 'Unable to reach the Hazir API. Check that the backend is running.';
+}
+
+export function toApiError(error: unknown): ApiError {
+  const code =
+    error instanceof AxiosError && typeof error.response?.data?.code === 'string'
+      ? error.response.data.code
+      : undefined;
+  return new ApiError(getApiMessage(error), code);
 }
 
 function assertAdminUser(
@@ -1058,15 +1072,29 @@ export async function sendDocumentExpiryReminders(
 
 export async function requestPasswordResetApi(
   email: string,
-): Promise<{ message: string; resetToken?: string }> {
+): Promise<{ message: string }> {
   try {
-    const { data } = await apiClient.post<{ message: string; resetToken?: string }>(
+    const { data } = await apiClient.post<{ message: string }>(
       '/auth/forgot-password',
-      { email: email.trim().toLowerCase() },
+      { email: email.trim().toLowerCase(), channel: 'web' },
     );
     return data;
   } catch (error) {
-    throw new ApiError(getApiMessage(error));
+    throw toApiError(error);
+  }
+}
+
+export async function logoutAdminApi(token?: string | null): Promise<void> {
+  const bearer = token ?? getStoredAdminSession()?.token;
+  if (!bearer) return;
+  try {
+    await apiClient.post(
+      '/auth/logout',
+      undefined,
+      { headers: { Authorization: `Bearer ${bearer}` } },
+    );
+  } catch {
+    // Best-effort server revocation; client still clears local session.
   }
 }
 
@@ -1074,13 +1102,13 @@ export async function verifyPasswordResetTokenApi(
   token: string,
 ): Promise<{ valid: boolean; email: string }> {
   try {
-    const { data } = await apiClient.get<{ valid: boolean; email: string }>(
+    const { data } = await apiClient.post<{ valid: boolean; email: string }>(
       '/auth/verify-reset-token',
-      { params: { token: token.trim() } },
+      { token: token.trim() },
     );
     return data;
   } catch (error) {
-    throw new ApiError(getApiMessage(error));
+    throw toApiError(error);
   }
 }
 
@@ -1095,7 +1123,7 @@ export async function confirmPasswordResetApi(
     });
     return data;
   } catch (error) {
-    throw new ApiError(getApiMessage(error));
+    throw toApiError(error);
   }
 }
 

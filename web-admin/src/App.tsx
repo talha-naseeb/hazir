@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
 import { ChangePasswordScreen } from './components/ChangePasswordScreen';
 import { StateNotice } from './components/ui/StateNotice';
+import { useToast } from './components/ui/ToastProvider';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
 import { Button } from './components/ui/Button';
 import {
@@ -24,6 +25,7 @@ import {
   fetchAdminEmployees,
   fetchAdminLeaves,
   fetchAdminPayrollSummary,
+  logoutAdminApi,
   PayrollSummary,
   saveBranch,
   UserSession,
@@ -73,6 +75,7 @@ const PerformanceView = lazy(() =>
 );
 
 export const App: React.FC = () => {
+  const toast = useToast();
   const [currentTab, setCurrentTab] = useState<AdminTab>(() => {
     if (typeof window === 'undefined') return 'overview';
     if (new URLSearchParams(window.location.search).get('invite')) return 'workspaces';
@@ -96,7 +99,16 @@ export const App: React.FC = () => {
       return false;
     }
   });
-  const [session, setSession] = useState<UserSession | null>(() => getStoredAdminSession());
+  const [session, setSession] = useState<UserSession | null>(() => {
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('resetToken')
+    ) {
+      clearAdminSession();
+      return null;
+    }
+    return getStoredAdminSession();
+  });
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const [accessKeySeen, setAccessKeySeen] = useState<string | null>(null);
@@ -113,6 +125,8 @@ export const App: React.FC = () => {
   const [payroll, setPayroll] = useState<PayrollSummary | null>(null);
 
   const [routeLoading, setRouteLoading] = useState(false);
+  const [exportingWps, setExportingWps] = useState(false);
+  const exportingWpsRef = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedPunch, setSelectedPunch] = useState<LivePunchLog | null>(null);
 
@@ -566,7 +580,9 @@ export const App: React.FC = () => {
   }, []);
 
   const handleLogout = () => {
+    const activeToken = session?.token ?? getStoredAdminSession()?.token;
     clearAdminSession();
+    void logoutAdminApi(activeToken);
     resetRouteCache();
     setLoadError(null);
     setSessionExpiredNotice(null);
@@ -580,17 +596,28 @@ export const App: React.FC = () => {
     if (typeof window === 'undefined' || !new URLSearchParams(window.location.search).get('invite')) {
       setCurrentTab('overview');
     }
+    toast.success(isArabic ? 'تم تسجيل الخروج بنجاح.' : 'Signed out.');
   };
 
   const handleExportWps = async (month?: string) => {
+    if (exportingWpsRef.current) return;
+    exportingWpsRef.current = true;
+    setExportingWps(true);
     const epoch = sessionEpochRef.current;
     try {
       await downloadWps(month);
+      if (sessionEpochRef.current !== epoch) return;
+      toast.success(
+        isArabic ? 'تم تنزيل ملف حماية الأجور (WPS).' : 'Mudad WPS file downloaded.',
+      );
     } catch (error) {
       if (sessionEpochRef.current !== epoch) return;
-      setLoadError(
-        error instanceof ApiError ? error.message : 'Unable to download the WPS file.',
-      );
+      const msg = error instanceof ApiError ? error.message : 'Unable to download the WPS file.';
+      setLoadError(msg);
+      toast.error(msg);
+    } finally {
+      exportingWpsRef.current = false;
+      setExportingWps(false);
     }
   };
 
@@ -749,6 +776,7 @@ export const App: React.FC = () => {
                 <Button
                   variant="danger"
                   size="sm"
+                  loading={routeLoading}
                   onClick={() => void loadRouteData(currentTab, true)}
                 >
                   {isArabic ? 'إعادة المحاولة' : 'Retry'}
@@ -770,6 +798,7 @@ export const App: React.FC = () => {
                     navigateTab('attendance');
                   }}
                   onExportWps={() => void handleExportWps()}
+                  exportingWps={exportingWps}
                   isArabic={isArabic}
                   employees={employees}
                   branches={branches}
@@ -865,6 +894,7 @@ export const App: React.FC = () => {
               (employees && payroll ? (
                 <PayrollView
                   onExportWps={(month) => void handleExportWps(month)}
+                  exportingWps={exportingWps}
                   isArabic={isArabic}
                   employees={employees}
                   payroll={payroll}

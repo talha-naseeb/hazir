@@ -71,6 +71,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [exceptions, setExceptions] = useState<AttendanceExceptionItem[]>([]);
   const [remoteRequests, setRemoteRequests] = useState<RemoteWorkRequestItem[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const busyKeyRef = useRef<string | null>(null);
   // Phase D (finding F2): action outcomes float as toasts, matching the rest
   // of the panel, instead of a single inline banner. The setter keeps its old
   // shape so every call site below is unchanged.
@@ -146,6 +148,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   }, []);
 
   const handleReviewException = async (id: string, decision: 'ACCEPTED' | 'ESCALATED') => {
+    if (busyKeyRef.current) return;
+    const key = `ex:${id}:${decision}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await reviewAttendanceException(id, decision, 'Reviewed via Web Admin Console');
       setFeedbackMsg({
@@ -160,10 +166,17 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         text: err?.message || 'Failed to review exception',
         type: 'error',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleDecideRemote = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    if (busyKeyRef.current) return;
+    const key = `rem:${id}:${decision}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await decideRemoteRequest(id, decision);
       setFeedbackMsg({
@@ -178,6 +191,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         text: err?.message || 'Failed to decide remote request',
         type: 'error',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
@@ -707,8 +723,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   : 'Check-outs outside geofence or telemetry anomalies requiring HR audit'}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => void loadExtras()}>
-              <RefreshCw size={14} aria-hidden="true" />
+            <Button variant="outline" size="sm" loading={loadingExtras} onClick={() => void loadExtras()}>
+              {!loadingExtras && <RefreshCw size={14} aria-hidden="true" />}
               <span>{isArabic ? 'تحديث' : 'Refresh'}</span>
             </Button>
           </div>
@@ -766,6 +782,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         variant="primary"
                         size="sm"
                         className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
+                        loading={busyKey === `ex:${ex.id}:ACCEPTED`}
+                        disabled={busyKey !== null}
                         onClick={() => void handleReviewException(ex.id, 'ACCEPTED')}
                       >
                         {isArabic ? 'قبول (مبرر)' : 'Accept (Justified)'}
@@ -773,6 +791,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       <Button
                         variant="danger"
                         size="sm"
+                        loading={busyKey === `ex:${ex.id}:ESCALATED`}
+                        disabled={busyKey !== null}
                         onClick={() => void handleReviewException(ex.id, 'ESCALATED')}
                       >
                         {isArabic ? 'تصعيد' : 'Escalate'}
@@ -800,8 +820,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   : 'Daily work-from-home requests submitted by office employees'}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => void loadExtras()}>
-              <RefreshCw size={14} aria-hidden="true" />
+            <Button variant="outline" size="sm" loading={loadingExtras} onClick={() => void loadExtras()}>
+              {!loadingExtras && <RefreshCw size={14} aria-hidden="true" />}
               <span>{isArabic ? 'تحديث' : 'Refresh'}</span>
             </Button>
           </div>
@@ -847,6 +867,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                         variant="primary"
                         size="sm"
                         className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
+                        loading={busyKey === `rem:${req.id}:APPROVED`}
+                        disabled={busyKey !== null}
                         onClick={() => void handleDecideRemote(req.id, 'APPROVED')}
                       >
                         {isArabic ? 'موافقة' : 'Approve'}
@@ -854,6 +876,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       <Button
                         variant="danger"
                         size="sm"
+                        loading={busyKey === `rem:${req.id}:REJECTED`}
+                        disabled={busyKey !== null}
                         onClick={() => void handleDecideRemote(req.id, 'REJECTED')}
                       >
                         {isArabic ? 'رفض' : 'Reject'}
@@ -1156,9 +1180,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               type="button"
               variant="primary"
               size="md"
-              disabled={!shiftName.trim()}
+              loading={busyKey === 'create-shift'}
+              disabled={!shiftName.trim() || busyKey !== null}
               onClick={async () => {
-                if (!shiftName.trim()) return;
+                if (!shiftName.trim() || busyKeyRef.current) return;
+                busyKeyRef.current = 'create-shift';
+                setBusyKey('create-shift');
                 try {
                   const created = await createShift({
                     name: shiftName.trim(),
@@ -1181,6 +1208,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   setFeedbackMsg({ text: isArabic ? 'تم إنشاء الوردية.' : 'Shift created.', type: 'success' });
                 } catch (err: any) {
                   setFeedbackMsg({ text: err?.message || 'Failed to create shift.', type: 'error' });
+                } finally {
+                  busyKeyRef.current = null;
+                  setBusyKey(null);
                 }
               }}
             >
@@ -1224,9 +1254,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                 type="button"
                 variant="navy"
                 size="md"
-                disabled={!assignUserId || !assignShiftId}
+                loading={busyKey === 'assign-shift'}
+                disabled={!assignUserId || !assignShiftId || busyKey !== null}
                 onClick={async () => {
-                  if (!assignUserId || !assignShiftId) return;
+                  if (!assignUserId || !assignShiftId || busyKeyRef.current) return;
+                  busyKeyRef.current = 'assign-shift';
+                  setBusyKey('assign-shift');
                   try {
                     await assignShift(assignUserId, assignShiftId);
                     const shiftsSeq = ++shiftsSeqRef.current;
@@ -1247,6 +1280,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       text: err?.message || 'Failed to assign shift.',
                       type: 'error',
                     });
+                  } finally {
+                    busyKeyRef.current = null;
+                    setBusyKey(null);
                   }
                 }}
               >

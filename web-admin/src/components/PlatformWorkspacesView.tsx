@@ -88,6 +88,9 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<PlatformWorkspaceStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<'save' | 'toggle' | null>(null);
+  const busyRef = useRef(false);
+  const creatingRef = useRef(false);
   const [loadError, setLoadError] = useState<{ text: string } | null>(null);
   const [createForm, setCreateForm] = useState({
     name: '',
@@ -168,8 +171,10 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
 
   const handleSave = async (tenant: PlatformWorkspaceRecord) => {
     const draft = drafts[tenant.id];
-    if (!draft) return;
+    if (!draft || busyRef.current) return;
+    busyRef.current = true;
     setBusyId(tenant.id);
+    setBusyAction('save');
     try {
       const parsedSeats = Number(draft.seatsPurchased);
       await updatePlatformWorkspace(tenant.id, {
@@ -187,14 +192,19 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Failed to update tenant.',
       });
     } finally {
+      busyRef.current = false;
       setBusyId(null);
+      setBusyAction(null);
     }
   };
 
   const handleToggleStatus = async (tenant: PlatformWorkspaceRecord) => {
+    if (busyRef.current) return;
     const nextStatus: PlatformWorkspaceStatus =
       tenant.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    busyRef.current = true;
     setBusyId(tenant.id);
+    setBusyAction('toggle');
     try {
       await updatePlatformWorkspace(tenant.id, { status: nextStatus });
       notifyAction({
@@ -210,11 +220,14 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to change workspace status.',
       });
     } finally {
+      busyRef.current = false;
       setBusyId(null);
+      setBusyAction(null);
     }
   };
 
   const handleCreate = async () => {
+    if (creatingRef.current) return;
     if (!createForm.name.trim() || !createForm.ownerEmail.trim()) {
       notifyAction({
         type: 'err',
@@ -224,6 +237,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
       });
       return;
     }
+    creatingRef.current = true;
     setCreating(true);
     try {
       const parsedSeats = Number(createForm.seatsPurchased);
@@ -254,6 +268,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Failed to create tenant.',
       });
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };
@@ -720,6 +735,7 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   <Button
                     variant="primary"
                     size="sm"
+                    loading={creating}
                     onClick={() => void handleCreate()}
                     disabled={creating || !businessStepValid || !ownerStepValid || !seatsStepValid}
                   >
@@ -808,62 +824,66 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                 </div>
               </dl>
 
-              {createdResult.accountCreated && createdResult.temporaryPassword ? (
+              {createdResult.accountCreated ? (
                 <div className="space-y-3">
                   <StateNotice tone="success">
                     {isArabic
                       ? 'تم وضع رسالة ترحيب تلقائية تحتوي على بيانات الدخول في قائمة الإرسال لمسؤول العميل.'
                       : 'An automated welcome email with temporary credentials has been queued for the client admin.'}
                   </StateNotice>
-                  <p className="text-xs font-semibold text-ink-primary">
-                    {isArabic
-                      ? 'نسخة احتياطية للتجربة المحلية (في حال عدم تفعيل مزود البريد)'
-                      : 'Local dev fallback credential (if email provider is not yet configured)'}
-                  </p>
-                  <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
-                    <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-muted tabular-nums">
-                      ••••••••••••••••
-                    </code>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={() => void handleCopyPassword()}
-                      aria-label={isArabic ? 'نسخ كلمة المرور' : 'Copy password'}
-                    >
-                      {passwordCopied ? (
-                        <Check size={14} aria-hidden="true" />
-                      ) : (
-                        <Copy size={14} aria-hidden="true" />
+                  {createdResult.temporaryPassword && (
+                    <>
+                      <p className="text-xs font-semibold text-ink-primary">
+                        {isArabic
+                          ? 'نسخة احتياطية للتجربة المحلية (في حال عدم تفعيل مزود البريد)'
+                          : 'Local dev fallback credential (if email provider is not yet configured)'}
+                      </p>
+                      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
+                        <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-muted tabular-nums">
+                          ••••••••••••••••
+                        </code>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => void handleCopyPassword()}
+                          aria-label={isArabic ? 'نسخ كلمة المرور' : 'Copy password'}
+                        >
+                          {passwordCopied ? (
+                            <Check size={14} aria-hidden="true" />
+                          ) : (
+                            <Copy size={14} aria-hidden="true" />
+                          )}
+                          <span>
+                            {passwordCopied
+                              ? isArabic
+                                ? 'تم النسخ'
+                                : 'Copied'
+                              : isArabic
+                                ? 'نسخ'
+                                : 'Copy'}
+                          </span>
+                        </Button>
+                      </div>
+                      {passwordCopyError && (
+                        <StateNotice tone="error">
+                          {isArabic
+                            ? 'تعذر النسخ التلقائي — انسخ كلمة المرور يدوياً.'
+                            : 'Automatic copy failed — copy the password manually.'}
+                        </StateNotice>
                       )}
-                      <span>
-                        {passwordCopied
-                          ? isArabic
-                            ? 'تم النسخ'
-                            : 'Copied'
-                          : isArabic
-                            ? 'نسخ'
-                            : 'Copy'}
-                      </span>
-                    </Button>
-                  </div>
-                  {passwordCopyError && (
-                    <StateNotice tone="error">
-                      {isArabic
-                        ? 'تعذر النسخ التلقائي — انسخ كلمة المرور يدوياً.'
-                        : 'Automatic copy failed — copy the password manually.'}
-                    </StateNotice>
+                      <StateNotice tone="warning">
+                        {isArabic
+                          ? 'تظهر كلمة المرور مرة واحدة فقط هنا. تُرسل أيضاً رسالة ترحيب بالبريد إلى مسؤول العميل — شارك كلمة المرور معه بشكل آمن إذا لزم الأمر.'
+                          : 'This password is shown once, here. A welcome email is also queued to the client admin — share the password with them securely if needed.'}
+                      </StateNotice>
+                    </>
                   )}
-                  <StateNotice tone="warning">
-                    {isArabic
-                      ? 'تظهر كلمة المرور مرة واحدة فقط هنا. تُرسل أيضاً رسالة ترحيب بالبريد إلى مسؤول العميل — شارك كلمة المرور معه بشكل آمن إذا لزم الأمر.'
-                      : 'This password is shown once, here. A welcome email is also queued to the client admin — share the password with them securely if needed.'}
-                  </StateNotice>
                   <ol className="list-decimal space-y-1 ps-5 text-xs leading-relaxed text-ink-secondary">
                     <li>
                       {isArabic
-                        ? 'شارك كلمة المرور المؤقتة مع مسؤول العميل بشكل آمن — تظهر مرة واحدة فقط.'
-                        : 'Share the temporary password with the client admin securely — it is shown only once.'}
+                        ? 'يتلقى مسؤول العميل رسالة الترحيب عبر البريد الإلكتروني مع بيانات الدخول المؤقتة.'
+                        : 'The client admin receives the welcome email with their temporary login credentials.'}
                     </li>
                     <li>
                       {isArabic
@@ -1036,7 +1056,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                         <Button
                           variant="primary"
                           size="sm"
-                          disabled={busyId === tenant.id}
+                          loading={busyId === tenant.id && busyAction === 'save'}
+                          disabled={busyId !== null}
                           onClick={() => void handleSave(tenant)}
                         >
                           {isArabic ? 'حفظ' : 'Save'}
@@ -1044,7 +1065,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busyId === tenant.id || isCurrentSessionWs}
+                          loading={busyId === tenant.id && busyAction === 'toggle'}
+                          disabled={busyId !== null || isCurrentSessionWs}
                           onClick={() => void handleToggleStatus(tenant)}
                           title={
                             isCurrentSessionWs
@@ -1164,7 +1186,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                             <Button
                               variant="primary"
                               size="sm"
-                              disabled={busyId === tenant.id}
+                              loading={busyId === tenant.id && busyAction === 'save'}
+                              disabled={busyId !== null}
                               onClick={() => void handleSave(tenant)}
                             >
                               {isArabic ? 'حفظ' : 'Save'}
@@ -1172,7 +1195,8 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={busyId === tenant.id || isCurrentSessionWs}
+                              loading={busyId === tenant.id && busyAction === 'toggle'}
+                              disabled={busyId !== null || isCurrentSessionWs}
                               onClick={() => void handleToggleStatus(tenant)}
                               title={
                                 isCurrentSessionWs

@@ -98,6 +98,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   const [selected, setSelected] = useState<AdminEmployee | null>(null);
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [pendingRowId, setPendingRowId] = useState<string | null>(null);
+  const pendingRowRef = useRef(false);
+  const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+  const togglingTaskRef = useRef<string | null>(null);
   const [openMenu, setOpenMenu] = useState<{
     employee: AdminEmployee;
     top: number;
@@ -296,10 +299,17 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   };
 
   const handleResetPassword = async (employee: AdminEmployee) => {
+    if (pendingRowRef.current) return;
+    pendingRowRef.current = true;
     setPendingRowId(employee.id);
     try {
       const result = await resetEmployeePassword(employee.id);
       setTemporaryPassword({ name: employee.name, password: result.temporaryPassword });
+      toast.success(
+        isArabic
+          ? `تمت إعادة تعيين كلمة مرور ${employee.name}.`
+          : `Password reset for ${employee.name}.`,
+      );
       await refresh();
     } catch (cause) {
       toast.error(
@@ -310,6 +320,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             : 'Unable to reset the password.',
       );
     } finally {
+      pendingRowRef.current = false;
       setPendingRowId(null);
     }
   };
@@ -655,9 +666,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <Button
               variant="outline"
               size="sm"
+              loading={loading}
               onClick={() => setReloadToken((token) => token + 1)}
             >
-              <RefreshCw size={12} aria-hidden="true" />
+              {!loading && <RefreshCw size={12} aria-hidden="true" />}
               <span>{isArabic ? 'إعادة المحاولة' : 'Retry'}</span>
             </Button>
           }
@@ -760,7 +772,8 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={() => void handleResetPassword(employee)}
-                  disabled={isMutating(employee)}
+                  loading={isMutating(employee)}
+                  disabled={pendingRowId !== null}
                   aria-label={
                     isArabic
                       ? `إعادة تعيين كلمة مرور ${employee.name}`
@@ -768,7 +781,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   }
                   className="px-2.5"
                 >
-                  <KeyRound size={14} aria-hidden="true" />
+                  {!isMutating(employee) && <KeyRound size={14} aria-hidden="true" />}
                 </Button>
                 <Button
                   variant="outline"
@@ -1212,9 +1225,12 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                   if (checklistRequestSeqRef.current !== seq) return;
                   setChecklistTasks((prev) => [...prev.filter((t) => t.id !== created.id), created]);
                   setNewTaskTitle('');
+                  toast.success(isArabic ? 'تمت إضافة المهمة.' : 'Checklist task added.');
                 } catch (err: any) {
                   if (checklistRequestSeqRef.current !== seq) return;
-                  setChecklistError(err?.message || 'Failed to add checklist task.');
+                  const msg = err?.message || 'Failed to add checklist task.';
+                  setChecklistError(msg);
+                  toast.error(msg);
                 } finally {
                   if (checklistRequestSeqRef.current === seq) {
                     setAddingChecklistTask(false);
@@ -1243,6 +1259,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                 type="submit"
                 variant="primary"
                 size="sm"
+                loading={addingChecklistTask}
                 disabled={addingChecklistTask || newTaskTitle.trim().length < 2}
               >
                 + {isArabic ? 'إضافة' : 'Add Task'}
@@ -1273,8 +1290,12 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                     <input
                       type="checkbox"
                       checked={task.status === 'DONE'}
-                      className="h-4 w-4 rounded border-line accent-brand-600 dark:accent-brand-400"
+                      disabled={togglingTaskId === task.id}
+                      className="h-4 w-4 rounded border-line accent-brand-600 dark:accent-brand-400 disabled:opacity-50"
                       onChange={async () => {
+                        if (togglingTaskRef.current === task.id) return;
+                        togglingTaskRef.current = task.id;
+                        setTogglingTaskId(task.id);
                         const seq = checklistRequestSeqRef.current;
                         const targetId = checklistTarget.id;
                         const next = task.status === 'DONE' ? 'PENDING' : 'DONE';
@@ -1284,9 +1305,23 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
                           setChecklistTasks((prev) =>
                             prev.map((t) => (t.id === updated.id ? updated : t)),
                           );
+                          toast.success(
+                            next === 'DONE'
+                              ? isArabic
+                                ? 'تم إكمال المهمة.'
+                                : 'Checklist task completed.'
+                              : isArabic
+                                ? 'تمت إعادة فتح المهمة.'
+                                : 'Checklist task reopened.',
+                          );
                         } catch (err: any) {
                           if (checklistRequestSeqRef.current !== seq) return;
-                          setChecklistError(err?.message || 'Failed to update task.');
+                          const msg = err?.message || 'Failed to update task.';
+                          setChecklistError(msg);
+                          toast.error(msg);
+                        } finally {
+                          togglingTaskRef.current = null;
+                          setTogglingTaskId(null);
                         }
                       }}
                     />

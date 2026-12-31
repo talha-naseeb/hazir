@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ClipboardList, Plus, Target } from 'lucide-react';
 import type { UserSession } from '../api/client';
@@ -81,6 +81,9 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
   const [evaluations, setEvaluations] = useState<PerformanceEvaluation[]>([]);
   const [evalLoading, setEvalLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const creatingCycleRef = useRef(false);
+  const busyKeyRef = useRef<string | null>(null);
+  const creatingGoalRef = useRef(false);
   const [calibrationDrafts, setCalibrationDrafts] = useState<
     Record<string, { rating: string; comments: string }>
   >({});
@@ -148,6 +151,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
               <Button
                 size="sm"
                 variant="outline"
+                loading={evalLoading && selectedCycle?.id === cycle.id}
                 onClick={() => void loadEvaluations(cycle)}
               >
                 {t('Evaluations', 'التقييمات')}
@@ -157,6 +161,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
                   size="sm"
                   onClick={() => void handleAdvance(cycle)}
                   loading={busyKey === `advance-${cycle.id}`}
+                  disabled={busyKey !== null}
                 >
                   {t(nextLabel.en, nextLabel.ar)}
                 </Button>
@@ -166,7 +171,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
         },
       },
     ],
-    [busyKey, t],
+    [busyKey, evalLoading, selectedCycle?.id, t],
   );
 
   const [goalLevel, setGoalLevel] = useState<PerformanceGoalLevel>('COMPANY');
@@ -221,10 +226,12 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
   }, [toast]);
 
   const handleCreateCycle = async () => {
+    if (creatingCycleRef.current) return;
     if (!cycleName.trim() || !periodStart || !periodEnd) {
       toast.error(t('Name and both period dates are required.', 'الاسم وتاريخا الفترة مطلوبان.'));
       return;
     }
+    creatingCycleRef.current = true;
     setCreatingCycle(true);
     try {
       const created = await createPerformanceCycle({
@@ -240,14 +247,17 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     } catch (err: any) {
       toast.error(err?.message || 'Failed to create the cycle.');
     } finally {
+      creatingCycleRef.current = false;
       setCreatingCycle(false);
     }
   };
 
   const handleAdvance = async (cycle: PerformanceCycle) => {
     const next = NEXT_CYCLE_STATUS[cycle.status];
-    if (!next) return;
-    setBusyKey(`advance-${cycle.id}`);
+    if (!next || busyKeyRef.current) return;
+    const key = `advance-${cycle.id}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       const updated = await advancePerformanceCycle(cycle.id, next);
       toast.success(
@@ -260,19 +270,22 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     } catch (err: any) {
       toast.error(err?.message || 'Failed to advance the cycle.');
     } finally {
+      busyKeyRef.current = null;
       setBusyKey(null);
     }
   };
 
   const handleCalibrate = async (row: PerformanceEvaluation) => {
-    if (!selectedCycle) return;
+    if (!selectedCycle || busyKeyRef.current) return;
     const draft = calibrationDrafts[row.userId];
     const rating = Number(draft?.rating);
     if (!rating || rating < 1 || rating > 5) {
       toast.error(t('Enter a final rating between 1 and 5.', 'أدخل تقييمًا نهائيًا بين 1 و 5.'));
       return;
     }
-    setBusyKey(`calibrate-${row.userId}`);
+    const key = `calibrate-${row.userId}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await calibrateEvaluation(selectedCycle.id, row.userId, {
         finalRating: rating,
@@ -285,11 +298,13 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     } catch (err: any) {
       toast.error(err?.message || 'Failed to save the calibration.');
     } finally {
+      busyKeyRef.current = null;
       setBusyKey(null);
     }
   };
 
   const handleCreateGoal = async () => {
+    if (creatingGoalRef.current) return;
     if (!goalTitle.trim() || !goalPeriod.trim()) {
       toast.error(t('Goal title and period are required.', 'عنوان الهدف والفترة مطلوبان.'));
       return;
@@ -302,6 +317,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
       toast.error(t('Pick the employee who owns this goal.', 'اختر الموظف صاحب الهدف.'));
       return;
     }
+    creatingGoalRef.current = true;
     setCreatingGoal(true);
     try {
       await createPerformanceGoal({
@@ -320,6 +336,7 @@ export const PerformanceView: React.FC<PerformanceViewProps> = ({ isArabic, sess
     } catch (err: any) {
       toast.error(err?.message || 'Failed to create the goal.');
     } finally {
+      creatingGoalRef.current = false;
       setCreatingGoal(false);
     }
   };

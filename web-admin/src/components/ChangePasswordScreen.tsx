@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Languages, Moon, Sun } from 'lucide-react';
 import {
   ApiError,
@@ -8,8 +8,7 @@ import {
 } from '../api/client';
 import { ShiftlyLogo } from './ShiftlyLogo';
 import { Button } from './ui/Button';
-import { StateNotice } from './ui/StateNotice';
-import { Toast } from './ui/Toast';
+import { useToast } from './ui/ToastProvider';
 import { inputClassName, labelClassName } from './ui/FormControls';
 
 interface ChangePasswordScreenProps {
@@ -74,73 +73,55 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
   isArabic = false,
   onToggleLanguage,
 }) => {
+  const toast = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setError(null);
-    setToast(null);
+    if (submittingRef.current) return;
 
     if (newPassword.length < 8) {
-      setError(
-        isArabic
-          ? 'يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.'
-          : 'New password must be at least 8 characters.',
-      );
+      toast.error(isArabic ? 'كلمة المرور 8 أحرف على الأقل.' : 'Use at least 8 characters.');
       return;
     }
     if (newPassword === currentPassword) {
-      setError(
-        isArabic
-          ? 'يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية.'
-          : 'New password must be different from your current password.',
-      );
+      toast.error(isArabic ? 'اختر كلمة مرور جديدة مختلفة.' : 'Choose a different password.');
       return;
     }
     if (confirmPassword !== newPassword) {
-      setError(
-        isArabic
-          ? 'كلمة المرور الجديدة وتأكيدها غير متطابقين.'
-          : 'New password and confirmation do not match.',
-      );
+      toast.error(isArabic ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.');
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
-      onPasswordChanged(await changeAdminPassword(currentPassword, newPassword));
+      const nextSession = await changeAdminPassword(currentPassword, newPassword);
+      toast.success(isArabic ? 'تم تحديث كلمة المرور.' : 'Password updated.');
+      onPasswordChanged(nextSession);
     } catch (requestError) {
       const isUnavailable =
         requestError instanceof ApiError &&
         requestError.message === SERVICE_UNAVAILABLE_MESSAGE;
       if (isUnavailable) {
-        setToast(
-          isArabic
-            ? 'الخدمة غير متاحة مؤقتًا. حاول مرة أخرى بعد قليل.'
-            : SERVICE_UNAVAILABLE_MESSAGE,
-        );
+        toast.error(isArabic ? 'الخدمة غير متاحة مؤقتاً.' : 'Service temporarily unavailable.');
       } else if (requestError instanceof ApiError) {
-        setError(requestError.message);
+        toast.error(requestError.message);
       } else {
-        setToast(
-          isArabic
-            ? 'تعذر تحديث كلمة المرور. حاول مرة أخرى.'
-            : 'Unable to update your password. Please try again.',
-        );
+        toast.error(isArabic ? 'تعذر تحديث كلمة المرور.' : 'Could not update password.');
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
     <main className="min-h-screen bg-surface-canvas flex flex-col justify-between px-4 py-6 sm:px-6 transition-colors duration-200">
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
       {/* Quiet Top-End Controls */}
       <header className="w-full max-w-5xl mx-auto flex items-center justify-end gap-1">
         {onToggleLanguage && (
@@ -189,8 +170,6 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
 
         <section className="rounded-2xl bg-surface-card border border-line shadow-card p-6 sm:p-7">
           <form className="space-y-4" onSubmit={handleSubmit}>
-            {error && <StateNotice tone="error">{error}</StateNotice>}
-
             <PasswordField
               id="current-password"
               label={isArabic ? 'كلمة المرور الحالية' : 'Current password'}

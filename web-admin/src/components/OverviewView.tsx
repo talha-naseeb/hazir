@@ -31,6 +31,7 @@ interface OverviewViewProps {
   onNavigate: (tab: AdminTab) => void;
   onSelectPunch: (punch: LivePunchLog) => void;
   onExportWps: () => void;
+  exportingWps?: boolean;
   isArabic: boolean;
   employees: AdminEmployee[];
   branches: AdminBranch[];
@@ -44,6 +45,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onSelectPunch,
   onExportWps,
+  exportingWps = false,
   isArabic,
   employees,
   branches,
@@ -406,8 +408,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             : 'Real-time workforce, attendance security, and payroll telemetry'
         }
         actions={
-          <Button variant="outline" size="sm" onClick={onExportWps}>
-            <Download size={14} aria-hidden="true" />
+          <Button variant="outline" size="sm" loading={exportingWps} onClick={onExportWps}>
+            {!exportingWps && <Download size={14} aria-hidden="true" />}
             <span>{isArabic ? 'تصدير ملف مدد CSV' : 'Export Mudad WPS'}</span>
           </Button>
         }
@@ -1150,8 +1152,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 ? 'تحميل ملف مسير الرواتب المعتمد لوزارة الموارد البشرية والتنمية الاجتماعية.'
                 : 'Download the official Wage Protection CSV for HRSD & Saudi banking submission.'}
             </p>
-            <Button variant="primary" size="md" className="w-full" onClick={onExportWps}>
-              <Download size={14} aria-hidden="true" />
+            <Button variant="primary" size="md" className="w-full" loading={exportingWps} onClick={onExportWps}>
+              {!exportingWps && <Download size={14} aria-hidden="true" />}
               <span>{isArabic ? 'تحميل ملف مدد CSV' : 'Download Mudad CSV File'}</span>
             </Button>
           </div>

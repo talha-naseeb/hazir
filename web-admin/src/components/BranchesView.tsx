@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import {
   Building2,
   MapPin,
@@ -49,6 +49,8 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
   const [deletePending, setDeletePending] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
+  const savePendingRef = useRef(false);
+  const deletePendingRef = useRef(false);
 
   const [formName, setFormName] = useState('');
   const [formNameAr, setFormNameAr] = useState('');
@@ -86,6 +88,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savePendingRef.current) return;
 
     const message = firstBranchError(
       validateBranchDraft({
@@ -106,6 +109,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
     const lng = parseFloat(formLng);
     const isUpdate = Boolean(editingBranch);
 
+    savePendingRef.current = true;
     setSavePending(true);
     try {
       await onSave(
@@ -137,12 +141,14 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
           (isArabic ? 'تعذر حفظ بيانات الفرع.' : 'Unable to save branch.'),
       );
     } finally {
+      savePendingRef.current = false;
       setSavePending(false);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingBranch || !onDelete) return;
+    if (!deletingBranch || !onDelete || deletePendingRef.current) return;
+    deletePendingRef.current = true;
     setDeletePending(true);
     try {
       await onDelete(deletingBranch.id);
@@ -162,6 +168,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
             : 'Unable to delete the branch.',
       );
     } finally {
+      deletePendingRef.current = false;
       setDeletePending(false);
     }
   };

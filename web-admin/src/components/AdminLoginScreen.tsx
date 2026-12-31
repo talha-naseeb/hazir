@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Building2, Eye, EyeOff, Languages, Mail, Moon, Shield, Sun } from 'lucide-react';
 import {
   ApiError,
@@ -18,7 +18,7 @@ import { AuthDeckMobileStrip, AuthDeckShowcase } from './AuthDeckShowcase';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { StateNotice } from './ui/StateNotice';
-import { Toast } from './ui/Toast';
+import { useToast } from './ui/ToastProvider';
 import { inputClassName, labelClassName } from './ui/FormControls';
 
 interface AdminLoginScreenProps {
@@ -38,54 +38,75 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
   onToggleLanguage,
   sessionExpiredNotice,
 }) => {
-  const initialResetToken =
+  const [resetToken, setResetToken] = useState<string>(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('resetToken') || ''
-      : '';
-  const initialEmail =
+      : '',
+  );
+  const [email, setEmail] = useState<string>(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('email') || ''
-      : '';
-
-  const [email, setEmail] = useState(initialEmail);
+      : '',
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [infoNotice, setInfoNotice] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
+  const [resetLinkError, setResetLinkError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
-    initialResetToken ? 'reset' : 'login',
+  const submittingRef = useRef(false);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() =>
+    resetToken ? 'reset' : 'login',
   );
   const [slideDirection, setSlideDirection] = useState<'none' | 'forward' | 'backward'>('none');
-  const [resetToken, setResetToken] = useState(initialResetToken);
-  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
-  const [tokenFromUrl, setTokenFromUrl] = useState(Boolean(initialResetToken));
+  const [resetLinkStatus, setResetLinkStatus] = useState<
+    'idle' | 'verifying' | 'valid' | 'invalid'
+  >(() => (resetToken ? 'verifying' : 'idle'));
   const [verifiedResetEmail, setVerifiedResetEmail] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
-    if (!initialResetToken) return;
+    if (mode !== 'reset' || !resetToken) return;
+    // Strip the secret token from the address bar so it does not stay in browser history or Referer headers.
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('resetToken')
+    ) {
+      window.history.replaceState({}, '', '/workspace/login');
+    }
     let cancelled = false;
-    void verifyPasswordResetTokenApi(initialResetToken)
+    setResetLinkStatus('verifying');
+    setResetLinkError(null);
+    void verifyPasswordResetTokenApi(resetToken)
       .then((res) => {
         if (cancelled) return;
         setVerifiedResetEmail(res.email);
-        if (!email) setEmail(res.email);
+        setEmail((prev) => prev || res.email);
+        setResetLinkStatus('valid');
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof ApiError ? err.message : 'Invalid or expired reset link.');
+        setResetLinkStatus('invalid');
+        const apiErr = err instanceof ApiError ? err : null;
+        const msg = isArabic
+          ? apiErr?.code === 'RESET_TOKEN_USED'
+            ? 'تم استخدام رابط إعادة التعيين بالفعل.'
+            : apiErr?.code === 'RESET_TOKEN_EXPIRED'
+              ? 'انتهت صلاحية رابط إعادة التعيين.'
+              : 'رابط إعادة التعيين غير صالح.'
+          : apiErr?.message || 'Invalid or expired reset link.';
+        setResetLinkError(msg);
+        toast.error(msg);
       });
     return () => {
       cancelled = true;
     };
-  }, [initialResetToken]);
+  }, [mode, resetToken]);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
   const [discovery, setDiscovery] = useState<AuthDiscoveryResult | null>(null);
-  const [emailExpanded, setEmailExpanded] = useState(Boolean(initialResetToken));
+  const [emailExpanded, setEmailExpanded] = useState(() => Boolean(resetToken));
   const [lastAuthMethod] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem('hazir:last-auth-method');
@@ -127,80 +148,99 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    const startedAt = Date.now();
     setSubmitting(true);
-    setError(null);
-    setInfoNotice(null);
-    setToast(null);
     try {
       if (mode === 'forgot') {
         const res = await requestPasswordResetApi(email);
-        if (res.resetToken && typeof window !== 'undefined') {
-          const url = `${window.location.origin}/workspace/login?resetToken=${encodeURIComponent(
-            res.resetToken,
-          )}&email=${encodeURIComponent(email.trim().toLowerCase())}`;
-          setDevResetUrl(url);
-        }
-        setInfoNotice(
-          isArabic
-            ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني (صالح لمدة 15 دقيقة).'
-            : res.message,
+        toast.success(
+          isArabic ? 'تم إرسال رابط إعادة التعيين.' : res.message,
         );
       } else if (mode === 'reset') {
+        if (resetLinkStatus !== 'valid') return;
+        if (newPassword.length < 8) {
+          toast.error(
+            isArabic ? 'كلمة المرور 8 أحرف على الأقل.' : 'Use at least 8 characters.',
+          );
+          return;
+        }
+        if (confirmPassword !== newPassword) {
+          toast.error(
+            isArabic ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.',
+          );
+          return;
+        }
         await confirmPasswordResetApi(resetToken, newPassword);
         setPassword('');
         setNewPassword('');
+        setConfirmPassword('');
         setResetToken('');
-        setDevResetUrl(null);
-        setTokenFromUrl(false);
+        setResetLinkStatus('idle');
         setVerifiedResetEmail(null);
         if (typeof window !== 'undefined') {
           window.history.replaceState({}, '', '/workspace/login');
         }
         setSlideDirection('backward');
         setMode('login');
-        setInfoNotice(
-          isArabic
-            ? 'تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.'
-            : 'Password reset complete. Sign in with your new password.',
+        toast.success(
+          isArabic ? 'تم تحديث كلمة المرور.' : 'Password updated. Sign in now.',
         );
       } else if (mode === 'register') {
-        try { window.localStorage.setItem('hazir:last-auth-method', 'email'); } catch { /* ignore */ }
-        onAuthenticated(
-          await registerAdminWorkspace({
-            email: email.trim(),
-            password,
-            firstName: firstName.trim(),
-            lastName: lastName.trim(),
-            workspaceName: workspaceName.trim(),
-          }),
+        const res = await registerAdminWorkspace({
+          email: email.trim(),
+          password,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          workspaceName: workspaceName.trim(),
+        });
+        setEmail(res.email);
+        setPassword('');
+        setFirstName('');
+        setLastName('');
+        setWorkspaceName('');
+        setEmailExpanded(true);
+        setSlideDirection('backward');
+        setMode('login');
+        toast.success(
+          isArabic
+            ? 'تم إنشاء الحساب. تحقق من بريدك.'
+            : 'Account created. Check your email.',
         );
       } else {
         try { window.localStorage.setItem('hazir:last-auth-method', 'email'); } catch { /* ignore */ }
-        onAuthenticated(await loginAdmin(email.trim(), password));
+        const session = await loginAdmin(email.trim(), password);
+        toast.success(isArabic ? 'تم تسجيل الدخول.' : 'Signed in.');
+        onAuthenticated(session);
       }
     } catch (requestError) {
-      // Availability/server problems go in a floating toast, never as a raw
-      // inline dump. Credential errors (e.g. invalid email or password) stay
-      // inline next to the form, where they belong.
       const isUnavailable =
         requestError instanceof ApiError &&
         requestError.message === SERVICE_UNAVAILABLE_MESSAGE;
       if (isUnavailable) {
-        setToast(
-          isArabic
-            ? 'الخدمة غير متاحة مؤقتًا. حاول مرة أخرى بعد قليل.'
-            : SERVICE_UNAVAILABLE_MESSAGE,
+        toast.error(
+          isArabic ? 'الخدمة غير متاحة مؤقتاً.' : 'Service temporarily unavailable.',
         );
       } else if (requestError instanceof ApiError) {
-        setError(requestError.message);
+        toast.error(
+          isArabic && requestError.code === 'ACCOUNT_NOT_FOUND'
+            ? 'لا يوجد حساب بهذا البريد.'
+            : requestError.message,
+        );
       } else {
-        setToast(
-          isArabic
-            ? 'تعذر تسجيل الدخول إلى بوابة الإدارة.'
-            : 'Unable to sign in to the administration console.',
+        toast.error(
+          isArabic ? 'تعذر تسجيل الدخول.' : 'Unable to sign in.',
         );
       }
     } finally {
+      if (import.meta.env.MODE !== 'test') {
+        const remainingMs = 300 - (Date.now() - startedAt);
+        if (remainingMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, remainingMs));
+        }
+      }
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -219,8 +259,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
     if (nextMode !== mode) {
       setSlideDirection(nextMode === 'register' ? 'forward' : 'backward');
     }
-    setError(null);
-    setInfoNotice(null);
+    setResetLinkError(null);
     setDiscovery(null);
     setEmailExpanded(true);
     setMode(nextMode);
@@ -239,8 +278,6 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
 
   return (
     <main className="auth-ice-navy min-h-screen bg-surface-canvas grid grid-cols-1 lg:grid-cols-12 transition-colors duration-200">
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-
       {splashPhase !== 'gone' && (
         <div
           data-testid="hazir-splash"
@@ -411,25 +448,6 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                 </StateNotice>
               )}
 
-              {error && <StateNotice tone="error">{error}</StateNotice>}
-              {infoNotice && (
-                <StateNotice tone="success">
-                  <div className="space-y-1.5">
-                    <div>{infoNotice}</div>
-                    {mode === 'forgot' && devResetUrl && (
-                      <a
-                        href={devResetUrl}
-                        className="inline-block font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2"
-                      >
-                        {isArabic
-                          ? 'فتح رابط إعادة التعيين (معاينة محلية مع رمز JWT في الرابط) ←'
-                          : 'Open email reset URL (?resetToken=<JWT>) →'}
-                      </a>
-                    )}
-                  </div>
-                </StateNotice>
-              )}
-
               {mode === 'register' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block">
@@ -499,41 +517,92 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                 </label>
               )}
 
-              {mode === 'reset' && (
+              {mode === 'reset' && resetLinkStatus === 'verifying' && (
+                <StateNotice tone="info">
+                  {isArabic
+                    ? 'جاري التحقق من رابط إعادة تعيين كلمة المرور…'
+                    : 'Verifying your password reset link…'}
+                </StateNotice>
+              )}
+
+              {mode === 'reset' && resetLinkStatus === 'invalid' && (
+                <>
+                  {resetLinkError && <StateNotice tone="error">{resetLinkError}</StateNotice>}
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      setResetLinkError(null);
+                      setResetToken('');
+                      setVerifiedResetEmail(null);
+                      setResetLinkStatus('idle');
+                      setSlideDirection('backward');
+                      setMode('forgot');
+                    }}
+                    className="w-full mt-1 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+                  >
+                    {isArabic ? 'طلب رابط إعادة تعيين جديد' : 'Request a new reset link'}
+                  </Button>
+                </>
+              )}
+
+              {mode === 'reset' && resetLinkStatus === 'valid' && (
                 <>
                   {verifiedResetEmail && (
                     <StateNotice tone="success">
                       {isArabic
                         ? `تم التحقق من صلاحية رابط إعادة التعيين لحساب ${verifiedResetEmail}.`
-                        : `Verified JWT reset link for ${verifiedResetEmail}.`}
+                        : `Verified reset link for ${verifiedResetEmail}.`}
                     </StateNotice>
                   )}
-                  {!tokenFromUrl && (
-                    <label className="block">
-                      <span className={labelClassName}>
-                        {isArabic ? 'رمز إعادة التعيين' : 'Reset token'}
-                      </span>
-                      <input
-                        required
-                        type="text"
-                        value={resetToken}
-                        onChange={(e) => setResetToken(e.target.value)}
-                        placeholder={isArabic ? 'الصق رمز إعادة التعيين من البريد' : 'Paste token from reset email'}
-                        className={authInputClassName}
-                        autoComplete="off"
-                      />
-                    </label>
-                  )}
-                  <label className="block">
+                  <div className="block">
                     <span className={labelClassName}>
                       {isArabic ? 'كلمة المرور الجديدة' : 'New password'}
+                    </span>
+                    <div className="relative">
+                      <input
+                        required
+                        minLength={8}
+                        type={showPassword ? 'text' : 'password'}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        className={`${authInputClassName} pe-10`}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={
+                          showPassword
+                            ? isArabic
+                              ? 'إخفاء كلمة المرور'
+                              : 'Hide password'
+                            : isArabic
+                              ? 'إظهار كلمة المرور'
+                              : 'Show password'
+                        }
+                        className="absolute inset-y-0 end-0 px-3 inline-flex items-center text-ink-muted hover:text-ink-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400 rounded-e-lg"
+                      >
+                        {showPassword ? (
+                          <EyeOff size={15} aria-hidden="true" />
+                        ) : (
+                          <Eye size={15} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <label className="block">
+                    <span className={labelClassName}>
+                      {isArabic ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
                     </span>
                     <input
                       required
                       minLength={8}
                       type={showPassword ? 'text' : 'password'}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••••••"
                       className={authInputClassName}
                       autoComplete="new-password"
@@ -563,8 +632,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setError(null);
-                          setInfoNotice(null);
+                          setResetLinkError(null);
                           setSlideDirection('forward');
                           setMode('forgot');
                         }}
@@ -609,41 +677,42 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                 </div>
               )}
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                loading={submitting}
-                className="w-full mt-1 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
-              >
-                {submitting
-                  ? isArabic
-                    ? 'جاري المعالجة…'
-                    : 'Processing…'
-                  : mode === 'forgot'
+              {(mode !== 'reset' || resetLinkStatus === 'valid') && (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={submitting}
+                  className="w-full mt-1 focus-visible:ring-sky-600 dark:focus-visible:ring-sky-400"
+                >
+                  {submitting
                     ? isArabic
-                      ? 'إرسال رابط إعادة التعيين'
-                      : 'Send reset link'
-                    : mode === 'reset'
+                      ? 'جاري المعالجة…'
+                      : 'Processing…'
+                    : mode === 'forgot'
                       ? isArabic
-                        ? 'تعيين كلمة المرور الجديدة'
-                        : 'Set new password'
-                      : isArabic
-                        ? mode === 'register'
-                          ? 'إنشاء مساحة العمل'
-                          : 'تسجيل الدخول'
-                        : mode === 'register'
-                          ? 'Create workspace'
-                          : 'Sign in'}
-              </Button>
+                        ? 'إرسال رابط إعادة التعيين'
+                        : 'Send reset link'
+                      : mode === 'reset'
+                        ? isArabic
+                          ? 'تعيين كلمة المرور الجديدة'
+                          : 'Set new password'
+                        : isArabic
+                          ? mode === 'register'
+                            ? 'إنشاء مساحة العمل'
+                            : 'تسجيل الدخول'
+                          : mode === 'register'
+                            ? 'Create workspace'
+                            : 'Sign in'}
+                </Button>
+              )}
 
               {(mode === 'forgot' || mode === 'reset') && (
                 <div className="text-center pt-1">
                   <button
                     type="button"
                     onClick={() => {
-                      setError(null);
-                      setInfoNotice(null);
+                      setResetLinkError(null);
                       setSlideDirection('backward');
                       setMode('login');
                     }}

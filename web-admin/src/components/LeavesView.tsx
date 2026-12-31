@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   CheckCircle2,
@@ -18,6 +18,7 @@ import { Badge } from './ui/Badge';
 import { ModalShell } from './ui/ModalShell';
 import { EmptyState, StateNotice } from './ui/StateNotice';
 import { fetchCurrentWorkspace } from '../api/workspacesApi';
+import { safeExternalHref } from '../utils/safeUrl';
 import { useToast } from './ui/ToastProvider';
 import { DataTable, DataTableColumnHeader } from './ui/DataTable';
 import { FormField, textareaClassName } from './ui/FormControls';
@@ -62,6 +63,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
   const [activeTab, setActiveTab] = useState<'PENDING' | 'HISTORY'>('PENDING');
   const toast = useToast();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const pendingRef = useRef(false);
 
   // Rejection Dialog State
   const [rejectingItem, setRejectingItem] = useState<AdminLeaveItem | null>(null);
@@ -73,6 +75,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
     comments?: string,
     isHrOverride?: boolean,
   ) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     setPendingId(id);
     try {
       await onDecision(id, decision, comments, isHrOverride);
@@ -98,6 +102,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             : 'Unable to save this leave decision.',
       );
     } finally {
+      pendingRef.current = false;
       setPendingId(null);
     }
   };
@@ -293,17 +298,20 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
             <>
               <p className="text-ink-secondary font-medium">{req.reason}</p>
               {renderDecisionNotes(req)}
-              {req.attachmentUrl && (
-                <a
-                  href={req.attachmentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline mt-1"
-                >
-                  <Paperclip size={12} aria-hidden="true" />
-                  <span>{isArabic ? 'مرفق داعم' : 'Attachment'}</span>
-                </a>
-              )}
+              {(() => {
+                const href = safeExternalHref(req.attachmentUrl);
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline mt-1"
+                  >
+                    <Paperclip size={12} aria-hidden="true" />
+                    <span>{isArabic ? 'مرفق داعم' : 'Attachment'}</span>
+                  </a>
+                ) : null;
+              })()}
             </>
           );
         },
@@ -334,7 +342,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                   variant="primary"
                   size="sm"
                   className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
-                  disabled={pendingId === req.id}
+                  loading={pendingId === req.id}
+                  disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
                   title={
                     isArabic
@@ -349,7 +358,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                   variant="primary"
                   size="sm"
                   className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
-                  disabled={pendingId === req.id}
+                  loading={pendingId === req.id}
+                  disabled={pendingId !== null}
                   onClick={() => void handleDecision(req.id, 'APPROVED')}
                 >
                   {isArabic ? 'اعتماد' : 'Approve'}
@@ -358,7 +368,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
               <Button
                 variant="danger"
                 size="sm"
-                disabled={pendingId === req.id}
+                disabled={pendingId !== null}
                 onClick={() => setRejectingItem(req)}
               >
                 {isArabic ? 'رفض' : 'Reject'}
@@ -507,17 +517,20 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
 
                   {renderDecisionNotes(req)}
 
-                  {req.attachmentUrl && (
-                    <a
-                      href={req.attachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-                    >
-                      <Paperclip size={12} aria-hidden="true" />
-                      <span>{isArabic ? 'عرض المرفق الطبي / الداعم' : 'View Attachment'}</span>
-                    </a>
-                  )}
+                  {(() => {
+                    const href = safeExternalHref(req.attachmentUrl);
+                    return href ? (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                      >
+                        <Paperclip size={12} aria-hidden="true" />
+                        <span>{isArabic ? 'عرض المرفق الطبي / الداعم' : 'View Attachment'}</span>
+                      </a>
+                    ) : null;
+                  })()}
 
                   <div className="pt-2.5 border-t border-line flex flex-col gap-2">
                     {renderStatusBadge(req)}
@@ -529,7 +542,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                             variant="primary"
                             size="sm"
                             className="bg-purple-700 hover:bg-purple-800 active:bg-purple-900 focus-visible:ring-purple-600"
-                            disabled={pendingId === req.id}
+                            loading={pendingId === req.id}
+                            disabled={pendingId !== null}
                             onClick={() => void handleDecision(req.id, 'APPROVED', undefined, true)}
                           >
                             {isArabic ? 'اعتماد الموارد البشرية (تجاوز)' : 'HR Override & Approve'}
@@ -539,7 +553,8 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                             variant="primary"
                             size="sm"
                             className="bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:ring-emerald-600"
-                            disabled={pendingId === req.id}
+                            loading={pendingId === req.id}
+                            disabled={pendingId !== null}
                             onClick={() => void handleDecision(req.id, 'APPROVED')}
                           >
                             {isArabic ? 'اعتماد نهائي' : 'Final Approve'}
@@ -548,7 +563,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                         <Button
                           variant="danger"
                           size="sm"
-                          disabled={pendingId === req.id}
+                          disabled={pendingId !== null}
                           onClick={() => setRejectingItem(req)}
                         >
                           {isArabic ? 'رفض' : 'Reject'}

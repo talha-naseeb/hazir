@@ -35,6 +35,7 @@ interface PayrollToolsSectionProps {
   failedJobs: OutboxJobRecord[];
   queueStats: OutboxQueueStats | null;
   drainingQueue: boolean;
+  busyKey?: string | null;
   onDrainQueue: () => Promise<void>;
   onReplayJob: (jobId: string) => Promise<void>;
   onRetryOutbox: () => Promise<void>;
@@ -65,6 +66,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
   failedJobs,
   queueStats,
   drainingQueue,
+  busyKey = null,
   onDrainQueue,
   onReplayJob,
   onRetryOutbox,
@@ -111,8 +113,14 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
               </span>
             }
             action={
-              <Button variant="secondary" size="sm" onClick={() => void onRetryOutbox()}>
-                <RefreshCw size={13} aria-hidden="true" />
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={busyKey === 'retry-outbox'}
+                disabled={busyKey !== null}
+                onClick={() => void onRetryOutbox()}
+              >
+                {busyKey !== 'retry-outbox' && <RefreshCw size={13} aria-hidden="true" />}
                 <span>
                   {isArabic ? 'إعادة محاولة المهام الفاشلة' : 'Retry Queued Outbox'}
                 </span>
@@ -156,6 +164,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                       variant="outline"
                       size="sm"
                       className="flex-1 min-w-[84px]"
+                      loading={busyKey === `toggle:${cfg.provider}`}
+                      disabled={busyKey !== null}
                       onClick={() => void onToggleProvider(cfg.provider, !cfg.enabled)}
                     >
                       {cfg.enabled
@@ -170,6 +180,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                       variant="navy"
                       size="sm"
                       className="flex-1 min-w-[124px]"
+                      loading={busyKey === `test:${cfg.provider}`}
+                      disabled={busyKey !== null}
                       onClick={() => void onTestProvider(cfg.provider)}
                     >
                       {isArabic ? 'اختبار الاتصال' : 'Test Connection'}
@@ -246,6 +258,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                       <Button
                         variant="outline"
                         size="sm"
+                        loading={busyKey === `replay:${job.id}`}
+                        disabled={busyKey !== null}
                         onClick={() => void onReplayJob(job.id)}
                       >
                         {isArabic ? 'إعادة المهمة' : 'Replay Job'}
@@ -390,7 +404,13 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <Button variant="navy" size="sm" onClick={() => void onCalculateEosb()}>
+              <Button
+                variant="navy"
+                size="sm"
+                loading={busyKey === 'eosb'}
+                disabled={busyKey !== null}
+                onClick={() => void onCalculateEosb()}
+              >
                 {isArabic ? 'احسب المكافأة' : 'Calculate EOSB'}
               </Button>
               {eosbResult && (

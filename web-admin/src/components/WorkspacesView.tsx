@@ -61,6 +61,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   );
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [loadError, setLoadError] = useState<{ text: string } | null>(null);
   const toast = useToast();
   // Action outcomes float as toasts; only the loader failure stays inline in the
@@ -278,6 +279,8 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   }, []);
 
   const handleSwitch = async (workspaceId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const nextSession = await switchAdminWorkspace(workspaceId);
@@ -298,12 +301,14 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to switch workspace.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleCreateWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
     if (newWsName.trim().length < 2) {
       notifyAction({
         type: 'err',
@@ -313,6 +318,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       });
       return;
     }
+    busyRef.current = true;
     setBusy(true);
     try {
       const created = await createWorkspace({
@@ -344,12 +350,15 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Failed to create workspace.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await updateCurrentWorkspace({
@@ -374,12 +383,14 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to save workspace settings.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleConvertBusiness = async () => {
-    if (!current) return;
+    if (!current || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await convertPersonalWorkspaceToBusiness(current.workspace.id, {
@@ -398,13 +409,15 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Could not convert workspace.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleSaveMember = async (membershipId: string) => {
     const draft = memberDrafts[membershipId];
-    if (!draft) return;
+    if (!draft || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await updateWorkspaceMember(membershipId, {
@@ -423,12 +436,15 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to update member.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setIssuedToken(null);
     try {
@@ -455,11 +471,14 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Failed to send invitation.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleRevokeInvite = async (inviteId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await revokeWorkspaceInvite(inviteId);
@@ -474,12 +493,15 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Failed to revoke invitation.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleAcceptInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       const rawInput = acceptTokenInput.trim();
@@ -500,12 +522,15 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to accept invitation.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const handleSaveSso = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await upsertWorkspaceSso({
@@ -537,6 +562,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         text: error instanceof ApiError ? error.message : 'Unable to save SSO settings.',
       });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };

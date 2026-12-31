@@ -536,7 +536,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
             </Button>
           )}
           {isOwner && (
-            <Button type="submit" variant="primary" size="md" disabled={busy}>
+            <Button type="submit" variant="primary" size="md" loading={busy}>
               {isArabic ? 'حفظ إعدادات SSO' : 'Save SSO & Mappings'}
             </Button>
           )}

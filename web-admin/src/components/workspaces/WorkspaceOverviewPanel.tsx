@@ -423,7 +423,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
             {canManageAdmin && (
               <div className="pt-1">
-                <Button type="submit" variant="primary" size="md" disabled={busy}>
+                <Button type="submit" variant="primary" size="md" loading={busy}>
                   {isArabic ? 'حفظ الإعدادات' : 'Save Company Settings'}
                 </Button>
               </div>
@@ -494,7 +494,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               </FormField>
             )}
 
-            <Button type="submit" variant="navy" size="md" disabled={busy}>
+            <Button type="submit" variant="navy" size="md" loading={busy}>
               {isArabic ? 'إنشاء والتبديل' : 'Create & Switch Workspace'}
             </Button>
           </form>

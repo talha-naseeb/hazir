@@ -1,4 +1,3 @@
-import { AxiosError } from 'axios';
 import {
   AdminMembershipSummary,
   AdminWorkspaceEntitlements,
@@ -7,7 +6,7 @@ import {
   storeAdminSession,
   UserSession,
 } from './adminSession';
-import { apiClient, ApiError } from './client';
+import { apiClient, toApiError } from './client';
 
 export type WorkspaceMemberRole = 'OWNER' | 'HR_ADMIN' | 'MANAGER' | 'EMPLOYEE';
 export type WorkspaceMemberStatus = 'INVITED' | 'ACTIVE' | 'SUSPENDED';
@@ -105,16 +104,6 @@ export interface AuthDiscoveryResult {
   }>;
 }
 
-function getWorkspaceApiError(error: unknown): string {
-  if (error instanceof AxiosError) {
-    const message = error.response?.data?.message;
-    return Array.isArray(message)
-      ? message.join(', ')
-      : message || 'The workspace request could not be completed.';
-  }
-  return 'Unable to reach the Hazir API.';
-}
-
 export function resolveAdminRoleFromMembership(
   membershipRole?: WorkspaceMemberRole,
 ): 'SUPER_ADMIN' | 'HR_ADMIN' | null {
@@ -164,8 +153,21 @@ export async function discoverAdminAuth(email: string): Promise<AuthDiscoveryRes
     });
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
+}
+
+export interface RegisterAdminWorkspaceResponse {
+  registered: boolean;
+  message: string;
+  email: string;
+  workspace: {
+    id: string;
+    type: 'PERSONAL' | 'BUSINESS';
+    name: string;
+    slug: string;
+  };
+  emailQueued: boolean;
 }
 
 export async function registerAdminWorkspace(payload: {
@@ -174,29 +176,15 @@ export async function registerAdminWorkspace(payload: {
   firstName: string;
   lastName: string;
   workspaceName: string;
-}): Promise<UserSession> {
+}): Promise<RegisterAdminWorkspaceResponse> {
   try {
-    const { data } = await apiClient.post<{
-      accessToken: string;
-      user: UserSession['user'];
-      workspace: AdminWorkspaceSummary;
-      membership: AdminMembershipSummary;
-      entitlements: AdminWorkspaceEntitlements;
-    }>('/auth/register', {
+    const { data } = await apiClient.post<RegisterAdminWorkspaceResponse>('/auth/register', {
       ...payload,
       workspaceType: 'BUSINESS',
     });
-    const session: UserSession = {
-      token: data.accessToken,
-      user: data.user,
-      workspace: data.workspace,
-      membership: data.membership,
-      entitlements: data.entitlements,
-    };
-    storeAdminSession(session);
-    return session;
+    return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -205,7 +193,7 @@ export async function fetchMyWorkspaces(): Promise<WorkspaceListItem[]> {
     const { data } = await apiClient.get<WorkspaceListItem[]>('/workspaces');
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -214,7 +202,7 @@ export async function fetchCurrentWorkspace(): Promise<WorkspaceListItem> {
     const { data } = await apiClient.get<WorkspaceListItem>('/workspaces/current');
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -236,7 +224,7 @@ export async function createWorkspace(payload: {
     const { data } = await apiClient.post('/workspaces', payload);
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -274,7 +262,7 @@ export async function switchAdminWorkspace(workspaceId: string): Promise<UserSes
     storeAdminSession(nextSession);
     return nextSession;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -293,7 +281,7 @@ export async function convertPersonalWorkspaceToBusiness(
     );
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -311,7 +299,7 @@ export async function updateCurrentWorkspace(payload: {
     const { data } = await apiClient.patch('/workspaces/current', payload);
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -320,7 +308,7 @@ export async function fetchWorkspaceMembers(): Promise<WorkspaceMemberRecord[]> 
     const { data } = await apiClient.get<WorkspaceMemberRecord[]>('/workspaces/current/members');
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -340,7 +328,7 @@ export async function updateWorkspaceMember(
     );
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -349,7 +337,7 @@ export async function fetchWorkspaceInvites(): Promise<WorkspaceInviteRecord[]> 
     const { data } = await apiClient.get<WorkspaceInviteRecord[]>('/workspaces/current/invites');
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -364,7 +352,7 @@ export async function createWorkspaceInvite(payload: {
     const { data } = await apiClient.post('/workspaces/current/invites', payload);
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -375,7 +363,7 @@ export async function revokeWorkspaceInvite(inviteId: string) {
     );
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -386,7 +374,7 @@ export async function acceptWorkspaceInvite(token: string) {
     });
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -395,7 +383,7 @@ export async function fetchWorkspaceSso(): Promise<WorkspaceSsoConfigResponse> {
     const { data } = await apiClient.get<WorkspaceSsoConfigResponse>('/workspaces/current/sso');
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -415,7 +403,7 @@ export async function upsertWorkspaceSso(payload: {
     const { data } = await apiClient.put('/workspaces/current/sso', payload);
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -432,7 +420,7 @@ export async function upsertWorkspaceSsoGroupMappings(
     });
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -468,7 +456,7 @@ export async function fetchPlatformWorkspaces(
     });
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -499,7 +487,7 @@ export async function createPlatformWorkspace(payload: {
     );
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }
 
@@ -519,6 +507,6 @@ export async function updatePlatformWorkspace(
     }>(`/platform/workspaces/${workspaceId}`, payload);
     return data;
   } catch (error) {
-    throw new ApiError(getWorkspaceApiError(error));
+    throw toApiError(error);
   }
 }

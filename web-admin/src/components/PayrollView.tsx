@@ -54,6 +54,7 @@ import { PayrollToolsSection } from './payroll/PayrollToolsSection';
 
 interface PayrollViewProps {
   onExportWps: (month?: string) => void;
+  exportingWps?: boolean;
   isArabic: boolean;
   employees: AdminEmployee[];
   payroll: PayrollSummary;
@@ -69,6 +70,7 @@ function runStatusTone(status: string): BadgeTone {
 
 export const PayrollView: React.FC<PayrollViewProps> = ({
   onExportWps,
+  exportingWps = false,
   isArabic,
   employees,
   payroll,
@@ -96,6 +98,11 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
     [toast],
   );
   const [busyAction, setBusyAction] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const busyActionRef = useRef(false);
+  const busyKeyRef = useRef<string | null>(null);
+  const drainingQueueRef = useRef(false);
+  const auditingAnomalyRef = useRef(false);
   const [auditingAnomaly, setAuditingAnomaly] = useState(false);
   const [anomalyReport, setAnomalyReport] = useState<PayrollAnomalyReport | null>(null);
   const [eosbCountry, setEosbCountry] = useState<'SA' | 'AE'>('SA');
@@ -175,9 +182,11 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         }));
 
   const handlePrepare = async () => {
-    if (!selectedPeriod) return;
+    if (!selectedPeriod || busyActionRef.current) return;
+    busyActionRef.current = true;
     runsSeqRef.current += 1;
     setBusyAction(true);
+    setBusyKey('prepare');
     notifyStatus(null);
     try {
       const prepared = await preparePayrollRunApi(selectedPeriod);
@@ -196,14 +205,18 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         message: err?.message || 'Failed to prepare payroll run.',
       });
     } finally {
+      busyActionRef.current = false;
       setBusyAction(false);
+      setBusyKey(null);
     }
   };
 
   const handleReview = async () => {
-    if (!activeRun) return;
+    if (!activeRun || busyActionRef.current) return;
+    busyActionRef.current = true;
     runsSeqRef.current += 1;
     setBusyAction(true);
+    setBusyKey('review');
     notifyStatus(null);
     try {
       const reviewed = await reviewPayrollRunApi(activeRun.id);
@@ -222,14 +235,18 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         message: err?.message || 'Failed to review payroll run.',
       });
     } finally {
+      busyActionRef.current = false;
       setBusyAction(false);
+      setBusyKey(null);
     }
   };
 
   const handleLock = async () => {
-    if (!activeRun) return;
+    if (!activeRun || busyActionRef.current) return;
+    busyActionRef.current = true;
     runsSeqRef.current += 1;
     setBusyAction(true);
+    setBusyKey('lock');
     notifyStatus(null);
     try {
       const locked = await lockPayrollRunApi(activeRun.id);
@@ -248,7 +265,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         message: err?.message || 'Failed to lock payroll run.',
       });
     } finally {
+      busyActionRef.current = false;
       setBusyAction(false);
+      setBusyKey(null);
     }
   };
 
@@ -256,18 +275,37 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
     provider: 'TEAMS' | 'OUTLOOK' | 'ENTRA_SSO',
     enabled: boolean,
   ) => {
+    if (busyKeyRef.current) return;
+    const key = `toggle:${provider}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await toggleIntegrationProvider(provider, enabled);
+      notifyStatus({
+        tone: 'success',
+        message: isArabic
+          ? enabled
+            ? `تم تفعيل ${provider}.`
+            : `تم إيقاف ${provider}.`
+          : `${provider} ${enabled ? 'enabled' : 'disabled'}.`,
+      });
       await loadPhase11Data();
     } catch (err: any) {
       notifyStatus({
         tone: 'error',
         message: err?.message || 'Failed to update integration config.',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleTestProvider = async (provider: 'TEAMS' | 'OUTLOOK' | 'ENTRA_SSO') => {
+    if (busyKeyRef.current) return;
+    const key = `test:${provider}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       const res = await testIntegrationConnection(provider);
       notifyStatus({ tone: 'info', message: res.message });
@@ -277,10 +315,16 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         tone: 'error',
         message: err?.message || 'Connection test failed.',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleRetryOutbox = async () => {
+    if (busyKeyRef.current) return;
+    busyKeyRef.current = 'retry-outbox';
+    setBusyKey('retry-outbox');
     try {
       const res = await retryFailedIntegrations();
       notifyStatus({
@@ -295,6 +339,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         tone: 'error',
         message: err?.message || 'Retry failed.',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
@@ -416,6 +463,8 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
   );
 
   const handleDrainQueue = async () => {
+    if (drainingQueueRef.current) return;
+    drainingQueueRef.current = true;
     setDrainingQueue(true);
     try {
       const res = await drainOutboxQueue();
@@ -432,11 +481,16 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         message: err?.message || (isArabic ? 'تعذر تشغيل الطابور.' : 'Queue drain failed.'),
       });
     } finally {
+      drainingQueueRef.current = false;
       setDrainingQueue(false);
     }
   };
 
   const handleReplayJob = async (jobId: string) => {
+    if (busyKeyRef.current) return;
+    const key = `replay:${jobId}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await replayOutboxJob(jobId);
       notifyStatus({
@@ -449,16 +503,34 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         tone: 'error',
         message: err?.message || (isArabic ? 'تعذرت إعادة المهمة.' : 'Job replay failed.'),
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleDecideClaim = async (claimId: string, decision: 'APPROVED' | 'REJECTED') => {
+    if (busyKeyRef.current) return;
+    const key = `claim:${claimId}:${decision}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await decideAdminClaim(
         claimId,
         decision,
         decision === 'APPROVED' ? 'Approved in HR Admin Console' : 'Rejected in HR Admin Console',
       );
+      notifyStatus({
+        tone: 'success',
+        message:
+          decision === 'APPROVED'
+            ? isArabic
+              ? 'تمت الموافقة على المطالبة.'
+              : 'Expense claim approved.'
+            : isArabic
+              ? 'تم رفض المطالبة.'
+              : 'Expense claim rejected.',
+      });
       await loadPhase11Data();
     } catch (err: any) {
       notifyStatus({
@@ -467,10 +539,16 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           err?.message ||
           (decision === 'APPROVED' ? 'Failed to approve claim.' : 'Failed to reject claim.'),
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleSendExpiryReminders = async () => {
+    if (busyKeyRef.current) return;
+    busyKeyRef.current = 'expiry-reminders';
+    setBusyKey('expiry-reminders');
     try {
       const res = await sendDocumentExpiryReminders(60);
       notifyStatus({
@@ -484,16 +562,34 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         tone: 'error',
         message: err?.message || 'Failed to send expiry reminders.',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleVerifyDocument = async (docId: string, status: 'VERIFIED' | 'REJECTED') => {
+    if (busyKeyRef.current) return;
+    const key = `doc:${docId}:${status}`;
+    busyKeyRef.current = key;
+    setBusyKey(key);
     try {
       await verifyAdminDocument(
         docId,
         status,
         status === 'VERIFIED' ? 'Verified by HR Admin' : 'Please upload a clearer scan',
       );
+      notifyStatus({
+        tone: 'success',
+        message:
+          status === 'VERIFIED'
+            ? isArabic
+              ? 'تم اعتماد المستند.'
+              : 'Document verified.'
+            : isArabic
+              ? 'تم رفض المستند.'
+              : 'Document rejected.',
+      });
       await loadPhase11Data();
     } catch (err: any) {
       notifyStatus({
@@ -502,11 +598,15 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           err?.message ||
           (status === 'VERIFIED' ? 'Failed to verify document.' : 'Failed to reject document.'),
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
   const handleRunAnomalyAudit = async () => {
-    if (!activeRun) return;
+    if (!activeRun || auditingAnomalyRef.current) return;
+    auditingAnomalyRef.current = true;
     const seq = ++auditSeqRef.current;
     setAuditingAnomaly(true);
     notifyStatus(null);
@@ -514,6 +614,12 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
       const report = await auditPayrollAnomalies(activeRun.id);
       if (auditSeqRef.current === seq) {
         setAnomalyReport(report);
+        notifyStatus({
+          tone: 'success',
+          message: isArabic
+            ? 'اكتمل فحص شذوذ الرواتب.'
+            : 'Payroll anomaly audit completed.',
+        });
       }
     } catch (err: any) {
       if (auditSeqRef.current === seq) {
@@ -523,13 +629,19 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         });
       }
     } finally {
+      // Only the latest audit owns the guard; a stale (abandoned) audit must
+      // not release the lock held by a newer one.
       if (auditSeqRef.current === seq) {
+        auditingAnomalyRef.current = false;
         setAuditingAnomaly(false);
       }
     }
   };
 
   const handleCalculateEosb = async () => {
+    if (busyKeyRef.current) return;
+    busyKeyRef.current = 'eosb';
+    setBusyKey('eosb');
     notifyStatus(null);
     try {
       setEosbResult(
@@ -546,6 +658,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         tone: 'error',
         message: err?.message || 'Failed to calculate EOSB.',
       });
+    } finally {
+      busyKeyRef.current = null;
+      setBusyKey(null);
     }
   };
 
@@ -572,8 +687,13 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           )
         }
         actions={
-          <Button variant="primary" size="md" onClick={() => onExportWps(selectedPeriod)}>
-            <Download size={16} aria-hidden="true" />
+          <Button
+            variant="primary"
+            size="md"
+            loading={exportingWps}
+            onClick={() => onExportWps(selectedPeriod)}
+          >
+            {!exportingWps && <Download size={16} aria-hidden="true" />}
             <span>{isArabic ? 'تحميل ملف مدد (WPS CSV)' : 'Download Mudad WPS File'}</span>
           </Button>
         }
@@ -664,6 +784,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   value={selectedPeriod}
                   onChange={(e) => {
                     auditSeqRef.current += 1;
+                    // Abandon the in-flight audit for the old period so a new
+                    // audit can start right away.
+                    auditingAnomalyRef.current = false;
                     setAuditingAnomaly(false);
                     setSelectedPeriod(e.target.value);
                     setAnomalyReport(null);
@@ -673,6 +796,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 <Button
                   variant="navy"
                   size="sm"
+                  loading={busyKey === 'prepare'}
                   disabled={busyAction || !selectedPeriod || activeRun?.status === 'LOCKED'}
                   onClick={handlePrepare}
                 >
@@ -681,19 +805,21 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 <Button
                   variant="primary"
                   size="sm"
+                  loading={busyKey === 'review'}
                   disabled={busyAction || !activeRun || activeRun.status === 'LOCKED'}
                   onClick={handleReview}
                 >
-                  <CheckCircle2 size={14} aria-hidden="true" />
+                  {busyKey !== 'review' && <CheckCircle2 size={14} aria-hidden="true" />}
                   <span>{isArabic ? '2. مراجعة' : '2. Review'}</span>
                 </Button>
                 <Button
                   size="sm"
                   className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                  loading={busyKey === 'lock'}
                   disabled={busyAction || !activeRun || activeRun.status !== 'REVIEWED'}
                   onClick={handleLock}
                 >
-                  <Lock size={14} aria-hidden="true" />
+                  {busyKey !== 'lock' && <Lock size={14} aria-hidden="true" />}
                   <span>{isArabic ? '3. قفل نهائي' : '3. Lock Period'}</span>
                 </Button>
               </div>
@@ -853,6 +979,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           isArabic={isArabic}
           claims={claims}
           documents={documents}
+          busyKey={busyKey}
           onDecideClaim={handleDecideClaim}
           onSendExpiryReminders={handleSendExpiryReminders}
           onVerifyDocument={handleVerifyDocument}
@@ -866,6 +993,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           failedJobs={failedJobs}
           queueStats={queueStats}
           drainingQueue={drainingQueue}
+          busyKey={busyKey}
           onDrainQueue={handleDrainQueue}
           onReplayJob={handleReplayJob}
           onRetryOutbox={handleRetryOutbox}

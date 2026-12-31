@@ -5,7 +5,7 @@ import { Button } from './ui/Button';
 import { StateNotice } from './ui/StateNotice';
 
 interface TemporaryPasswordModalProps {
-  password: string;
+  password?: string | null;
   employeeName: string;
   isArabic: boolean;
   onClose: () => void;
@@ -22,6 +22,7 @@ export const TemporaryPasswordModal: React.FC<TemporaryPasswordModalProps> = ({
   const [revealed, setRevealed] = useState(false);
 
   const handleCopy = async () => {
+    if (!password) return;
     try {
       await navigator.clipboard.writeText(password);
       setCopied(true);
@@ -64,57 +65,61 @@ export const TemporaryPasswordModal: React.FC<TemporaryPasswordModalProps> = ({
           : 'An automated welcome/reset email with temporary credentials has been queued for this user, and they must set a new private password on first sign-in.'}
       </StateNotice>
 
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
-        <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-primary tabular-nums">
-          {revealed ? password : '••••••••••••••••'}
-        </code>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setRevealed((r) => !r)}
-        >
-          {revealed
-            ? isArabic
-              ? 'إخفاء'
-              : 'Hide'
-            : isArabic
-              ? 'إظهار (للتجربة المحلية)'
-              : 'Reveal (dev fallback)'}
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          onClick={() => void handleCopy()}
-          aria-label={isArabic ? 'نسخ كلمة المرور' : 'Copy password'}
-        >
-          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          <span>
-            {copied
-              ? isArabic
-                ? 'تم النسخ'
-                : 'Copied'
-              : isArabic
-                ? 'نسخ'
-                : 'Copy'}
-          </span>
-        </Button>
-      </div>
+      {password && (
+        <>
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-subtle px-3.5 py-3">
+            <code className="flex-1 select-all break-all font-mono text-sm font-bold tracking-wide text-ink-primary tabular-nums">
+              {revealed ? password : '••••••••••••••••'}
+            </code>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRevealed((r) => !r)}
+            >
+              {revealed
+                ? isArabic
+                  ? 'إخفاء'
+                  : 'Hide'
+                : isArabic
+                  ? 'إظهار (للتجربة المحلية)'
+                  : 'Reveal (dev fallback)'}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => void handleCopy()}
+              aria-label={isArabic ? 'نسخ كلمة المرور' : 'Copy password'}
+            >
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>
+                {copied
+                  ? isArabic
+                    ? 'تم النسخ'
+                    : 'Copied'
+                  : isArabic
+                    ? 'نسخ'
+                    : 'Copy'}
+              </span>
+            </Button>
+          </div>
 
-      {copyError && (
-        <StateNotice tone="error" className="mt-3">
-          {isArabic
-            ? 'تعذر النسخ التلقائي — انسخ كلمة المرور يدوياً.'
-            : 'Automatic copy failed — copy the password manually.'}
-        </StateNotice>
+          {copyError && (
+            <StateNotice tone="error" className="mt-3">
+              {isArabic
+                ? 'تعذر النسخ التلقائي — انسخ كلمة المرور يدوياً.'
+                : 'Automatic copy failed — copy the password manually.'}
+            </StateNotice>
+          )}
+
+          <StateNotice tone="warning" className="mt-4">
+            {isArabic
+              ? 'تظهر كلمة المرور مرة واحدة فقط. اطلب من الموظف تغييرها بعد تسجيل الدخول.'
+              : 'This is shown once. Ask the employee to change it after signing in.'}
+          </StateNotice>
+        </>
       )}
-
-      <StateNotice tone="warning" className="mt-4">
-        {isArabic
-          ? 'تظهر كلمة المرور مرة واحدة فقط. اطلب من الموظف تغييرها بعد تسجيل الدخول.'
-          : 'This is shown once. Ask the employee to change it after signing in.'}
-      </StateNotice>
     </ModalShell>
   );
 };

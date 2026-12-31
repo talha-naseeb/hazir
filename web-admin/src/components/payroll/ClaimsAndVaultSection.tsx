@@ -3,6 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { FileCheck2, Receipt } from 'lucide-react';
 import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
 import { Badge, BadgeTone } from '../ui/Badge';
+import { safeExternalHref } from '../../utils/safeUrl';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { DataTable, DataTableColumnHeader } from '../ui/DataTable';
@@ -12,6 +13,7 @@ interface ClaimsAndVaultSectionProps {
   isArabic: boolean;
   claims: AdminClaimRecord[];
   documents: AdminDocumentRecord[];
+  busyKey?: string | null;
   onDecideClaim: (claimId: string, decision: 'APPROVED' | 'REJECTED') => Promise<void>;
   onSendExpiryReminders: () => Promise<void>;
   onVerifyDocument: (docId: string, status: 'VERIFIED' | 'REJECTED') => Promise<void>;
@@ -28,6 +30,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
   isArabic,
   claims,
   documents,
+  busyKey = null,
   onDecideClaim,
   onSendExpiryReminders,
   onVerifyDocument,
@@ -99,14 +102,22 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                   {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
                 </Badge>
               )}
-              <a
-                href={claim.receiptUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sky-700 dark:text-sky-300 underline font-semibold"
-              >
-                {claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt')}
-              </a>
+              {(() => {
+                const href = safeExternalHref(claim.receiptUrl);
+                const label = claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt');
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sky-700 dark:text-sky-300 underline font-semibold"
+                  >
+                    {label}
+                  </a>
+                ) : (
+                  <span className="text-ink-muted">{label}</span>
+                );
+              })()}
             </div>
           );
         },
@@ -141,6 +152,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               <Button
                 size="sm"
                 className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                loading={busyKey === `claim:${claim.id}:APPROVED`}
+                disabled={busyKey !== null}
                 onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
               >
                 {isArabic ? 'اعتماد' : 'Approve'}
@@ -148,6 +161,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               <Button
                 size="sm"
                 variant="danger"
+                loading={busyKey === `claim:${claim.id}:REJECTED`}
+                disabled={busyKey !== null}
                 onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
               >
                 {isArabic ? 'رفض' : 'Reject'}
@@ -157,7 +172,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         },
       },
     ],
-    [isArabic, onDecideClaim],
+    [busyKey, isArabic, onDecideClaim],
   );
 
   const documentColumns = useMemo<ColumnDef<AdminDocumentRecord>[]>(
@@ -207,14 +222,21 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           const doc = row.original;
           return (
             <>
-              <a
-                href={doc.fileUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-sky-700 dark:text-sky-300 underline"
-              >
-                {doc.title}
-              </a>
+              {(() => {
+                const href = safeExternalHref(doc.fileUrl);
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-sky-700 dark:text-sky-300 underline"
+                  >
+                    {doc.title}
+                  </a>
+                ) : (
+                  <span className="font-semibold text-ink-primary">{doc.title}</span>
+                );
+              })()}
               {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
             </>
           );
@@ -276,6 +298,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               <Button
                 size="sm"
                 className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                loading={busyKey === `doc:${doc.id}:VERIFIED`}
+                disabled={busyKey !== null}
                 onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
               >
                 {isArabic ? 'توثيق' : 'Verify'}
@@ -283,6 +307,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               <Button
                 size="sm"
                 variant="danger"
+                loading={busyKey === `doc:${doc.id}:REJECTED`}
+                disabled={busyKey !== null}
                 onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
               >
                 {isArabic ? 'رفض' : 'Reject'}
@@ -292,7 +318,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
         },
       },
     ],
-    [isArabic, onVerifyDocument],
+    [busyKey, isArabic, onVerifyDocument],
   );
 
   return (
@@ -361,14 +387,23 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                               {isArabic ? 'خاص بالموارد البشرية' : 'DIRECT-TO-HR PRIVATE'}
                             </Badge>
                           )}
-                          <a
-                            href={claim.receiptUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-sky-700 dark:text-sky-300 underline font-semibold"
-                          >
-                            {claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt')}
-                          </a>
+                          {(() => {
+                            const href = safeExternalHref(claim.receiptUrl);
+                            const label =
+                              claim.receiptFileName || (isArabic ? 'عرض الإيصال' : 'View Receipt');
+                            return href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sky-700 dark:text-sky-300 underline font-semibold"
+                              >
+                                {label}
+                              </a>
+                            ) : (
+                              <span className="text-ink-muted">{label}</span>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -377,6 +412,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                           <Button
                             size="sm"
                             className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                            loading={busyKey === `claim:${claim.id}:APPROVED`}
+                            disabled={busyKey !== null}
                             onClick={() => void onDecideClaim(claim.id, 'APPROVED')}
                           >
                             {isArabic ? 'اعتماد' : 'Approve'}
@@ -384,6 +421,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                           <Button
                             size="sm"
                             variant="danger"
+                            loading={busyKey === `claim:${claim.id}:REJECTED`}
+                            disabled={busyKey !== null}
                             onClick={() => void onDecideClaim(claim.id, 'REJECTED')}
                           >
                             {isArabic ? 'رفض' : 'Reject'}
@@ -423,7 +462,13 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               : 'Verify employee compliance documents and dispatch automated expiry alerts.'
           }
           action={
-            <Button variant="navy" size="sm" onClick={() => void onSendExpiryReminders()}>
+            <Button
+              variant="navy"
+              size="sm"
+              loading={busyKey === 'expiry-reminders'}
+              disabled={busyKey !== null}
+              onClick={() => void onSendExpiryReminders()}
+            >
               {isArabic ? 'إرسال تذكيرات الانتهاء (60 يوماً)' : 'Send Expiry Reminders (60d)'}
             </Button>
           }
@@ -462,14 +507,21 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
 
                     <div className="text-xs space-y-1">
                       <div>
-                        <a
-                          href={doc.fileUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-semibold text-sky-700 dark:text-sky-300 underline"
-                        >
-                          {doc.title}
-                        </a>
+                        {(() => {
+                          const href = safeExternalHref(doc.fileUrl);
+                          return href ? (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-sky-700 dark:text-sky-300 underline"
+                            >
+                              {doc.title}
+                            </a>
+                          ) : (
+                            <span className="font-semibold text-ink-primary">{doc.title}</span>
+                          );
+                        })()}
                         {doc.documentNumber ? ` (${doc.documentNumber})` : ''}
                       </div>
                       <div className="flex items-center gap-2 font-mono tabular-nums text-ink-secondary">
@@ -487,6 +539,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                         <Button
                           size="sm"
                           className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                          loading={busyKey === `doc:${doc.id}:VERIFIED`}
+                          disabled={busyKey !== null}
                           onClick={() => void onVerifyDocument(doc.id, 'VERIFIED')}
                         >
                           {isArabic ? 'توثيق' : 'Verify'}
@@ -494,6 +548,8 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
                         <Button
                           size="sm"
                           variant="danger"
+                          loading={busyKey === `doc:${doc.id}:REJECTED`}
+                          disabled={busyKey !== null}
                           onClick={() => void onVerifyDocument(doc.id, 'REJECTED')}
                         >
                           {isArabic ? 'رفض' : 'Reject'}
