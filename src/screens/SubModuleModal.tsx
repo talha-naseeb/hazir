@@ -13,6 +13,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { CURRENT_EMPLOYEE } from '../data/mockData';
 import { formatSar, makeTr } from '../i18n/localize';
+import { showError, showSuccess } from '../services/toastBus';
+import { ToastHost } from '../components/ToastHost';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
   MicrosoftEntraAccount,
@@ -1268,13 +1270,18 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
                         }
                         setAvatarDraft(undefined);
                         setProfileSaved(true);
-                      } catch {
-                        setProfileError(
+                        showSuccess(
                           isRTL
-                            ? 'تعذر حفظ الملف الشخصي. حاول مرة أخرى.'
-                            : 'Could not save your profile. Please try again.'
+                            ? 'تم حفظ تغييرات الملف الشخصي.'
+                            : 'Profile changes saved.',
                         );
+                      } catch {
+                        const msg = isRTL
+                          ? 'تعذر حفظ الملف الشخصي. حاول مرة أخرى.'
+                          : 'Could not save your profile. Please try again.';
+                        setProfileError(msg);
                         setProfileSaved(false);
+                        showError(msg);
                       } finally {
                         setProfileSaving(false);
                       }
@@ -1859,6 +1866,7 @@ export const SubModuleModal: React.FC<SubModuleModalProps> = ({
               </>
             )}
           </ScrollView>
+          <ToastHost colors={colors} isRTL={isRTL} />
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>

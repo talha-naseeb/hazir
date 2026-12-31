@@ -8,7 +8,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { ToastHost } from '../components/ToastHost';
 import { makeTr } from '../i18n/localize';
 import { TRANSLATIONS } from '../i18n/translations';
 import { ThemeColors } from '../theme/colors';
@@ -191,6 +193,7 @@ export const RequestTimeOffModal: React.FC<RequestTimeOffModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
+      <SafeAreaProvider>
       <View style={[styles.root, { backgroundColor: colors.primary }]}>
         {/* Prussian Blue Header with Back & Close */}
         <View style={[styles.header, rtlRow(isRTL)]}>
@@ -707,7 +710,9 @@ export const RequestTimeOffModal: React.FC<RequestTimeOffModalProps> = ({
             )}
           </ScrollView>
         </View>
+        <ToastHost colors={colors} isRTL={isRTL} />
       </View>
+      </SafeAreaProvider>
     </Modal>
   );
 };

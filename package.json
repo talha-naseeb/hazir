@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "build": "npm run typecheck && (cd backend && npm run build) && (cd web-admin && npm run build)",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node .test-dist/__tests__/macqhr.test.js && rm -rf .test-dist",
+    "test": "tsc -p tsconfig.test.json && node -r ./scripts/register-test-alias.cjs .test-dist/__tests__/macqhr.test.js && rm -rf .test-dist",
     "verify": "npm run typecheck && npm test",
     "backend:dev": "cd backend && npm run start:dev",
     "admin:dev": "cd web-admin && npm run dev",

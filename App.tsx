@@ -33,7 +33,7 @@ import { ShiftlyLogo } from './src/components/ShiftlyLogo';
 import { NotchedBottomBar } from './src/components/NotchedBottomBar';
 import { ToastHost } from './src/components/ToastHost';
 import { AnimatedSplash } from './src/components/AnimatedSplash';
-import { clearToasts, showError, showSuccess } from './src/services/toastBus';
+import { clearToasts, showError, showSuccess, showWarning } from './src/services/toastBus';
 import { AdminOrgPanelModal } from './src/components/AdminOrgPanelModal';
 import { WorkspaceModal } from './src/components/WorkspaceModal';
 import { resolveWorkspaceDisplayRole } from './src/services/workspaceService';
@@ -555,6 +555,15 @@ function MacqHRApp() {
         deviceId: proof.deviceId,
         punchSignature: proof.punchSignature,
       });
+      showSuccess(
+        nextType === 'BREAK_START'
+          ? lang === 'ar'
+            ? 'تم تسجيل بدء الاستراحة.'
+            : 'Break started.'
+          : lang === 'ar'
+            ? 'تم تسجيل انتهاء الاستراحة.'
+            : 'Break ended.',
+      );
       await refreshMobileApiData(authToken, userRole);
     } catch (error) {
       if (error instanceof BackendApiError && error.offline) {
@@ -567,6 +576,9 @@ function MacqHRApp() {
             branchId: assignedBranchId,
             timestampIso: clientTimestamp,
           }),
+        );
+        showSuccess(
+          lang === 'ar' ? 'تم حفظ الاستراحة محلياً.' : 'Break saved offline.',
         );
         return;
       }
@@ -877,7 +889,21 @@ function MacqHRApp() {
   const handleMarkAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     if (authToken) {
-      void markAllNotificationsAsRead(authToken).catch(() => {});
+      void markAllNotificationsAsRead(authToken)
+        .then(() => {
+          showSuccess(
+            lang === 'ar'
+              ? 'تم تحديد جميع الإشعارات كمقروءة.'
+              : 'All notifications marked as read.',
+          );
+        })
+        .catch(() => {
+          showError(
+            lang === 'ar'
+              ? 'تعذر تحديث الإشعارات.'
+              : 'Could not update notifications.',
+          );
+        });
     }
   };
 
@@ -961,6 +987,11 @@ function MacqHRApp() {
       isConnected: true,
       expiresAtIso: new Date(Date.now() + 3600 * 1000).toISOString(),
     }));
+    showSuccess(
+      lang === 'ar'
+        ? 'تم تحديث اتصال Microsoft SSO.'
+        : 'Microsoft SSO connection refreshed.',
+    );
   };
 
   const handleLoginSuccess = (session: AuthSession) => {
@@ -978,7 +1009,7 @@ function MacqHRApp() {
     handleLoginSuccess(session);
   };
 
-  const handleLogout = () => {
+  const handleLogout = (reason: 'manual' | 'expired' = 'manual') => {
     clearToasts();
     setIsAuthenticated(false);
     setAuthSession(null);
@@ -988,6 +1019,13 @@ function MacqHRApp() {
     void signOutStoredSession();
     setActiveScreen('main');
     setActiveBottomTab('dashboard');
+    if (reason === 'expired') {
+      showWarning(
+        lang === 'ar' ? 'انتهت الجلسة.' : 'Session expired.',
+      );
+    } else {
+      showSuccess(lang === 'ar' ? 'تم تسجيل الخروج.' : 'Signed out.');
+    }
   };
 
   useEffect(() => {
@@ -1000,7 +1038,7 @@ function MacqHRApp() {
       setIsRemoteAllowed(next.isRemoteAllowed);
     });
     const unsubscribeExpired = subscribeToSessionExpired(() => {
-      handleLogout();
+      handleLogout('expired');
     });
     return () => {
       unsubscribeSession();
@@ -1044,6 +1082,7 @@ function MacqHRApp() {
                 setLang((prev) => (prev === 'en' ? 'ar' : 'en'))
               }
             />
+            <ToastHost colors={darkColors} isRTL={isRTL} />
           </SafeAreaView>
         </View>
       </SafeAreaProvider>
@@ -1069,8 +1108,9 @@ function MacqHRApp() {
               lang={lang}
               session={authSession}
               onChanged={handlePasswordChanged}
-              onSignOut={handleLogout}
+              onSignOut={() => handleLogout('manual')}
             />
+            <ToastHost colors={colors} isRTL={isRTL} />
           </SafeAreaView>
         </View>
       </SafeAreaProvider>
@@ -1087,6 +1127,7 @@ function MacqHRApp() {
           ]}
         >
           <StatusBar barStyle="light-content" />
+          <ToastHost colors={darkColors} isRTL={isRTL} />
           <View style={styles.lockCard}>
             <View style={{ marginBottom: 16 }}>
               <ShiftlyLogo

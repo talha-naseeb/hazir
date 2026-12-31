@@ -92,11 +92,16 @@ export interface ApiAuthSession {
 export class BackendApiError extends Error {
   /** True when the request never reached the server, so the caller may queue the write. */
   readonly offline: boolean;
+  readonly code?: string;
 
-  constructor(message: string, options: { offline?: boolean } = {}) {
+  constructor(
+    message: string,
+    options: { offline?: boolean; code?: string } = {},
+  ) {
     super(message);
     this.name = 'BackendApiError';
     this.offline = options.offline === true;
+    this.code = options.code;
   }
 }
 
@@ -618,13 +623,14 @@ async function request<T>(
   }
 
   const body = (await response.json().catch(() => null)) as {
+    code?: string;
     message?: string | string[];
   } | null;
   if (!response.ok) {
     const message = Array.isArray(body?.message)
       ? body.message.join(', ')
       : body?.message || 'The server could not complete this request.';
-    throw new BackendApiError(message);
+    throw new BackendApiError(message, { code: body?.code });
   }
   return body as T;
 }
@@ -1348,12 +1354,12 @@ export async function submitFeedbackToBackend(
 
 export async function requestForgotPasswordApi(
   email: string,
-): Promise<{ message: string; resetToken?: string; resetCode?: string }> {
-  return request<{ message: string; resetToken?: string; resetCode?: string }>(
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
     '/auth/forgot-password',
     {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), channel: 'mobile' }),
     },
   );
 }

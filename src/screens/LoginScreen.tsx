@@ -27,6 +27,7 @@ import {
   requestForgotPasswordApi,
   resetPasswordWithCodeApi,
 } from '../services/backendApi';
+import { showError, showSuccess } from '../services/toastBus';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 
@@ -57,7 +58,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('login');
@@ -113,7 +113,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // endpoint (POST /auth/sso-login) but no mobile OIDC flow yet, and Google
   // SSO is not built in the backend. Never fake a sign-in — say so cleanly.
   const handleProviderTap = (provider: 'google' | 'microsoft') => {
-    setErrorMessage(null);
     setInfoMessage(
       provider === 'google'
         ? isRTL
@@ -147,18 +146,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   const goToMode = (mode: AuthMode) => {
-    setErrorMessage(null);
     setInfoMessage(null);
     transitionTo(mode);
   };
 
   const sendResetCode = async (): Promise<string> => {
     const res = await requestForgotPasswordApi(email);
-    if (res.resetCode) {
-      // Non-production convenience only; in production the code
-      // arrives by email and the user types it.
-      setResetCode(res.resetCode);
-    }
     setResendCooldown(RESEND_COOLDOWN_SECONDS);
     return res.message;
   };
@@ -166,33 +159,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleResendCode = async () => {
     if (resendCooldown > 0 || isSubmitting) return;
     setIsSubmitting(true);
-    setErrorMessage(null);
     try {
       await sendResetCode();
-      setInfoMessage(
-        isRTL
-          ? 'تم إرسال رمز جديد إلى بريدك الإلكتروني.'
-          : 'A new code has been sent to your email.',
-      );
+      showSuccess(isRTL ? 'تم إرسال رمز جديد.' : 'New code sent.');
     } catch (error) {
-      const message =
-        error instanceof BackendApiError ? error.message : 'Could not resend the code.';
-      setErrorMessage(isRTL ? `تعذر الإجراء: ${message}` : message);
+      const apiErr = error instanceof BackendApiError ? error : null;
+      const message = apiErr ? apiErr.message : 'Could not resend code.';
+      showError(
+        isRTL
+          ? apiErr?.code === 'ACCOUNT_NOT_FOUND'
+            ? 'لا يوجد حساب بهذا البريد.'
+            : message
+          : message,
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handlePrimaryAction = async () => {
-    setErrorMessage(null);
-
+    if (isSubmitting) return;
     // Step 2 (code entry) is a UX gate: the API accepts code + new
     // password together at step 3, so the code stays in state here.
     if (authMode === 'code') {
       if (!/^\d{6}$/.test(resetCode)) {
-        setErrorMessage(
-          isRTL ? 'أدخل الرمز المكون من 6 أرقام.' : 'Enter the 6-digit code from your email.',
-        );
+        showError(isRTL ? 'أدخل رمزاً من 6 أرقام.' : 'Enter the 6-digit code.');
         codeInputRef.current?.focus();
         return;
       }
@@ -203,17 +194,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
     if (authMode === 'newPassword') {
       if (newPassword.length < 8) {
-        setErrorMessage(
-          isRTL
-            ? 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.'
-            : 'Password must be at least 8 characters.',
-        );
+        showError(isRTL ? 'كلمة المرور 8 أحرف على الأقل.' : 'Use at least 8 characters.');
         return;
       }
       if (newPassword !== confirmPassword) {
-        setErrorMessage(
-          isRTL ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.',
-        );
+        showError(isRTL ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.');
         return;
       }
     }
@@ -222,13 +207,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setInfoMessage(null);
     try {
       if (authMode === 'forgot') {
-        const message = await sendResetCode();
+        await sendResetCode();
         transitionTo('code');
-        setInfoMessage(
-          isRTL
-            ? 'إذا كان الحساب موجوداً، فقد تم إرسال رمز من 6 أرقام إلى بريدك الإلكتروني.'
-            : message,
-        );
+        showSuccess(isRTL ? 'تم إرسال رمز التحقق.' : 'Reset code sent.');
       } else if (authMode === 'newPassword') {
         await resetPasswordWithCodeApi(email, resetCode, newPassword);
         setPassword('');
@@ -236,22 +217,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         setConfirmPassword('');
         setResetCode('');
         transitionTo('login');
-        setInfoMessage(
-          isRTL
-            ? 'تم تحديث كلمة المرور بنجاح. سجل الدخول بكلمة المرور الجديدة.'
-            : 'Password updated! Sign in with your new password.',
-        );
+        showSuccess(isRTL ? 'تم تحديث كلمة المرور.' : 'Password updated.');
       } else {
         const session = await authenticateWithPasswordApi({ email, password });
         await rememberMethod('email');
+        showSuccess(isRTL ? 'تم تسجيل الدخول.' : 'Signed in.');
         await onLoginSuccess(session);
       }
     } catch (error) {
-      const message =
-        error instanceof BackendApiError
-          ? error.message
-          : 'Invalid credentials. Please try again.';
-      setErrorMessage(isRTL ? `تعذر الإجراء: ${message}` : message);
+      const apiErr = error instanceof BackendApiError ? error : null;
+      const message = apiErr ? apiErr.message : 'Invalid credentials.';
+      showError(
+        isRTL
+          ? apiErr?.code === 'ACCOUNT_NOT_FOUND'
+            ? 'لا يوجد حساب بهذا البريد.'
+            : message
+          : message,
+      );
       // A rejected/expired code sends the user back to step 2 to re-enter
       // or resend, instead of leaving them stuck on the password step.
       if (authMode === 'newPassword' && /code|expired|invalid/i.test(message)) {
@@ -507,21 +489,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </View>
               </View>
             </>
-          )}
-
-          {errorMessage && (
-            <View
-              style={[
-                styles.errorBanner,
-                rtlRow(isRTL),
-                { backgroundColor: colors.dangerBg, borderColor: colors.dangerText },
-              ]}
-            >
-              <Feather name="alert-circle" size={15} color={colors.dangerText} />
-              <Text style={[styles.errorBannerText, { color: colors.dangerText }]}>
-                {errorMessage}
-              </Text>
-            </View>
           )}
 
           {infoMessage && (

@@ -33,6 +33,8 @@ import {
 } from '../services/workspaceService';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText } from '../theme/typography';
+import { showError, showSuccess } from '../services/toastBus';
+import { ToastHost } from './ToastHost';
 
 interface WorkspaceModalProps {
   visible: boolean;
@@ -98,18 +100,16 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
     try {
       const nextSession = await switchWorkspaceInBackend(authToken, workspaceId);
       await onWorkspaceSwitched(nextSession);
-      setFeedback({
-        type: 'ok',
-        text: isRTL
-          ? `تم التبديل إلى ${nextSession.workspace?.name ?? 'مساحة العمل'}`
-          : `Switched to ${nextSession.workspace?.name ?? 'workspace'}.`,
-      });
+      const okText = isRTL
+        ? `تم التبديل إلى ${nextSession.workspace?.name ?? 'مساحة العمل'}`
+        : `Switched to ${nextSession.workspace?.name ?? 'workspace'}.`;
+      setFeedback({ type: 'ok', text: okText });
+      showSuccess(okText);
       await loadWorkspaces();
     } catch (error) {
-      setFeedback({
-        type: 'err',
-        text: error instanceof BackendApiError ? error.message : 'Unable to switch workspace.',
-      });
+      const errText = error instanceof BackendApiError ? error.message : 'Unable to switch workspace.';
+      setFeedback({ type: 'err', text: errText });
+      showError(errText);
     } finally {
       setBusyId(null);
     }
@@ -132,18 +132,16 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
       setNewName('');
       const switched = await switchWorkspaceInBackend(authToken, created.workspace.id);
       await onWorkspaceSwitched(switched);
-      setFeedback({
-        type: 'ok',
-        text: isRTL
-          ? `تم إنشاء "${created.workspace.name}" والتبديل إليه.`
-          : `Created "${created.workspace.name}" and switched into it.`,
-      });
+      const okText = isRTL
+        ? `تم إنشاء "${created.workspace.name}" والتبديل إليه.`
+        : `Created "${created.workspace.name}" and switched into it.`;
+      setFeedback({ type: 'ok', text: okText });
+      showSuccess(okText);
       await loadWorkspaces();
     } catch (error) {
-      setFeedback({
-        type: 'err',
-        text: error instanceof BackendApiError ? error.message : 'Could not create workspace.',
-      });
+      const errText = error instanceof BackendApiError ? error.message : 'Could not create workspace.';
+      setFeedback({ type: 'err', text: errText });
+      showError(errText);
     } finally {
       setBusyId(null);
     }
@@ -161,18 +159,16 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
     try {
       const accepted = await acceptWorkspaceInviteInBackend(authToken, inviteToken);
       setInviteToken('');
-      setFeedback({
-        type: 'ok',
-        text: isRTL
-          ? `تم قبول الدعوة والانضمام إلى ${accepted.workspace.name}.`
-          : `Joined ${accepted.workspace.name}. Tap Switch to open it.`,
-      });
+      const okText = isRTL
+        ? `تم قبول الدعوة والانضمام إلى ${accepted.workspace.name}.`
+        : `Joined ${accepted.workspace.name}. Tap Switch to open it.`;
+      setFeedback({ type: 'ok', text: okText });
+      showSuccess(okText);
       await loadWorkspaces();
     } catch (error) {
-      setFeedback({
-        type: 'err',
-        text: error instanceof BackendApiError ? error.message : 'Could not accept invitation.',
-      });
+      const errText = error instanceof BackendApiError ? error.message : 'Could not accept invitation.';
+      setFeedback({ type: 'err', text: errText });
+      showError(errText);
     } finally {
       setBusyId(null);
     }
@@ -192,18 +188,16 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
       const switched = await switchWorkspaceInBackend(authToken, activeWorkspace.id);
       await onWorkspaceSwitched(switched);
       setUpgradeName('');
-      setFeedback({
-        type: 'ok',
-        text: isRTL
-          ? 'تمت الترقية إلى مساحة عمل للأعمال بنجاح.'
-          : 'Upgraded workspace to Business plan.',
-      });
+      const okText = isRTL
+        ? 'تمت الترقية إلى مساحة عمل للأعمال بنجاح.'
+        : 'Upgraded workspace to Business plan.';
+      setFeedback({ type: 'ok', text: okText });
+      showSuccess(okText);
       await loadWorkspaces();
     } catch (error) {
-      setFeedback({
-        type: 'err',
-        text: error instanceof BackendApiError ? error.message : 'Unable to upgrade workspace.',
-      });
+      const errText = error instanceof BackendApiError ? error.message : 'Unable to upgrade workspace.';
+      setFeedback({ type: 'err', text: errText });
+      showError(errText);
     } finally {
       setBusyId(null);
     }
@@ -465,6 +459,7 @@ export const WorkspaceModal: React.FC<WorkspaceModalProps> = ({
               </TouchableOpacity>
             </View>
           </ScrollView>
+          <ToastHost colors={colors} isRTL={isRTL} />
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>

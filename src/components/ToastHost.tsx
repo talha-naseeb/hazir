@@ -80,7 +80,7 @@ const ToastCard: React.FC<{
           />
           <Text
             style={[styles.text, { color: palette.foreground }]}
-            numberOfLines={3}
+            numberOfLines={2}
           >
             {toast.message}
           </Text>
@@ -131,20 +131,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   card: {
-    borderRadius: 14,
+    alignSelf: 'center',
+    maxWidth: 360,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     backgroundColor: SHIFTLY_PALETTE.surfaceCardLight,
     shadowColor: SHIFTLY_PALETTE.surfaceCanvasDark,
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 6,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 8,
   },
   text: {

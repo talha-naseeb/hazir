@@ -15,6 +15,7 @@ import { AuthSession, validatePasswordChange } from '../services/authService';
 import { changePassword, BackendApiError } from '../services/backendApi';
 import { isTokenExpiringSoon, refreshStoredSession } from '../services/sessionManager';
 import { saveAuthSession } from '../services/authStorage';
+import { showError, showSuccess } from '../services/toastBus';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 
@@ -37,7 +38,6 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isRTL = lang === 'ar';
@@ -46,20 +46,19 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
     if (isSubmitting) return;
     const validationError = validatePasswordChange(currentPassword, newPassword);
     if (validationError) {
-      setErrorMessage(
+      showError(
         validationError === 'PASSWORD_TOO_SHORT'
           ? isRTL
-            ? 'يجب أن تكون كلمة المرور الجديدة 8 أحرف على الأقل.'
-            : 'Your new password must be at least 8 characters.'
+            ? 'كلمة المرور 8 أحرف على الأقل.'
+            : 'Use at least 8 characters.'
           : isRTL
-            ? 'اختر كلمة مرور جديدة مختلفة عن كلمة المرور الحالية.'
-            : 'Choose a new password that is different from your current one.',
+            ? 'اختر كلمة مرور جديدة مختلفة.'
+            : 'Choose a different password.',
       );
       return;
     }
 
     setIsSubmitting(true);
-    setErrorMessage(null);
     try {
       let activeSession = session;
       if (isTokenExpiringSoon(session.token)) {
@@ -79,20 +78,21 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
         authenticatedAt: Date.now(),
       };
       await saveAuthSession(next);
+      showSuccess(isRTL ? 'تم تحديث كلمة المرور.' : 'Password updated.');
       onChanged(next);
     } catch (error) {
       const isExpiredSession =
         error instanceof BackendApiError && error.message.trim() === 'Unauthorized';
-      setErrorMessage(
+      showError(
         isExpiredSession
           ? isRTL
-            ? 'انتهت صلاحية جلستك. سجّل الخروج ثم سجّل الدخول من جديد.'
-            : 'Your session has expired. Sign out and sign in again.'
+            ? 'انتهت الجلسة. سجّل الدخول مجدداً.'
+            : 'Session expired. Sign in again.'
           : error instanceof BackendApiError
             ? error.message
             : isRTL
-              ? 'تعذر تغيير كلمة المرور. حاول مرة أخرى.'
-              : 'Unable to change your password. Please try again.',
+              ? 'تعذر تغيير كلمة المرور.'
+              : 'Could not update password.',
       );
     } finally {
       setIsSubmitting(false);
@@ -192,27 +192,6 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({
             { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          {errorMessage && (
-            <View
-              style={[
-                styles.errorBanner,
-                rtlRow(isRTL),
-                { backgroundColor: colors.dangerBg, borderColor: colors.dangerText },
-              ]}
-            >
-              <Feather name="alert-circle" size={15} color={colors.dangerText} />
-              <Text
-                style={[
-                  styles.errorBannerText,
-                  { color: colors.dangerText },
-                  rtlText(isRTL),
-                ]}
-              >
-                {errorMessage}
-              </Text>
-            </View>
-          )}
-
           {renderPasswordField(
             isRTL ? 'كلمة المرور الحالية / المؤقتة' : 'Current / temporary password',
             currentPassword,

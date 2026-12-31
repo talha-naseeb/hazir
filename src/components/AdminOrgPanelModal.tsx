@@ -7,7 +7,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { ToastHost } from './ToastHost';
 import { MACQUIRES_PALETTE, ThemeColors } from '../theme/colors';
 import { AppLanguage, rtlRow, rtlText, TYPOGRAPHY } from '../theme/typography';
 import { UserRole } from '../services/dashboardOptimizationService';
@@ -83,6 +85,7 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
       transparent={false}
       onRequestClose={onClose}
     >
+      <SafeAreaProvider>
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         {/* Top Header Bar */}
         <View
@@ -461,7 +464,9 @@ export const AdminOrgPanelModal: React.FC<AdminOrgPanelModalProps> = ({
           </>
         </ScrollView>
         )}
+        <ToastHost colors={colors} isRTL={isRTL} />
       </View>
+      </SafeAreaProvider>
     </Modal>
   );
 };
