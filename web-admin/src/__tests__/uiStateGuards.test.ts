@@ -690,7 +690,7 @@ describe('Web Admin UI state guards', () => {
     expect(container.textContent).not.toContain('No anomalies detected — safe to lock.');
   });
 
-  it('auto-selects first shift and retries employees when clicking AttendanceView Shifts tab', async () => {
+  it('retries employees on Shifts tab and keeps Assign disabled until explicit selection', async () => {
     let shiftCall = 0;
     let empCall = 0;
     mockListShifts.mockImplementation(() => {
@@ -740,9 +740,11 @@ describe('Web Admin UI state guards', () => {
       b.textContent?.includes('Assign Shift'),
     ) as HTMLButtonElement;
 
-    expect(empSelect.value).toBe('emp-1');
-    expect(shiftSelect.value).toBe('sh-1');
-    expect(assignBtn.disabled).toBe(false);
+    // Disabled-until-action: no auto-preselect — Assign stays disabled
+    // until the user explicitly picks employee + shift.
+    expect(empSelect.value).toBe('');
+    expect(shiftSelect.value).toBe('');
+    expect(assignBtn.disabled).toBe(true);
   });
 
   it('EmployeesView resets addingChecklistTask on close/open while protecting new modal from stale addChecklistTask settlement', async () => {
@@ -987,9 +989,11 @@ describe('Web Admin UI state guards', () => {
       b.textContent?.includes('Assign Shift'),
     ) as HTMLButtonElement;
 
-    expect(empSelect.value).toBe('emp-1');
-    expect(shiftSelect.value).toBe('sh-1');
-    expect(assignBtn.disabled).toBe(false);
+    // Disabled-until-action: no auto-preselect — Assign stays disabled
+    // until the user explicitly picks employee + shift.
+    expect(empSelect.value).toBe('');
+    expect(shiftSelect.value).toBe('');
+    expect(assignBtn.disabled).toBe(true);
 
     // Switch to Exceptions Review tab and confirm loadingExtras did NOT stick true
     const exceptionsTabBtn = Array.from(container.querySelectorAll('button')).find((b) =>

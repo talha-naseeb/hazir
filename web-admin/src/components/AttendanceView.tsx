@@ -129,16 +129,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       }
       if (shiftsSeqRef.current === shiftsSeq) {
         setShifts(shiftList);
-        if (shiftList.length > 0) {
-          setAssignShiftId((prev) => (prev ? prev : shiftList[0].id));
-        }
       }
       if (employeesSeqRef.current === employeesSeq) {
         const empItems = empPage.items || [];
         setShiftEmployees(empItems);
-        if (empItems.length > 0) {
-          setAssignUserId((prev) => (prev ? prev : empItems[0].id));
-        }
       }
       if (branchesSeqRef.current === branchesSeq) {
         setBranches(branchList);
@@ -950,9 +944,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               .then((safeRows) => {
                 if (shiftsSeqRef.current !== shiftsSeq) return;
                 setShifts(safeRows);
-                if (safeRows.length > 0) {
-                  setAssignShiftId((prev) => (prev ? prev : safeRows[0].id));
-                }
               })
               .catch((err: any) => {
                 if (shiftsSeqRef.current !== shiftsSeq) return;
@@ -965,9 +956,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                   if (employeesSeqRef.current !== employeesSeq) return;
                   const items = empPage?.items || [];
                   setShiftEmployees(items);
-                  if (items.length > 0) {
-                    setAssignUserId((prev) => (prev ? prev : items[0].id));
-                  }
                 })
                 .catch(() => {});
             }

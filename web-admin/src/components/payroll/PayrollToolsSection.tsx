@@ -473,7 +473,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                 variant="secondary"
                 size="sm"
                 loading={busyKey === 'retry-outbox'}
-                disabled={busyKey !== null}
+                disabled={busyKey !== null || failedJobs.length === 0}
                 onClick={() => void onRetryOutbox()}
               >
                 {busyKey !== 'retry-outbox' && <RefreshCw size={13} aria-hidden="true" />}
@@ -562,6 +562,10 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
                   variant="secondary"
                   size="sm"
                   loading={drainingQueue}
+                  disabled={
+                    !queueStats ||
+                    queueStats.pending + queueStats.failed + queueStats.dead === 0
+                  }
                   onClick={() => void onDrainQueue()}
                 >
                   <RefreshCw size={13} aria-hidden="true" />

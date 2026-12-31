@@ -858,7 +858,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   variant="primary"
                   size="md"
                   loading={busyKey === 'review'}
-                  disabled={busyAction || !activeRun || activeRun.status === 'LOCKED'}
+                  disabled={busyAction || !activeRun || activeRun.status !== 'PREPARED'}
                   onClick={handleReview}
                 >
                   {busyKey !== 'review' && <CheckCircle2 size={14} aria-hidden="true" />}

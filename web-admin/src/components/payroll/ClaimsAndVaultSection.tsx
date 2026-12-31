@@ -501,7 +501,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               variant="navy"
               size="sm"
               loading={busyKey === 'expiry-reminders'}
-              disabled={busyKey !== null}
+              disabled={busyKey !== null || documents.length === 0}
               onClick={() => void onSendExpiryReminders()}
             >
               {isArabic ? 'إرسال تذكيرات الانتهاء (60 يوماً)' : 'Send Expiry Reminders (60d)'}
