@@ -14,13 +14,17 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
+  MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -145,6 +149,121 @@ export class UpdateWorkspaceDto {
   @Min(1)
   @Max(100000)
   seatsPurchased?: number;
+
+  @ApiPropertyOptional({ example: 'Retail & E-Commerce' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  industry?: string;
+
+  @ApiPropertyOptional({ example: '1010456789' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  crNumber?: string;
+
+  @ApiPropertyOptional({ example: '310123456700003' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  vatNumber?: string;
+
+  @ApiPropertyOptional({ example: 'hr@company.com' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null && v !== undefined)
+  @IsEmail()
+  contactEmail?: string;
+
+  @ApiPropertyOptional({ example: '+966112345678' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'https://company.com' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  website?: string;
+
+  @ApiPropertyOptional({ example: 'King Fahd Road, Riyadh 12211, Saudi Arabia' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Company logo as jpeg/png/webp base64 data URI (<= 200KB) or https URL; null removes logo',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @MaxLength(200000)
+  @Matches(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+)$/, {
+    message: 'logoUrl must be a jpeg/png/webp data URI or https URL',
+  })
+  logoUrl?: string | null;
+}
+
+export class CreateDepartmentDto {
+  @ApiProperty({ example: 'Operations' })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  name: string;
+
+  @ApiPropertyOptional({ example: 'العمليات' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  nameAr?: string;
+
+  @ApiPropertyOptional({ example: 'OPS' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  code?: string;
+}
+
+export class UpdateDepartmentDto {
+  @ApiPropertyOptional({ example: 'Operations' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'العمليات' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  nameAr?: string;
+
+  @ApiPropertyOptional({ example: 'OPS' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(24)
+  code?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class UpdateWorkspaceLogoDto {
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Company logo as jpeg/png/webp base64 data URI (<= 200KB) or https URL; null removes logo',
+  })
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  @MaxLength(200000)
+  @Matches(/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+)$/, {
+    message: 'logoUrl must be a jpeg/png/webp data URI or https URL',
+  })
+  logoUrl: string | null;
 }
 
 export class UpdateMemberDto {
@@ -184,6 +303,30 @@ export class CreateInviteDto {
   @IsEmail()
   email: string;
 
+  @ApiPropertyOptional({ example: 'Ahmed' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  firstName?: string;
+
+  @ApiPropertyOptional({ example: 'Al-Mansoor' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  lastName?: string;
+
+  @ApiPropertyOptional({ example: '+966501234567' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'EMP-1042' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  employeeId?: string;
+
   @ApiPropertyOptional({ enum: MembershipRole, default: MembershipRole.EMPLOYEE })
   @IsOptional()
   @IsEnum(MembershipRole)
@@ -199,10 +342,28 @@ export class CreateInviteDto {
   @IsString()
   department?: string;
 
+  @ApiPropertyOptional({ description: 'Optional Department ID from /workspaces/current/departments' })
+  @IsOptional()
+  @IsUUID()
+  departmentId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
   reportsToMembershipId?: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description: 'Automatically enqueue the invitation email via the outbox queue.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  sendEmail?: boolean;
 }
 
 export class AcceptInviteDto {
@@ -210,6 +371,61 @@ export class AcceptInviteDto {
   @IsString()
   @MinLength(8)
   token: string;
+}
+
+export class VerifyInviteTempPasswordDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(8)
+  token: string;
+
+  @ApiProperty({ description: 'Temporary password from the invitation email' })
+  @IsString()
+  @MinLength(4)
+  @MaxLength(128)
+  temporaryPassword: string;
+}
+
+export class CompleteInviteDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(8)
+  token: string;
+
+  @ApiPropertyOptional({
+    description: 'Temporary password from the invitation email (required for new accounts)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  temporaryPassword?: string;
+
+  @ApiProperty({
+    description:
+      'New password for a brand-new account, or existing account password when joining an additional workspace',
+  })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password: string;
+
+  @ApiPropertyOptional({ example: 'Ahmed' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  firstName?: string;
+
+  @ApiPropertyOptional({ example: 'Al-Mansoor' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  lastName?: string;
+
+  @ApiPropertyOptional({ example: '+966501234567' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  phone?: string;
 }
 
 export class UpsertSsoConnectionDto {
@@ -362,4 +578,22 @@ export class PlatformUpdateWorkspaceDto {
   @IsOptional()
   @IsEnum(WorkspaceStatus)
   status?: WorkspaceStatus;
+
+  @ApiPropertyOptional({
+    enum: ['ACTIVE', 'TRIALING', 'EXPIRED', 'SUSPENDED'],
+    description: 'Set subscription billing status (e.g. ACTIVE to convert from trial to paid)',
+  })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'TRIALING', 'EXPIRED', 'SUSPENDED'])
+  subscriptionStatus?: 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'SUSPENDED';
+
+  @ApiPropertyOptional({
+    example: 15,
+    description: 'Extend the workspace trial by N days from max(now, currentPeriodEnd)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  extendTrialDays?: number;
 }

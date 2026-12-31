@@ -49,6 +49,7 @@ import { JwtPayload } from './jwt.strategy';
 import { SessionService } from './session.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { getEntitlementsForPlan, slugifyWorkspaceName } from '../workspaces/entitlements';
+import { computeTrialStatus } from '../workspaces/trial.util';
 
 type UserProfile = Prisma.UserGetPayload<{
   include: {
@@ -114,6 +115,17 @@ export class AuthService {
     const employeeId = `EMP-${randomBytes(3).toString('hex').toUpperCase()}`;
     const year = new Date().getFullYear();
 
+    const trialDays =
+      this.configService.get<number>('trial.days') ||
+      Math.max(1, parseInt(process.env.TRIAL_DAYS || '15', 10) || 15);
+    const trialGraceDays =
+      this.configService.get<number>('trial.graceDays') ??
+      Math.max(0, parseInt(process.env.TRIAL_GRACE_DAYS || '3', 10) || 3);
+    const isBusinessSignup = workspaceType === WorkspaceType.BUSINESS;
+    const trialEndsAt = isBusinessSignup
+      ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000)
+      : null;
+
     const { user, workspace } = await this.prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({
         data: {
@@ -161,7 +173,8 @@ export class AuthService {
             create: {
               provider: 'INTERNAL',
               seatsPurchased: entitlements.maxSeats,
-              status: 'ACTIVE',
+              status: isBusinessSignup ? 'TRIALING' : 'ACTIVE',
+              currentPeriodEnd: trialEndsAt,
             },
           },
         },
@@ -221,7 +234,15 @@ export class AuthService {
           actorUserId: createdUser.id,
           action: 'AUTH_REGISTERED',
           resource: 'Workspace',
-          details: { workspaceType, planCode, slug: updatedWorkspace.slug, emailQueued: true },
+          details: {
+            workspaceType,
+            planCode,
+            slug: updatedWorkspace.slug,
+            emailQueued: true,
+            ...(isBusinessSignup
+              ? { trialDays, trialEndsAt: trialEndsAt?.toISOString() }
+              : {}),
+          },
           ipAddress: meta.ipAddress,
         },
         tx,
@@ -242,6 +263,13 @@ export class AuthService {
         type: workspace.type,
         name: workspace.name,
         slug: workspace.slug,
+        logoUrl: workspace.logoUrl ?? null,
+        trial: isBusinessSignup
+          ? computeTrialStatus(
+              { status: 'TRIALING', currentPeriodEnd: trialEndsAt },
+              trialGraceDays,
+            )
+          : computeTrialStatus({ status: 'ACTIVE', currentPeriodEnd: null }, trialGraceDays),
       },
       emailQueued: true,
     };
@@ -494,8 +522,21 @@ export class AuthService {
         id: workspace.id,
         type: workspace.type,
         name: workspace.name,
+        nameAr: workspace.nameAr ?? null,
         slug: workspace.slug,
         planCode: workspace.planCode,
+        logoUrl: workspace.logoUrl ?? null,
+        industry: workspace.industry ?? null,
+        crNumber: workspace.crNumber ?? null,
+        vatNumber: workspace.vatNumber ?? null,
+        contactEmail: workspace.contactEmail ?? null,
+        phone: workspace.phone ?? null,
+        website: workspace.website ?? null,
+        address: workspace.address ?? null,
+        trial: computeTrialStatus(
+          (workspace as any).subscription,
+          this.configService.get<number>('trial.graceDays') ?? 3,
+        ),
       },
       membership: {
         id: membership.id,
@@ -1013,8 +1054,21 @@ export class AuthService {
         id: ctx.workspace.id,
         type: ctx.workspace.type,
         name: ctx.workspace.name,
+        nameAr: ctx.workspace.nameAr ?? null,
         slug: ctx.workspace.slug,
         planCode: ctx.workspace.planCode,
+        logoUrl: ctx.workspace.logoUrl ?? null,
+        industry: ctx.workspace.industry ?? null,
+        crNumber: ctx.workspace.crNumber ?? null,
+        vatNumber: ctx.workspace.vatNumber ?? null,
+        contactEmail: ctx.workspace.contactEmail ?? null,
+        phone: ctx.workspace.phone ?? null,
+        website: ctx.workspace.website ?? null,
+        address: ctx.workspace.address ?? null,
+        trial: computeTrialStatus(
+          (ctx.workspace as any).subscription,
+          this.configService.get<number>('trial.graceDays') ?? 3,
+        ),
       },
       membership: {
         id: ctx.membership.id,

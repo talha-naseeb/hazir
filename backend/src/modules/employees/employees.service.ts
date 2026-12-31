@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { SessionService } from '../auth/session.service';
@@ -14,6 +15,7 @@ import { AuthenticatedUser } from '../../common/decorators/current-user.decorato
 import { OrganizationGuardService } from './organization-guard.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { lockWorkspaceRow } from '../workspaces/seat-consumption';
+import { assertWorkspaceWriteAllowed } from '../workspaces/trial.util';
 import { CreateEmployeeDto, UpdateEmployeeDto, UpdateMyProfileDto } from './dto/employees.dto';
 import {
   AdminEmployeeQueryDto,
@@ -346,6 +348,7 @@ export class EmployeesService {
         message: 'Workspace subscription is not active.',
       });
     }
+    assertWorkspaceWriteAllowed(ws.subscription);
     const seatLimit = ws.subscription?.seatsPurchased;
     if (typeof seatLimit === 'number' && seatLimit > 0) {
       const usedSeats = await db.membership.count({
@@ -388,17 +391,35 @@ export class EmployeesService {
     }
     await this.assertWorkspaceSeatAvailable(actor.workspaceId);
 
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ email: dto.email.toLowerCase() }, { employeeId: dto.employeeId }],
-      },
+    const existingEmail = await this.prisma.user.findFirst({
+      where: { email: dto.email.toLowerCase() },
+      select: { id: true, email: true },
     });
-    if (existing) {
-      throw new ConflictException(
-        existing.email === dto.email.toLowerCase()
-          ? `An employee with email ${dto.email} already exists.`
-          : `Employee ID ${dto.employeeId} is already in use.`,
-      );
+    if (existingEmail) {
+      throw new ConflictException(`An employee with email ${dto.email} already exists.`);
+    }
+
+    // Scope employeeId uniqueness to this workspace so separate client companies
+    // can both use IDs like "EMP-1001" without colliding across tenants.
+    const existingWsEmpId = await this.prisma.membership.findFirst({
+      where: {
+        workspaceId: actor.workspaceId!,
+        employeeId: dto.employeeId,
+      },
+      select: { id: true },
+    });
+    if (existingWsEmpId) {
+      throw new ConflictException(`Employee ID ${dto.employeeId} is already in use in this workspace.`);
+    }
+
+    // Keep global User.employeeId unique internally if another tenant already holds it.
+    let userEmployeeId = dto.employeeId;
+    const globalEmpIdTaken = await this.prisma.user.findFirst({
+      where: { employeeId: dto.employeeId },
+      select: { id: true },
+    });
+    if (globalEmpIdTaken) {
+      userEmployeeId = `${dto.employeeId}-${randomBytes(2).toString('hex').toUpperCase()}`;
     }
 
     if (dto.branchId && actor.workspaceId) {
@@ -453,7 +474,7 @@ export class EmployeesService {
       await this.assertWorkspaceSeatAvailable(actor.workspaceId, tx);
       const created = await tx.user.create({
         data: {
-          employeeId: dto.employeeId,
+          employeeId: userEmployeeId,
           email: dto.email.toLowerCase(),
           passwordHash,
           mustChangePassword: true,

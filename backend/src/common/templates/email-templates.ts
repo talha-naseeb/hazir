@@ -468,3 +468,156 @@ export function buildRegistrationConfirmationEmail(params: {
     }),
   };
 }
+
+/**
+ * Workspace employee invitation email: delivers the employee's work email,
+ * one-time temporary password, and direct onboarding link so they verify the
+ * temporary password and set their own personal password in two steps.
+ */
+export function buildWorkspaceInviteEmail(params: {
+  recipientName?: string;
+  email: string;
+  workspaceName: string;
+  inviterName?: string;
+  roleLabel: string;
+  jobTitle?: string | null;
+  department?: string | null;
+  temporaryPassword?: string | null;
+  inviteUrl: string;
+  expiresInDays?: number;
+}): RenderedEmailTemplate {
+  const days = params.expiresInDays ?? 14;
+  const greetingEn = params.recipientName ? `Hello ${params.recipientName},` : 'Hello,';
+  const greetingAr = params.recipientName ? `مرحباً ${params.recipientName}،` : 'مرحباً،';
+  const inviterPhraseEn = params.inviterName
+    ? `${params.inviterName} has invited you`
+    : 'You have been invited';
+  const inviterPhraseAr = params.inviterName
+    ? `دعاك ${params.inviterName}`
+    : 'تمت دعوتك';
+  const roleDetails = [params.jobTitle, params.department].filter(Boolean).join(' · ');
+  const subject = `You're invited to join ${params.workspaceName} on Hazir`;
+
+  const messageLines = [
+    greetingEn,
+    '',
+    `${inviterPhraseEn} to join ${params.workspaceName} on Hazir as ${params.roleLabel}${roleDetails ? ` (${roleDetails})` : ''}.`,
+    '',
+    `Email: ${params.email}`,
+  ];
+  if (params.temporaryPassword) {
+    messageLines.push(`Temporary Password: ${params.temporaryPassword}`);
+  }
+  messageLines.push(
+    '',
+    `Activate your account and set your new password (valid for ${days} days):`,
+    params.inviteUrl,
+    '',
+    'If you were not expecting this invitation, you can safely ignore this email.',
+  );
+
+  const detailRows = [
+    `<div><strong>Workspace:</strong> ${escapeHtml(params.workspaceName)}</div>`,
+    `<div style="margin-top:6px;"><strong>Email:</strong> ${escapeHtml(params.email)}</div>`,
+    roleDetails
+      ? `<div style="margin-top:6px;"><strong>Position:</strong> ${escapeHtml(roleDetails)}</div>`
+      : '',
+    params.temporaryPassword
+      ? `<div style="margin-top:6px;"><strong>Temporary Password:</strong> ${credentialCode(params.temporaryPassword)}</div>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('');
+
+  const bodyHtmlEn = `
+    <p style="margin:0 0 12px;">${escapeHtml(greetingEn)}</p>
+    <p style="margin:0 0 14px;">${escapeHtml(inviterPhraseEn)} to join <strong>${escapeHtml(params.workspaceName)}</strong> on <strong>Hazir</strong> as <strong>${escapeHtml(params.roleLabel)}</strong>.</p>
+    ${detailPanel(detailRows)}
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">${
+      params.temporaryPassword
+        ? 'Click the button below, enter your temporary password above, and choose your new personal password. This link expires in ' +
+          days +
+          ' days.'
+        : 'Click the button below to accept your invitation and join the workspace. This link expires in ' +
+          days +
+          ' days.'
+    }</p>
+  `;
+
+  const bodyHtmlAr = `
+    <p style="margin:0 0 10px;">${escapeHtml(greetingAr)}</p>
+    <p style="margin:0 0 12px;">${escapeHtml(inviterPhraseAr)} للانضمام إلى <strong>${escapeHtml(params.workspaceName)}</strong> على منصة <strong>حاضر</strong>. اضغط على زر التفعيل أعلاه، وأدخل كلمة المرور المؤقتة لتعيين كلمة مرورك الجديدة. صلاحية الرابط ${days} يوماً.</p>
+  `;
+
+  return {
+    subject,
+    message: messageLines.join('\n'),
+    html: wrapHazirEmail({
+      preheader: `${params.workspaceName} invited you to Hazir. Activate your account and set your password.`,
+      badgeEn: 'Team Invitation',
+      titleEn: `Join ${params.workspaceName} on Hazir`,
+      bodyHtmlEn,
+      ctaLabelEn: params.temporaryPassword ? 'Activate & Set Password' : 'Accept Invitation',
+      ctaUrl: params.inviteUrl,
+      titleAr: `دعوة للانضمام إلى ${params.workspaceName}`,
+      bodyHtmlAr,
+      footerNote: params.workspaceName,
+    }),
+  };
+}
+
+/**
+ * Trial reminder email: sent 3 days and 1 day before a self-signup business
+ * workspace's free trial expires.
+ */
+export function buildTrialReminderEmail(params: {
+  fullName?: string;
+  workspaceName: string;
+  daysRemaining: number;
+  endsAtIso: string;
+  upgradeUrl?: string;
+}): RenderedEmailTemplate {
+  const upgradeUrl = params.upgradeUrl || 'https://app.hazir.online/workspace/login';
+  const greetingEn = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
+  const greetingAr = params.fullName ? `مرحباً ${params.fullName}،` : 'مرحباً،';
+  const dayLabelEn = params.daysRemaining === 1 ? '1 day' : `${params.daysRemaining} days`;
+  const subject = `Hazir — ${dayLabelEn} left in your ${params.workspaceName} free trial`;
+  const endDateShort = params.endsAtIso.slice(0, 10);
+
+  const message =
+    `${greetingEn}\n\n` +
+    `Your free trial for "${params.workspaceName}" on Hazir ends in ${dayLabelEn} (${endDateShort}).\n\n` +
+    `Upgrade or contact Hazir support to keep adding employees, exporting payroll, and uninterrupted team attendance.\n` +
+    `Open Admin Console: ${upgradeUrl}`;
+
+  const bodyHtmlEn = `
+    <p style="margin:0 0 12px;">${escapeHtml(greetingEn)}</p>
+    <p style="margin:0 0 14px;">Your free trial for <strong>${escapeHtml(params.workspaceName)}</strong> ends in <strong>${escapeHtml(dayLabelEn)}</strong> (${escapeHtml(endDateShort)}).</p>
+    ${detailPanel(`
+      <div><strong>Workspace:</strong> ${escapeHtml(params.workspaceName)}</div>
+      <div style="margin-top:6px;"><strong>Trial Ends:</strong> ${escapeHtml(endDateShort)}</div>
+    `)}
+    <p style="margin:0;font-size:13px;color:${PALETTE.muted};">Activate your subscription before the trial ends to avoid interruptions when adding employees or exporting payroll.</p>
+  `;
+
+  const bodyHtmlAr = `
+    <p style="margin:0 0 10px;">${escapeHtml(greetingAr)}</p>
+    <p style="margin:0;">تنتهي الفترة التجريبية المجانية لمساحة عمل <strong>${escapeHtml(params.workspaceName)}</strong> خلال <strong>${params.daysRemaining}</strong> يوم (${escapeHtml(endDateShort)}). يرجى تفعيل الاشتراك للاستمرار بدون انقطاع.</p>
+  `;
+
+  return {
+    subject,
+    message,
+    html: wrapHazirEmail({
+      preheader: `${dayLabelEn} remaining in your ${params.workspaceName} Hazir free trial.`,
+      badgeEn: 'Trial Reminder',
+      titleEn: `${dayLabelEn} Left in Your Free Trial`,
+      bodyHtmlEn,
+      ctaLabelEn: 'Manage Workspace',
+      ctaUrl: upgradeUrl,
+      titleAr: 'تذكير بقرب انتهاء الفترة التجريبية',
+      bodyHtmlAr,
+      footerNote: params.workspaceName,
+    }),
+  };
+}

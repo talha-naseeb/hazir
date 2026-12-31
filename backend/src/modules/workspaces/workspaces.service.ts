@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Membership, Workspace, WorkspaceStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
@@ -6,15 +7,19 @@ import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { WorkspaceEntitlements } from './entitlements';
 import { ListQueryOptions } from '../../common/utils/pagination.util';
 import {
+  CompleteInviteDto,
   ConvertToBusinessDto,
+  CreateDepartmentDto,
   CreateInviteDto,
   CreateWorkspaceDto,
   PlatformCreateWorkspaceDto,
   PlatformUpdateWorkspaceDto,
+  UpdateDepartmentDto,
   UpdateMemberDto,
   UpdateWorkspaceDto,
   UpsertSsoConnectionDto,
   UpsertSsoGroupMappingsDto,
+  VerifyInviteTempPasswordDto,
 } from './dto/workspaces.dto';
 import {
   WorkspaceLifecycleService,
@@ -47,6 +52,7 @@ export class WorkspacesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly queue: OutboxQueueService,
+    @Optional() private readonly config?: ConfigService,
   ) {
     this.members = new WorkspaceMembersService(prisma, audit);
     this.lifecycle = new WorkspaceLifecycleService(
@@ -60,12 +66,15 @@ export class WorkspacesService {
       audit,
       this.members,
       this.lifecycle,
+      queue,
+      config,
     );
     this.sso = new WorkspaceSsoService(prisma, audit, this.members);
     this.platform = new PlatformWorkspacesService(
       prisma,
       audit,
       this.lifecycle,
+      queue,
     );
   }
 
@@ -122,6 +131,31 @@ export class WorkspacesService {
     return this.lifecycle.updateCurrentWorkspace(workspaceId, actorUserId, dto);
   }
 
+  async listDepartments(workspaceId: string, actorUserId: string) {
+    return this.lifecycle.listDepartments(workspaceId, actorUserId);
+  }
+
+  async createDepartment(
+    workspaceId: string,
+    actorUserId: string,
+    dto: CreateDepartmentDto,
+  ) {
+    return this.lifecycle.createDepartment(workspaceId, actorUserId, dto);
+  }
+
+  async updateDepartment(
+    workspaceId: string,
+    departmentId: string,
+    actorUserId: string,
+    dto: UpdateDepartmentDto,
+  ) {
+    return this.lifecycle.updateDepartment(workspaceId, departmentId, actorUserId, dto);
+  }
+
+  async deleteDepartment(workspaceId: string, departmentId: string, actorUserId: string) {
+    return this.lifecycle.deleteDepartment(workspaceId, departmentId, actorUserId);
+  }
+
   // ---- Members (workspace-members.service) ----
 
   async requireMembership(
@@ -171,6 +205,22 @@ export class WorkspacesService {
     return this.invites.revokeInvite(workspaceId, inviteId, actorUserId);
   }
 
+  async resendInvite(workspaceId: string, inviteId: string, actorUserId: string) {
+    return this.invites.resendInvite(workspaceId, inviteId, actorUserId);
+  }
+
+  async previewInvite(rawToken: string) {
+    return this.invites.previewInvite(rawToken);
+  }
+
+  async verifyInviteTempPassword(dto: VerifyInviteTempPasswordDto) {
+    return this.invites.verifyInviteTempPassword(dto);
+  }
+
+  async completeInvite(dto: CompleteInviteDto) {
+    return this.invites.completeInvite(dto);
+  }
+
   async acceptInvite(userId: string, userEmail: string, rawToken: string) {
     return this.invites.acceptInvite(userId, userEmail, rawToken);
   }
@@ -215,5 +265,9 @@ export class WorkspacesService {
       dto,
       actorWorkspaceId,
     );
+  }
+
+  async dispatchTrialReminders() {
+    return this.platform.dispatchTrialReminders();
   }
 }

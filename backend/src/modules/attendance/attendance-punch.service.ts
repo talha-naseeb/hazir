@@ -27,6 +27,7 @@ import {
 } from '../../common/utils/timezone.util';
 import { AttendanceShiftsService } from './attendance-shifts.service';
 import { DeviceAttestationService } from './device-attestation.service';
+import { assertWorkspaceAttendanceAllowed } from '../workspaces/trial.util';
 
 /**
  * Phase E — the punch core, extracted from the former AttendanceService
@@ -249,6 +250,17 @@ export class AttendancePunchService {
     // punched against by callers acting in that same workspace.
     if (branch.workspaceId && branch.workspaceId !== (workspaceId ?? null)) {
       throw new ForbiddenException('Attendance can only be recorded against a branch in your workspace.');
+    }
+
+    // Free-trial enforcement with grace window so field staff are not cut off mid-shift.
+    const effectiveWorkspaceId = workspaceId ?? branch.workspaceId;
+    if (effectiveWorkspaceId && this.prisma.subscription?.findUnique) {
+      const sub = await this.prisma.subscription.findUnique({
+        where: { workspaceId: effectiveWorkspaceId },
+        select: { status: true, currentPeriodEnd: true },
+      });
+      const graceDays = this.configService.get<number>('trial.graceDays') ?? 3;
+      assertWorkspaceAttendanceAllowed(sub, graceDays);
     }
 
     const userTimezone = resolveUserTimezone(user);

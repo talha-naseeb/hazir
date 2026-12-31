@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   MembershipRole,
@@ -11,9 +12,12 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
+import { OutboxQueueService } from '../queue/outbox-queue.service';
+import { buildTrialReminderEmail } from '../../common/templates/email-templates';
 import { getEntitlementsForPlan } from './entitlements';
 import { PlatformUpdateWorkspaceDto } from './dto/workspaces.dto';
 import { WorkspaceLifecycleService } from './workspace-lifecycle.service';
+import { computeTrialStatus } from './trial.util';
 
 /**
  * Phase E — platform-operator tenant administration, extracted from the
@@ -29,6 +33,7 @@ export class PlatformWorkspacesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly lifecycle: WorkspaceLifecycleService,
+    @Optional() private readonly queue?: OutboxQueueService,
   ) {}
 
   async listPlatformWorkspaces(search?: string, status?: WorkspaceStatus) {
@@ -74,6 +79,10 @@ export class PlatformWorkspacesService {
           currency: w.currency,
           planCode: w.planCode,
           status: w.status,
+          logoUrl: w.logoUrl ?? null,
+          subscriptionStatus: w.subscription?.status ?? 'ACTIVE',
+          trialEndsAt: w.subscription?.currentPeriodEnd ?? null,
+          trial: computeTrialStatus(w.subscription),
           createdAt: w.createdAt,
           owner,
           entitlements,
@@ -127,18 +136,45 @@ export class PlatformWorkspacesService {
         dto.seatsPurchased ??
         (dto.planCode !== undefined ? defaultSeats : updated.subscription?.seatsPurchased ?? defaultSeats);
 
-      if (dto.planCode !== undefined || dto.seatsPurchased !== undefined || dto.status !== undefined) {
+      const needsSubUpdate =
+        dto.planCode !== undefined ||
+        dto.seatsPurchased !== undefined ||
+        dto.status !== undefined ||
+        dto.subscriptionStatus !== undefined ||
+        dto.extendTrialDays !== undefined;
+
+      if (needsSubUpdate) {
+        let nextPeriodEnd = updated.subscription?.currentPeriodEnd ?? null;
+        let nextSubStatus =
+          dto.subscriptionStatus ??
+          (dto.status !== undefined
+            ? dto.status
+            : updated.subscription?.status ?? 'ACTIVE');
+
+        if (dto.extendTrialDays !== undefined) {
+          const baseMs = Math.max(
+            Date.now(),
+            nextPeriodEnd ? new Date(nextPeriodEnd).getTime() : 0,
+          );
+          nextPeriodEnd = new Date(baseMs + dto.extendTrialDays * 24 * 60 * 60 * 1000);
+          nextSubStatus = 'TRIALING';
+        } else if (dto.subscriptionStatus === 'ACTIVE') {
+          nextPeriodEnd = null;
+        }
+
         await tx.subscription.upsert({
           where: { workspaceId },
           update: {
             seatsPurchased: targetSeats,
-            ...(dto.status !== undefined ? { status: dto.status } : {}),
+            status: nextSubStatus,
+            currentPeriodEnd: nextPeriodEnd,
           },
           create: {
             workspaceId,
             provider: 'INTERNAL',
             seatsPurchased: targetSeats,
-            status: dto.status ?? WorkspaceStatus.ACTIVE,
+            status: nextSubStatus,
+            currentPeriodEnd: nextPeriodEnd,
           },
         });
       }
@@ -178,6 +214,76 @@ export class PlatformWorkspacesService {
     });
 
     const seats = await this.lifecycle.getSeatSummary(workspaceId);
-    return { ...result, seats };
+    const refreshed = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      include: { subscription: true },
+    });
+    return {
+      ...result,
+      workspace: {
+        ...result.workspace,
+        subscription: refreshed?.subscription ?? result.workspace.subscription,
+        trial: computeTrialStatus(refreshed?.subscription ?? result.workspace.subscription),
+      },
+      seats,
+    };
+  }
+
+  /**
+   * Queues idempotent 3-day and 1-day trial expiry reminder emails to workspace
+   * owners via the outbox queue. Safe to run on a daily cron or manually.
+   */
+  async dispatchTrialReminders(now: Date = new Date()) {
+    if (!this.queue) return { queued: 0 };
+    const trialing = await this.prisma.workspace.findMany({
+      where: {
+        status: WorkspaceStatus.ACTIVE,
+        subscription: {
+          status: 'TRIALING',
+          currentPeriodEnd: { gt: now },
+        },
+      },
+      include: {
+        subscription: true,
+        memberships: {
+          where: { role: MembershipRole.OWNER, status: MembershipStatus.ACTIVE },
+          take: 1,
+          include: { user: { select: { email: true, fullName: true } } },
+        },
+      },
+    });
+
+    let queued = 0;
+    for (const ws of trialing) {
+      const trial = computeTrialStatus(ws.subscription, 0, now);
+      if (trial.daysRemaining !== 3 && trial.daysRemaining !== 1) continue;
+      const owner = ws.memberships[0]?.user;
+      if (!owner?.email || !trial.endsAt) continue;
+
+      const rendered = buildTrialReminderEmail({
+        fullName: owner.fullName,
+        workspaceName: ws.name,
+        daysRemaining: trial.daysRemaining,
+        endsAtIso: trial.endsAt,
+      });
+
+      await this.queue.enqueue({
+        idempotencyKey: `EMAIL:TRIAL_REMINDER:${ws.id}:${trial.daysRemaining}D`,
+        provider: 'EMAIL',
+        eventType: 'TRIAL_EXPIRY_REMINDER_EMAIL',
+        resourceId: ws.id,
+        payloadJson: {
+          to: owner.email,
+          workspaceId: ws.id,
+          daysRemaining: trial.daysRemaining,
+          subject: rendered.subject,
+          message: rendered.message,
+          html: rendered.html,
+        },
+      });
+      queued += 1;
+    }
+
+    return { queued };
   }
 }

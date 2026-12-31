@@ -4,6 +4,7 @@ import { Sidebar, AdminTab } from './components/Sidebar';
 import { Header } from './components/Header';
 import { AdminLoginScreen } from './components/AdminLoginScreen';
 import { ChangePasswordScreen } from './components/ChangePasswordScreen';
+import { InviteAcceptScreen } from './components/InviteAcceptScreen';
 import { StateNotice } from './components/ui/StateNotice';
 import { useToast } from './components/ui/ToastProvider';
 import { RouteErrorBoundary } from './components/ui/RouteErrorBoundary';
@@ -13,7 +14,10 @@ import {
   getStoredAdminSession,
   PASSWORD_CHANGE_REQUIRED_EVENT,
   SESSION_EXPIRED_EVENT,
+  storeAdminSession,
 } from './api/adminSession';
+import { fetchCurrentWorkspace } from './api/workspacesApi';
+import { evaluateCompanyProfileCompletion } from './utils/companyProfile';
 import {
   ApiError,
   decideLeave,
@@ -76,9 +80,13 @@ const PerformanceView = lazy(() =>
 
 export const App: React.FC = () => {
   const toast = useToast();
+  const [inviteToken, setInviteToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('invite')?.trim();
+    return raw ? raw : null;
+  });
   const [currentTab, setCurrentTab] = useState<AdminTab>(() => {
     if (typeof window === 'undefined') return 'overview';
-    if (new URLSearchParams(window.location.search).get('invite')) return 'workspaces';
     return tabFromPath(window.location.pathname);
   });
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -173,6 +181,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (inviteToken) return;
     if (!session) {
       const isLoginRoute =
         window.location.pathname === '/' || window.location.pathname === LOGIN_PATH;
@@ -182,9 +191,8 @@ export const App: React.FC = () => {
       }
       return;
     }
-    // Normalize "/" or "/workspace/login" to "/:slug/dashboard" (or "/:slug/workspaces" when ?invite= is present)
-    const hasInvite = Boolean(new URLSearchParams(window.location.search).get('invite'));
-    const resolved: AdminTab = hasInvite ? 'workspaces' : tabFromPath(window.location.pathname);
+    // Normalize "/" or "/workspace/login" to "/:slug/dashboard"
+    const resolved: AdminTab = tabFromPath(window.location.pathname);
     setCurrentTab(resolved);
     const canonical = pathForTab(resolved, workspaceSlug) + window.location.search;
     if (window.location.pathname + window.location.search !== canonical) {
@@ -195,7 +203,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [session, workspaceSlug]);
+  }, [session, workspaceSlug, inviteToken]);
 
   useEffect(() => {
     const rootEl = document.documentElement;
@@ -621,6 +629,107 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleExitInvite = (goToLogin = false) => {
+    setInviteToken(null);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('invite');
+      const query = params.toString();
+      const targetPath = goToLogin
+        ? LOGIN_PATH
+        : session
+          ? pathForTab('workspaces', workspaceSlug)
+          : LOGIN_PATH;
+      window.history.replaceState({}, '', query ? `${targetPath}?${query}` : targetPath);
+    }
+    if (session && !goToLogin) {
+      setCurrentTab('workspaces');
+    }
+  };
+
+  const handleSignOutAndStayOnInvite = () => {
+    const activeToken = session?.token ?? getStoredAdminSession()?.token;
+    clearAdminSession();
+    void logoutAdminApi(activeToken);
+    resetRouteCache();
+    setLoadError(null);
+    setSessionExpiredNotice(null);
+    setSession(null);
+    setEmployees(null);
+    setBranches(null);
+    setLeaves(null);
+    setAttendance(null);
+    setPayroll(null);
+    setSelectedPunch(null);
+  };
+
+  // Hydrate full company profile fields once per workspace session so the
+  // persistent completion banner reflects live server values even if the user
+  // signed in before profile fields were added to the session object.
+  const syncedWorkspaceProfileRef = useRef<string | null>(null);
+  useEffect(() => {
+    const wsId = session?.workspace?.id;
+    if (
+      !wsId ||
+      session?.user.isPlatformAdmin === true ||
+      session?.workspace?.type !== 'BUSINESS'
+    ) {
+      return;
+    }
+    if (syncedWorkspaceProfileRef.current === wsId) return;
+    syncedWorkspaceProfileRef.current = wsId;
+    let active = true;
+    Promise.resolve()
+      .then(() => fetchCurrentWorkspace())
+      .then((cur) => {
+        if (!active || !cur?.workspace) return;
+        setSession((prev) => {
+          if (!prev || prev.workspace?.id !== cur.workspace.id) return prev;
+          const merged: UserSession = {
+            ...prev,
+            workspace: {
+              ...prev.workspace,
+              name: cur.workspace.name,
+              nameAr: cur.workspace.nameAr ?? null,
+              logoUrl: cur.workspace.logoUrl ?? null,
+              industry: cur.workspace.industry ?? null,
+              crNumber: cur.workspace.crNumber ?? null,
+              vatNumber: cur.workspace.vatNumber ?? null,
+              contactEmail: cur.workspace.contactEmail ?? null,
+              phone: cur.workspace.phone ?? null,
+              website: cur.workspace.website ?? null,
+              address: cur.workspace.address ?? null,
+              trial: cur.workspace.trial ?? prev.workspace.trial,
+            },
+          };
+          storeAdminSession(merged);
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.workspace?.id, session?.workspace?.type, session?.user.isPlatformAdmin]);
+
+  // Dedicated public onboarding route whenever ?invite=<token> is present.
+  // Renders cleanly for unauthenticated employees without exposing Admin Login
+  // or "Create a workspace", and warns logged-in admins if the invite is for someone else.
+  if (inviteToken) {
+    return (
+      <InviteAcceptScreen
+        token={inviteToken}
+        currentSession={session}
+        onExitInvite={handleExitInvite}
+        onSignOutAndStay={handleSignOutAndStayOnInvite}
+        isDark={isDark}
+        onToggleTheme={handleToggleTheme}
+        isArabic={isArabic}
+        onToggleLanguage={() => setIsArabic((a) => !a)}
+      />
+    );
+  }
+
   if (!session) {
     return (
       <AdminLoginScreen
@@ -660,6 +769,11 @@ export const App: React.FC = () => {
   }
 
   const isPlatformAdmin = session.user.isPlatformAdmin === true;
+  const profileCompletion = evaluateCompanyProfileCompletion(session.workspace);
+  const showProfileCompletionBanner =
+    !isPlatformAdmin &&
+    session.workspace?.type === 'BUSINESS' &&
+    !profileCompletion.isComplete;
 
   const pendingLeavesCount = leaves
     ? leaves.filter(
@@ -766,6 +880,56 @@ export const App: React.FC = () => {
           onLogout={handleLogout}
           pendingLeavesCount={pendingLeavesCount}
         />
+
+        {session.workspace?.trial &&
+          (session.workspace.trial.isTrial || session.workspace.trial.isExpired) && (
+            <div
+              role="status"
+              className={
+                session.workspace.trial.isExpired
+                  ? 'border-b border-rose-300/70 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10 px-4 sm:px-6 py-2.5 text-xs text-rose-900 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2'
+                  : 'border-b border-amber-300/70 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-4 sm:px-6 py-2.5 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2'
+              }
+            >
+              <span className="font-medium">
+                {session.workspace.trial.isExpired
+                  ? isArabic
+                    ? 'انتهت الفترة التجريبية المجانية — الحساب في وضع القراءة فقط. تواصل مع دعم حاضر لتفعيل الاشتراك.'
+                    : 'Your free trial has expired — workspace is in read-only mode. Contact Hazir support to activate your plan.'
+                  : isArabic
+                    ? `الفترة التجريبية المجانية · متبقي ${session.workspace.trial.daysRemaining ?? 0} يوم`
+                    : `Free Trial · ${session.workspace.trial.daysRemaining ?? 0} ${
+                        session.workspace.trial.daysRemaining === 1 ? 'day' : 'days'
+                      } remaining`}
+              </span>
+              {session.workspace.trial.endsAt && (
+                <span className="text-[11px] opacity-80 tabular-nums">
+                  {isArabic ? 'تنتهي في: ' : 'Ends: '}
+                  {session.workspace.trial.endsAt.slice(0, 10)}
+                </span>
+              )}
+            </div>
+          )}
+
+        {showProfileCompletionBanner && (
+          <div
+            role="status"
+            className="border-b border-sky-300/60 bg-sky-50/90 dark:border-sky-500/25 dark:bg-sky-500/10 px-4 sm:px-6 py-2 text-xs text-sky-950 dark:text-sky-100 flex items-center justify-between gap-3"
+          >
+            <span className="font-medium">
+              {isArabic ? 'أكمل ملف شركتك' : 'Complete your company profile'}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigateTab('workspaces')}
+              className="shrink-0"
+            >
+              {isArabic ? 'إكمال الملف' : 'Complete Profile'}
+            </Button>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
           {loadError && (

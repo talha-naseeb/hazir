@@ -123,7 +123,18 @@ describe('configuration', () => {
       apiKey: 're_test_placeholder',
       from: 'hr@shiftly.test',
       resetBaseUrl: 'https://app.hazir.online/workspace/login',
+      inviteBaseUrl: 'http://localhost:3001',
     });
+  });
+
+  it('defaults self-signup free trial to 15 days and 3 grace days, overridable by env', () => {
+    delete process.env.TRIAL_DAYS;
+    delete process.env.TRIAL_GRACE_DAYS;
+    expect(configuration().trial).toEqual({ days: 15, graceDays: 3 });
+
+    process.env.TRIAL_DAYS = '30';
+    process.env.TRIAL_GRACE_DAYS = '5';
+    expect(configuration().trial).toEqual({ days: 30, graceDays: 5 });
   });
 
   it('enables Microsoft Entra SSO only for an explicit true flag', () => {

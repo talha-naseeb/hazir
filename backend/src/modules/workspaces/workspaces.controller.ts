@@ -17,19 +17,25 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { parseListQueryOptions } from '../../common/utils/pagination.util';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
 import { AuthService } from '../auth/auth.service';
 import { WorkspacesService } from './workspaces.service';
 import {
   AcceptInviteDto,
+  CompleteInviteDto,
   ConvertToBusinessDto,
+  CreateDepartmentDto,
   CreateInviteDto,
   CreateWorkspaceDto,
+  UpdateDepartmentDto,
   UpdateMemberDto,
   UpdateWorkspaceDto,
+  UpdateWorkspaceLogoDto,
   UpsertSsoConnectionDto,
   UpsertSsoGroupMappingsDto,
+  VerifyInviteTempPasswordDto,
 } from './dto/workspaces.dto';
 
 @ApiTags('Workspaces & Multi-Tenancy')
@@ -100,12 +106,66 @@ export class WorkspacesController {
   }
 
   @Patch('current')
-  @ApiOperation({ summary: 'Update active workspace settings, approval policy, or plan' })
+  @ApiOperation({ summary: 'Update active workspace settings, approval policy, logo, or plan' })
   updateCurrent(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateWorkspaceDto) {
     return this.workspacesService.updateCurrentWorkspace(
       this.requireActiveWorkspaceId(user),
       user.id,
       dto,
+    );
+  }
+
+  @Patch('current/logo')
+  @ApiOperation({ summary: 'Upload or remove the company logo for the active workspace' })
+  updateCurrentLogo(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateWorkspaceLogoDto) {
+    return this.workspacesService.updateCurrentWorkspace(
+      this.requireActiveWorkspaceId(user),
+      user.id,
+      { logoUrl: dto.logoUrl },
+    );
+  }
+
+  @Get('current/departments')
+  @ApiOperation({ summary: 'List active departments in the current workspace with member counts' })
+  listDepartments(@CurrentUser() user: AuthenticatedUser) {
+    return this.workspacesService.listDepartments(this.requireActiveWorkspaceId(user), user.id);
+  }
+
+  @Post('current/departments')
+  @ApiOperation({ summary: 'Create a new department in the active workspace (Owner / HR Admin)' })
+  createDepartment(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateDepartmentDto) {
+    return this.workspacesService.createDepartment(
+      this.requireActiveWorkspaceId(user),
+      user.id,
+      dto,
+    );
+  }
+
+  @Patch('current/departments/:departmentId')
+  @ApiOperation({ summary: 'Update a department name, Arabic name, or code' })
+  updateDepartment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('departmentId') departmentId: string,
+    @Body() dto: UpdateDepartmentDto,
+  ) {
+    return this.workspacesService.updateDepartment(
+      this.requireActiveWorkspaceId(user),
+      departmentId,
+      user.id,
+      dto,
+    );
+  }
+
+  @Delete('current/departments/:departmentId')
+  @ApiOperation({ summary: 'Archive/remove a department from the active workspace' })
+  deleteDepartment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('departmentId') departmentId: string,
+  ) {
+    return this.workspacesService.deleteDepartment(
+      this.requireActiveWorkspaceId(user),
+      departmentId,
+      user.id,
     );
   }
 
@@ -164,8 +224,48 @@ export class WorkspacesController {
     );
   }
 
+  @Post('current/invites/:inviteId/resend')
+  @ApiOperation({
+    summary:
+      'Rotate token & temporary password and re-send a pending or expired invitation email (blocked for active members)',
+  })
+  resendInvite(@CurrentUser() user: AuthenticatedUser, @Param('inviteId') inviteId: string) {
+    return this.workspacesService.resendInvite(
+      this.requireActiveWorkspaceId(user),
+      inviteId,
+      user.id,
+    );
+  }
+
+  @Public()
+  @Get('invites/preview/:token')
+  @ApiOperation({ summary: 'Publicly preview an invitation token for employee onboarding' })
+  previewInvite(@Param('token') token: string) {
+    return this.workspacesService.previewInvite(token);
+  }
+
+  @Public()
+  @Post('invites/verify-temp-password')
+  @ApiOperation({
+    summary:
+      'Public step 1 of employee activation: verify the temporary password sent in the invite email',
+  })
+  verifyInviteTempPassword(@Body() dto: VerifyInviteTempPasswordDto) {
+    return this.workspacesService.verifyInviteTempPassword(dto);
+  }
+
+  @Public()
+  @Post('invites/complete')
+  @ApiOperation({
+    summary:
+      'Public step 2 of employee activation: save new password and create User + Membership in one transaction',
+  })
+  completeInvite(@Body() dto: CompleteInviteDto) {
+    return this.workspacesService.completeInvite(dto);
+  }
+
   @Post('invites/accept')
-  @ApiOperation({ summary: 'Accept a workspace invitation using its token' })
+  @ApiOperation({ summary: 'Accept a workspace invitation using its token (authenticated user)' })
   acceptInvite(@CurrentUser() user: AuthenticatedUser, @Body() dto: AcceptInviteDto) {
     return this.workspacesService.acceptInvite(user.id, user.email, dto.token);
   }

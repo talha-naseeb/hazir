@@ -6,24 +6,34 @@ import {
   RefreshCw,
   Users,
 } from 'lucide-react';
-import { AdminWorkspaceSummary, UserSession } from '../api/adminSession';
-import { ApiError } from '../api/client';
 import {
-  acceptWorkspaceInvite,
+  AdminWorkspaceSummary,
+  storeAdminSession,
+  UserSession,
+} from '../api/adminSession';
+import { ApiError, fetchAdminBranches } from '../api/client';
+import type { AdminBranch } from '../data/mockAdminData';
+import {
   convertPersonalWorkspaceToBusiness,
   createWorkspace,
+  createWorkspaceDepartment,
   createWorkspaceInvite,
+  deleteWorkspaceDepartment,
   fetchCurrentWorkspace,
   fetchMyWorkspaces,
+  fetchWorkspaceDepartments,
   fetchWorkspaceInvites,
   fetchWorkspaceMembers,
   fetchWorkspaceSso,
+  resendWorkspaceInvite,
   revokeWorkspaceInvite,
   switchAdminWorkspace,
   updateCurrentWorkspace,
+  updateCurrentWorkspaceLogo,
   updateWorkspaceMember,
   upsertWorkspaceSso,
   upsertWorkspaceSsoGroupMappings,
+  WorkspaceDepartmentRecord,
   WorkspaceInviteRecord,
   WorkspaceListItem,
   WorkspaceMemberRecord,
@@ -39,8 +49,9 @@ import { Button } from './ui/Button';
 import { PageHeader } from './ui/PageHeader';
 import { StateNotice } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
+import { evaluateCompanyProfileCompletion } from '../utils/companyProfile';
 import { formatEnumLabel } from '../utils/format';
-import { WorkspaceInvitesPanel } from './workspaces/WorkspaceInvitesPanel';
+import { IssuedInviteInfo, WorkspaceInvitesPanel } from './workspaces/WorkspaceInvitesPanel';
 import { MemberDraftMap, WorkspaceMembersPanel } from './workspaces/WorkspaceMembersPanel';
 import { OverviewPartition, WorkspaceOverviewPanel } from './workspaces/WorkspaceOverviewPanel';
 import { SsoGroupRow, WorkspaceSsoPanel } from './workspaces/WorkspaceSsoPanel';
@@ -110,6 +121,8 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   const [current, setCurrent] = useState<WorkspaceListItem | null>(null);
   const [members, setMembers] = useState<WorkspaceMemberRecord[]>([]);
   const [invites, setInvites] = useState<WorkspaceInviteRecord[]>([]);
+  const [branches, setBranches] = useState<AdminBranch[]>([]);
+  const [departments, setDepartments] = useState<WorkspaceDepartmentRecord[]>([]);
   const [ssoConfig, setSsoConfig] = useState<WorkspaceSsoConfigResponse | null>(null);
 
   // Settings form
@@ -118,6 +131,13 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   const [wsCountry, setWsCountry] = useState('SA');
   const [wsTimezone, setWsTimezone] = useState('Asia/Riyadh');
   const [wsCurrency, setWsCurrency] = useState('SAR');
+  const [wsIndustry, setWsIndustry] = useState('');
+  const [wsCrNumber, setWsCrNumber] = useState('');
+  const [wsVatNumber, setWsVatNumber] = useState('');
+  const [wsContactEmail, setWsContactEmail] = useState('');
+  const [wsPhone, setWsPhone] = useState('');
+  const [wsWebsite, setWsWebsite] = useState('');
+  const [wsAddress, setWsAddress] = useState('');
   const [wsPolicy, setWsPolicy] =
     useState<NonNullable<AdminWorkspaceSummary['leaveApprovalPolicy']>>('MANAGER_THEN_HR');
   const [wsPlan, setWsPlan] = useState<AdminWorkspaceSummary['planCode']>('ENTERPRISE');
@@ -129,12 +149,18 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   const [newWsPlan, setNewWsPlan] = useState<AdminWorkspaceSummary['planCode']>('BUSINESS_STARTER');
 
   // Invite form
+  const [inviteFirstName, setInviteFirstName] = useState('');
+  const [inviteLastName, setInviteLastName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
+  const [invitePhone, setInvitePhone] = useState('');
+  const [inviteEmployeeId, setInviteEmployeeId] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceMemberRole>('EMPLOYEE');
   const [inviteTitle, setInviteTitle] = useState('');
   const [inviteDept, setInviteDept] = useState('');
-  const [issuedToken, setIssuedToken] = useState<string | null>(null);
-  const [acceptTokenInput, setAcceptTokenInput] = useState('');
+  const [inviteBranchId, setInviteBranchId] = useState('');
+  const [inviteManagerId, setInviteManagerId] = useState('');
+  const [inviteSendEmail, setInviteSendEmail] = useState(true);
+  const [issuedInvite, setIssuedInvite] = useState<IssuedInviteInfo | null>(null);
 
   // Member edits map
   const [memberDrafts, setMemberDrafts] = useState<MemberDraftMap>({});
@@ -183,11 +209,18 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
 
   const resetTenantDrafts = useCallback(() => {
     resetSsoForm();
-    setIssuedToken(null);
+    setIssuedInvite(null);
+    setInviteFirstName('');
+    setInviteLastName('');
     setInviteEmail('');
+    setInvitePhone('');
+    setInviteEmployeeId('');
     setInviteTitle('');
     setInviteDept('');
+    setInviteBranchId('');
+    setInviteManagerId('');
     setInviteRole('EMPLOYEE');
+    setInviteSendEmail(true);
   }, [resetSsoForm]);
 
   const resetWorkspaceViewState = useCallback(() => {
@@ -201,6 +234,14 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
     setWsCountry('SA');
     setWsTimezone('Asia/Riyadh');
     setWsCurrency('SAR');
+    setWsIndustry('');
+    setWsCrNumber('');
+    setWsVatNumber('');
+    setWsContactEmail('');
+    setWsPhone('');
+    setWsWebsite('');
+    setWsAddress('');
+    setDepartments([]);
     setWsPolicy('MANAGER_THEN_HR');
     setWsPlan('ENTERPRISE');
     setWsSeats('250');
@@ -228,6 +269,13 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       setWsCountry(cur.workspace.country || 'SA');
       setWsTimezone(cur.workspace.timezone || 'Asia/Riyadh');
       setWsCurrency(cur.workspace.currency || 'SAR');
+      setWsIndustry(cur.workspace.industry || '');
+      setWsCrNumber(cur.workspace.crNumber || '');
+      setWsVatNumber(cur.workspace.vatNumber || '');
+      setWsContactEmail(cur.workspace.contactEmail || '');
+      setWsPhone(cur.workspace.phone || '');
+      setWsWebsite(cur.workspace.website || '');
+      setWsAddress(cur.workspace.address || '');
       setWsPolicy(cur.workspace.leaveApprovalPolicy || 'MANAGER_THEN_HR');
       setWsPlan(cur.workspace.planCode);
       setWsSeats(String(cur.seats?.seatsPurchased ?? cur.entitlements.maxSeats));
@@ -235,6 +283,11 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       const memList = await fetchWorkspaceMembers();
       if (loadSeqRef.current !== seq) return;
       setMembers(memList);
+      const deptList = await Promise.resolve()
+        .then(() => fetchWorkspaceDepartments())
+        .catch(() => [] as WorkspaceDepartmentRecord[]);
+      if (loadSeqRef.current !== seq) return;
+      setDepartments(Array.isArray(deptList) ? deptList : []);
       const drafts: MemberDraftMap = {};
       for (const m of memList) {
         drafts[m.id] = {
@@ -246,12 +299,14 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       setMemberDrafts(drafts);
 
       if (cur.membership.role === 'OWNER' || cur.membership.role === 'HR_ADMIN') {
-        const [invList, ssoRes] = await Promise.all([
+        const [invList, branchList, ssoRes] = await Promise.all([
           fetchWorkspaceInvites().catch(() => [] as WorkspaceInviteRecord[]),
+          fetchAdminBranches().catch(() => [] as AdminBranch[]),
           isPlatformAdmin ? fetchWorkspaceSso().catch(() => null) : Promise.resolve(null),
         ]);
         if (loadSeqRef.current !== seq) return;
         setInvites(invList);
+        setBranches(branchList);
         setSsoConfig(ssoRes);
         if (ssoRes) {
           setSsoProvider(ssoRes.connection.provider);
@@ -301,15 +356,6 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       setSubTab((prev) => (prev === 'sso' ? 'overview' : prev));
     }
   }, [isPlatformAdmin]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const inviteParam = new URLSearchParams(window.location.search).get('invite');
-    if (inviteParam) {
-      setSubTab('invites');
-      setAcceptTokenInput(inviteParam);
-    }
-  }, []);
 
   const handleSwitch = async (workspaceId: string) => {
     if (busyRef.current) return;
@@ -388,6 +434,46 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
     }
   };
 
+  const handleUpdateLogo = async (logoUrl: string | null) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await updateCurrentWorkspaceLogo(logoUrl);
+      if (activeSession.workspace) {
+        const nextSession: UserSession = {
+          ...activeSession,
+          workspace: {
+            ...activeSession.workspace,
+            logoUrl,
+          },
+        };
+        storeAdminSession(nextSession);
+        onSessionChanged(nextSession);
+        setSwitchedSession(nextSession);
+      }
+      notifyAction({
+        type: 'ok',
+        text: logoUrl
+          ? isArabic
+            ? 'تم تحديث شعار الشركة.'
+            : 'Company logo updated.'
+          : isArabic
+            ? 'تمت إزالة شعار الشركة.'
+            : 'Company logo removed.',
+      });
+      await loadAll();
+    } catch (error) {
+      notifyAction({
+        type: 'err',
+        text: error instanceof ApiError ? error.message : 'Unable to update company logo.',
+      });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busyRef.current) return;
@@ -400,20 +486,113 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         country: wsCountry.trim(),
         timezone: wsTimezone.trim(),
         currency: wsCurrency.trim(),
+        industry: wsIndustry.trim(),
+        crNumber: wsCrNumber.trim(),
+        vatNumber: wsVatNumber.trim(),
+        contactEmail: wsContactEmail.trim(),
+        phone: wsPhone.trim(),
+        website: wsWebsite.trim(),
+        address: wsAddress.trim(),
         leaveApprovalPolicy: wsPolicy,
         ...(isPlatformAdmin && isOwner
           ? { planCode: wsPlan, seatsPurchased: Number(wsSeats) || undefined }
           : {}),
       });
+      const wasComplete = evaluateCompanyProfileCompletion(activeSession.workspace).isComplete;
+      const nextWorkspace = activeSession.workspace
+        ? {
+            ...activeSession.workspace,
+            name: wsName.trim(),
+            nameAr: wsNameAr.trim() || null,
+            country: wsCountry.trim(),
+            timezone: wsTimezone.trim(),
+            currency: wsCurrency.trim(),
+            industry: wsIndustry.trim() || null,
+            crNumber: wsCrNumber.trim() || null,
+            vatNumber: wsVatNumber.trim() || null,
+            contactEmail: wsContactEmail.trim() || null,
+            phone: wsPhone.trim() || null,
+            website: wsWebsite.trim() || null,
+            address: wsAddress.trim() || null,
+            leaveApprovalPolicy: wsPolicy,
+          }
+        : undefined;
+      if (nextWorkspace) {
+        const nextSession: UserSession = {
+          ...activeSession,
+          workspace: nextWorkspace,
+        };
+        storeAdminSession(nextSession);
+        onSessionChanged(nextSession);
+        setSwitchedSession(nextSession);
+      }
+      const nowComplete = evaluateCompanyProfileCompletion(nextWorkspace).isComplete;
       notifyAction({
         type: 'ok',
-        text: isArabic ? 'تم حفظ إعدادات مساحة العمل.' : 'Workspace settings updated.',
+        text:
+          !wasComplete && nowComplete
+            ? isArabic
+              ? 'تم إكمال ملف شركتك بنجاح.'
+              : 'Your profile has been completed.'
+            : isArabic
+              ? 'تم حفظ إعدادات مساحة العمل.'
+              : 'Workspace settings updated.',
       });
       await loadAll();
     } catch (error) {
       notifyAction({
         type: 'err',
         text: error instanceof ApiError ? error.message : 'Unable to save workspace settings.',
+      });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleCreateDepartment = async (payload: {
+    name: string;
+    nameAr?: string;
+    code?: string;
+  }) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const created = await createWorkspaceDepartment(payload);
+      notifyAction({
+        type: 'ok',
+        text: isArabic
+          ? `تم إنشاء قسم "${created.name}".`
+          : `Department "${created.name}" created.`,
+      });
+      await loadAll();
+    } catch (error) {
+      notifyAction({
+        type: 'err',
+        text: error instanceof ApiError ? error.message : 'Unable to create department.',
+      });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteDepartment = async (departmentId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await deleteWorkspaceDepartment(departmentId);
+      notifyAction({
+        type: 'ok',
+        text: isArabic ? 'تمت إزالة القسم.' : 'Department removed.',
+      });
+      await loadAll();
+    } catch (error) {
+      notifyAction({
+        type: 'err',
+        text: error instanceof ApiError ? error.message : 'Unable to remove department.',
       });
     } finally {
       busyRef.current = false;
@@ -479,29 +658,96 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
-    setIssuedToken(null);
+    setIssuedInvite(null);
     try {
+      const matchedDept = departments.find(
+        (d) => d.name.toLowerCase() === inviteDept.trim().toLowerCase(),
+      );
       const res = await createWorkspaceInvite({
+        firstName: inviteFirstName.trim() || undefined,
+        lastName: inviteLastName.trim() || undefined,
         email: inviteEmail.trim(),
+        phone: invitePhone.trim() || undefined,
+        employeeId: inviteEmployeeId.trim() || undefined,
         role: inviteRole,
         jobTitle: inviteTitle.trim() || undefined,
         department: inviteDept.trim() || undefined,
+        departmentId: matchedDept?.id,
+        branchId: inviteBranchId || undefined,
+        reportsToMembershipId: inviteManagerId || undefined,
+        sendEmail: inviteSendEmail,
       });
-      setIssuedToken(res.inviteToken);
+      setIssuedInvite({
+        inviteId: res.invite.id,
+        email: res.invite.email,
+        token: res.inviteToken,
+        emailQueued: Boolean(res.emailQueued),
+        temporaryPassword: res.temporaryPassword,
+      });
+      setInviteFirstName('');
+      setInviteLastName('');
       setInviteEmail('');
+      setInvitePhone('');
+      setInviteEmployeeId('');
       setInviteTitle('');
       setInviteDept('');
+      setInviteBranchId('');
+      setInviteManagerId('');
       notifyAction({
         type: 'ok',
-        text: isArabic
-          ? `تم إنشاء دعوة لـ ${res.invite.email}.`
-          : `Invitation created for ${res.invite.email}.`,
+        text: res.emailQueued
+          ? isArabic
+            ? `تم إرسال بريد الدعوة إلى ${res.invite.email}.`
+            : `Invitation email sent to ${res.invite.email}.`
+          : isArabic
+            ? `تم إنشاء دعوة لـ ${res.invite.email}.`
+            : `Invitation created for ${res.invite.email}.`,
       });
       await loadAll();
     } catch (error) {
+      const msg = error instanceof ApiError ? error.message : 'Failed to send invitation.';
+      const alreadyExists =
+        msg.toLowerCase().includes('already exists') ||
+        msg.toLowerCase().includes('already a member');
       notifyAction({
         type: 'err',
-        text: error instanceof ApiError ? error.message : 'Failed to send invitation.',
+        text: alreadyExists
+          ? isArabic
+            ? 'هذا المستخدم موجود بالفعل في نظامك. لم يتم إرسال بريد تفعيل جديد.'
+            : 'This user already exists in your system. No duplicate activation email was sent.'
+          : msg,
+      });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const handleResendInvite = async (inviteId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const res = await resendWorkspaceInvite(inviteId);
+      setIssuedInvite({
+        inviteId: res.invite.id,
+        email: res.invite.email,
+        token: res.inviteToken,
+        emailQueued: Boolean(res.emailQueued),
+        temporaryPassword: res.temporaryPassword,
+      });
+      notifyAction({
+        type: 'ok',
+        text: isArabic
+          ? `تم إعادة إرسال الدعوة إلى ${res.invite.email}.`
+          : `Fresh invitation email sent to ${res.invite.email}.`,
+      });
+      await loadAll();
+    } catch (error) {
+      const msg = error instanceof ApiError ? error.message : 'Failed to resend invitation.';
+      notifyAction({
+        type: 'err',
+        text: msg,
       });
     } finally {
       busyRef.current = false;
@@ -524,35 +770,6 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
       notifyAction({
         type: 'err',
         text: error instanceof ApiError ? error.message : 'Failed to revoke invitation.',
-      });
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const handleAcceptInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const rawInput = acceptTokenInput.trim();
-      const match = rawInput.match(/[?&]invite=([^&]+)/);
-      const tokenToAccept = match ? decodeURIComponent(match[1]) : rawInput;
-      const res = await acceptWorkspaceInvite(tokenToAccept);
-      setAcceptTokenInput('');
-      notifyAction({
-        type: 'ok',
-        text: isArabic
-          ? `تم قبول الدعوة إلى ${res.workspace?.name ?? ''}.`
-          : `Joined ${res.workspace?.name ?? 'workspace'}. You can switch into it above.`,
-      });
-      await loadAll();
-    } catch (error) {
-      notifyAction({
-        type: 'err',
-        text: error instanceof ApiError ? error.message : 'Unable to accept invitation.',
       });
     } finally {
       busyRef.current = false;
@@ -607,7 +824,10 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
     ? seatUsagePercent(current.seats.usedSeats, current.seats.seatsPurchased)
     : null;
   const pendingInvitesCount = invites.filter(
-    (invite) => !invite.acceptedAt && !invite.revokedAt,
+    (invite) =>
+      !invite.acceptedAt &&
+      !invite.revokedAt &&
+      new Date(invite.expiresAt).getTime() > Date.now(),
   ).length;
 
   return (
@@ -666,11 +886,19 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           className="pointer-events-none absolute -end-16 -top-24 h-56 w-56 rounded-full bg-sky-400/20 blur-3xl"
         />
         <div className="relative flex flex-wrap items-center gap-4 sm:gap-5">
-          <Avatar
-            name={activeWorkspaceName}
-            size="lg"
-            className="h-16 w-16 rounded-2xl bg-white/10 text-xl text-white ring-2 ring-white/30 dark:text-white"
-          />
+          {headerWorkspace?.logoUrl ? (
+            <img
+              src={headerWorkspace.logoUrl}
+              alt={activeWorkspaceName}
+              className="h-16 w-16 rounded-2xl object-cover bg-white/10 ring-2 ring-white/30"
+            />
+          ) : (
+            <Avatar
+              name={activeWorkspaceName}
+              size="lg"
+              className="h-16 w-16 rounded-2xl bg-white/10 text-xl text-white ring-2 ring-white/30 dark:text-white"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl font-bold sm:text-2xl">
               {headerWorkspace?.name ?? activeWorkspaceName}
@@ -816,6 +1044,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           onSwitch={handleSwitch}
           onConvertBusiness={handleConvertBusiness}
           onSaveSettings={handleSaveSettings}
+          onUpdateLogo={handleUpdateLogo}
           onCreateWorkspace={handleCreateWorkspace}
           wsName={wsName}
           setWsName={setWsName}
@@ -827,6 +1056,23 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           setWsTimezone={setWsTimezone}
           wsCurrency={wsCurrency}
           setWsCurrency={setWsCurrency}
+          wsIndustry={wsIndustry}
+          setWsIndustry={setWsIndustry}
+          wsCrNumber={wsCrNumber}
+          setWsCrNumber={setWsCrNumber}
+          wsVatNumber={wsVatNumber}
+          setWsVatNumber={setWsVatNumber}
+          wsContactEmail={wsContactEmail}
+          setWsContactEmail={setWsContactEmail}
+          wsPhone={wsPhone}
+          setWsPhone={setWsPhone}
+          wsWebsite={wsWebsite}
+          setWsWebsite={setWsWebsite}
+          wsAddress={wsAddress}
+          setWsAddress={setWsAddress}
+          departments={departments}
+          onCreateDepartment={handleCreateDepartment}
+          onDeleteDepartment={handleDeleteDepartment}
           wsPolicy={wsPolicy}
           setWsPolicy={setWsPolicy}
           wsPlan={wsPlan}
@@ -864,20 +1110,35 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           isArabic={isArabic}
           isOwner={isOwner}
           busy={busy}
+          inviteFirstName={inviteFirstName}
+          setInviteFirstName={setInviteFirstName}
+          inviteLastName={inviteLastName}
+          setInviteLastName={setInviteLastName}
           inviteEmail={inviteEmail}
           setInviteEmail={setInviteEmail}
+          invitePhone={invitePhone}
+          setInvitePhone={setInvitePhone}
+          inviteEmployeeId={inviteEmployeeId}
+          setInviteEmployeeId={setInviteEmployeeId}
           inviteRole={inviteRole}
           setInviteRole={setInviteRole}
           inviteTitle={inviteTitle}
           setInviteTitle={setInviteTitle}
           inviteDept={inviteDept}
           setInviteDept={setInviteDept}
-          issuedToken={issuedToken}
-          acceptTokenInput={acceptTokenInput}
-          setAcceptTokenInput={setAcceptTokenInput}
+          inviteBranchId={inviteBranchId}
+          setInviteBranchId={setInviteBranchId}
+          inviteManagerId={inviteManagerId}
+          setInviteManagerId={setInviteManagerId}
+          inviteSendEmail={inviteSendEmail}
+          setInviteSendEmail={setInviteSendEmail}
+          branches={branches}
+          departments={departments}
+          members={members}
+          issuedInvite={issuedInvite}
           invites={invites}
           onSendInvite={handleSendInvite}
-          onAcceptInvite={handleAcceptInvite}
+          onResendInvite={handleResendInvite}
           onRevokeInvite={handleRevokeInvite}
         />
         </PillTabPanel>

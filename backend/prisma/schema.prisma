@@ -281,6 +281,7 @@ model Branch {
   users      User[]
   attendance AttendanceRecord[]
   performanceGoals PerformanceGoal[]
+  invites    Invite[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1187,6 +1188,13 @@ model Workspace {
   timezone            String              @default("Asia/Riyadh")
   currency            String              @default("SAR")
   logoUrl             String?
+  industry            String?
+  crNumber            String?
+  vatNumber           String?
+  contactEmail        String?
+  phone               String?
+  website             String?
+  address             String?
   planCode            WorkspacePlanCode   @default(BUSINESS_GROWTH)
   status              WorkspaceStatus     @default(ACTIVE)
   leaveApprovalPolicy LeaveApprovalPolicy @default(MANAGER_THEN_HR)
@@ -1198,6 +1206,7 @@ model Workspace {
   invites             Invite[]
   subscription        Subscription?
   branches            Branch[]
+  departments         Department[]
   attendanceRecords   AttendanceRecord[]
   deviceRegistrations DeviceRegistration[]
   attendanceDays      AttendanceDay[]
@@ -1241,6 +1250,8 @@ model Membership {
   titleAr             String?
   department          String?
   departmentAr        String?
+  departmentId        String?
+  departmentRef       Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   branchId            String?
   basicSalarySar      Float   @default(10000.0)
   housingAllowanceSar Float   @default(2500.0)
@@ -1320,11 +1331,21 @@ model Invite {
   workspaceId           String
   workspace             Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   email                 String
+  firstName             String?
+  lastName              String?
+  phone                 String?
+  employeeId            String?
+  branchId              String?
+  branch                Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
   role                  MembershipRole @default(EMPLOYEE)
   jobTitle              String?
   department            String?
+  departmentId          String?
+  departmentRef         Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   reportsToMembershipId String?
   tokenHash             String         @unique
+  temporaryPasswordHash String?
+  failedVerifyAttempts  Int            @default(0)
   expiresAt             DateTime
   invitedByMembershipId String?
   invitedBy             Membership?    @relation("InviteSender", fields: [invitedByMembershipId], references: [id], onDelete: SetNull)
@@ -1572,4 +1593,40 @@ model PasswordResetCode {
   consumedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+}
+
+model EmployeeImport {
+  id                   String   @id @default(uuid())
+  workspaceId          String
+  actorUserId          String
+  idempotencyKey       String?  @unique
+  fileHash             String
+  duplicateMode        String   @default("skip")
+  totalRows            Int      @default(0)
+  createdCount         Int      @default(0)
+  updatedCount         Int      @default(0)
+  alreadyExistingCount Int      @default(0)
+  skippedCount         Int      @default(0)
+  errorCount           Int      @default(0)
+  emailsQueued         Int      @default(0)
+  createdAt            DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model Department {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  nameAr      String?
+  code        String?
+  isActive    Boolean      @default(true)
+  memberships Membership[]
+  invites     Invite[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, isActive])
 }

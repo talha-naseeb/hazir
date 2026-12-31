@@ -5,6 +5,7 @@ import {
   buildHrDocumentRequestEmail,
   buildPasswordResetEmail,
   buildRegistrationConfirmationEmail,
+  buildWorkspaceInviteEmail,
 } from './email-templates';
 
 describe('email-templates', () => {
@@ -198,5 +199,27 @@ describe('email-templates', () => {
     expect(rendered.message).toContain('successfully registered on Hazir using nadia@acme.sa');
     expect(rendered.html).toContain('Sign In to Hazir');
     expect(rendered.html).toContain('https://app.hazir.online/workspace/login');
+  });
+
+  it('renders workspace invite email with temporary password and activation link', () => {
+    const rendered = buildWorkspaceInviteEmail({
+      recipientName: 'Talha Naseeb',
+      email: 'talha@demo-retail.sa',
+      workspaceName: 'Demo Retail Co',
+      inviterName: 'Sara Alotaibi',
+      roleLabel: 'Employee',
+      jobTitle: 'Sales Associate',
+      department: 'Sales',
+      temporaryPassword: 'MqTempPass9!',
+      inviteUrl: 'https://app.hazir.online/?invite=abc123456789',
+      expiresInDays: 14,
+    });
+    expect(rendered.subject).toContain('Demo Retail Co');
+    expect(rendered.message).toContain('MqTempPass9!');
+    expect(rendered.message).toContain('https://app.hazir.online/?invite=abc123456789');
+    expect(rendered.html).toContain('Talha Naseeb');
+    expect(rendered.html).toContain('Sara Alotaibi');
+    expect(rendered.html).toContain('MqTempPass9!');
+    expect(rendered.html).toContain('Activate &amp; Set Password');
   });
 });

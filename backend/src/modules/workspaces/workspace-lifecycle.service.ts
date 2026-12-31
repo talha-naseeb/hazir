@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -32,11 +33,14 @@ import {
 } from './entitlements';
 import {
   ConvertToBusinessDto,
+  CreateDepartmentDto,
   CreateWorkspaceDto,
   PlatformCreateWorkspaceDto,
+  UpdateDepartmentDto,
   UpdateWorkspaceDto,
 } from './dto/workspaces.dto';
 import { WorkspaceMembersService } from './workspace-members.service';
+import { computeTrialStatus } from './trial.util';
 
 const DEFAULT_WORKSPACE_SLUG = 'macquires';
 const DEFAULT_WORKSPACE_NAME = 'Macquires';
@@ -293,9 +297,18 @@ export class WorkspaceLifecycleService {
             country: m.workspace.country,
             timezone: m.workspace.timezone,
             currency: m.workspace.currency,
+            industry: m.workspace.industry ?? null,
+            crNumber: m.workspace.crNumber ?? null,
+            vatNumber: m.workspace.vatNumber ?? null,
+            contactEmail: m.workspace.contactEmail ?? null,
+            phone: m.workspace.phone ?? null,
+            website: m.workspace.website ?? null,
+            address: m.workspace.address ?? null,
             planCode: m.workspace.planCode,
             status: m.workspace.status,
+            logoUrl: m.workspace.logoUrl ?? null,
             leaveApprovalPolicy: m.workspace.leaveApprovalPolicy,
+            trial: computeTrialStatus(m.workspace.subscription),
           },
           membership: {
             id: m.id,
@@ -731,7 +744,10 @@ export class WorkspaceLifecycleService {
       workspace.subscription?.seatsPurchased,
     );
     return {
-      workspace,
+      workspace: {
+        ...workspace,
+        trial: computeTrialStatus(workspace.subscription),
+      },
       membership,
       entitlements,
       seats,
@@ -798,10 +814,20 @@ export class WorkspaceLifecycleService {
           ...(dto.country !== undefined ? { country: dto.country.trim() } : {}),
           ...(dto.timezone !== undefined ? { timezone: dto.timezone.trim() } : {}),
           ...(dto.currency !== undefined ? { currency: dto.currency.trim() } : {}),
+          ...(dto.industry !== undefined ? { industry: dto.industry.trim() || null } : {}),
+          ...(dto.crNumber !== undefined ? { crNumber: dto.crNumber.trim() || null } : {}),
+          ...(dto.vatNumber !== undefined ? { vatNumber: dto.vatNumber.trim() || null } : {}),
+          ...(dto.contactEmail !== undefined
+            ? { contactEmail: dto.contactEmail.trim().toLowerCase() || null }
+            : {}),
+          ...(dto.phone !== undefined ? { phone: dto.phone.trim() || null } : {}),
+          ...(dto.website !== undefined ? { website: dto.website.trim() || null } : {}),
+          ...(dto.address !== undefined ? { address: dto.address.trim() || null } : {}),
           ...(dto.leaveApprovalPolicy !== undefined
             ? { leaveApprovalPolicy: dto.leaveApprovalPolicy }
             : {}),
           ...(dto.planCode !== undefined ? { planCode: dto.planCode } : {}),
+          ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
         },
         include: { subscription: true },
       });
@@ -824,13 +850,17 @@ export class WorkspaceLifecycleService {
         });
       }
 
+      const { logoUrl: _logoOmitted, ...auditFields } = dto;
       await this.audit.record(
         {
           workspaceId,
           actorUserId,
           action: 'WORKSPACE_UPDATED',
           resource: 'Workspace',
-          details: { ...dto },
+          details: {
+            ...auditFields,
+            ...(dto.logoUrl !== undefined ? { logoUpdated: true, logoCleared: dto.logoUrl === null } : {}),
+          },
         },
         tx,
       );
@@ -840,5 +870,194 @@ export class WorkspaceLifecycleService {
         entitlements: getEntitlementsForPlan(resolvedPlan, targetSeats),
       };
     });
+  }
+
+  // ---- Workspace Departments ----
+
+  async listDepartments(workspaceId: string, actorUserId: string) {
+    await this.members.requireMembership(workspaceId, actorUserId);
+    const [departments, activeMembers] = await Promise.all([
+      this.prisma.department.findMany({
+        where: { workspaceId, isActive: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.membership.findMany({
+        where: { workspaceId, status: MembershipStatus.ACTIVE },
+        select: { department: true, departmentId: true },
+      }),
+    ]);
+
+    const countsById = new Map<string, number>();
+    const countsByName = new Map<string, number>();
+    for (const m of activeMembers) {
+      if (m.departmentId) {
+        countsById.set(m.departmentId, (countsById.get(m.departmentId) ?? 0) + 1);
+      } else {
+        const key = m.department?.trim().toLowerCase();
+        if (key) countsByName.set(key, (countsByName.get(key) ?? 0) + 1);
+      }
+    }
+
+    return departments.map((dept) => ({
+      id: dept.id,
+      workspaceId: dept.workspaceId,
+      name: dept.name,
+      nameAr: dept.nameAr,
+      code: dept.code,
+      isActive: dept.isActive,
+      memberCount:
+        (countsById.get(dept.id) ?? 0) +
+        (countsByName.get(dept.name.trim().toLowerCase()) ?? 0),
+      createdAt: dept.createdAt,
+    }));
+  }
+
+  async createDepartment(
+    workspaceId: string,
+    actorUserId: string,
+    dto: CreateDepartmentDto,
+  ) {
+    const actor = await this.members.requireMembership(workspaceId, actorUserId);
+    if (actor.role !== MembershipRole.OWNER && actor.role !== MembershipRole.HR_ADMIN) {
+      throw new ForbiddenException('Only Workspace Owners or HR Admins can create departments.');
+    }
+
+    const name = dto.name.trim();
+    const prefix =
+      name
+        .replace(/[^a-zA-Z0-9]+/g, '')
+        .toUpperCase()
+        .slice(0, 3) || 'DPT';
+    const autoCode =
+      dto.code?.trim().toUpperCase() ||
+      `DEPT-${prefix}-${randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const existing = await this.prisma.department.findFirst({
+      where: { workspaceId, name: { equals: name, mode: 'insensitive' } },
+    });
+    if (existing) {
+      if (!existing.isActive) {
+        const reactivated = await this.prisma.department.update({
+          where: { id: existing.id },
+          data: {
+            name,
+            nameAr: dto.nameAr?.trim() || existing.nameAr,
+            code: existing.code || autoCode,
+            isActive: true,
+          },
+        });
+        await this.audit.record({
+          workspaceId,
+          actorUserId,
+          action: 'DEPARTMENT_CREATED',
+          resource: 'Department',
+          details: { departmentId: reactivated.id, name, code: reactivated.code, reactivated: true },
+        });
+        return { ...reactivated, memberCount: 0 };
+      }
+      throw new ConflictException(`Department "${name}" already exists in this workspace.`);
+    }
+
+    const created = await this.prisma.department.create({
+      data: {
+        workspaceId,
+        name,
+        nameAr: dto.nameAr?.trim() || null,
+        code: autoCode,
+        isActive: true,
+      },
+    });
+
+    await this.audit.record({
+      workspaceId,
+      actorUserId,
+      action: 'DEPARTMENT_CREATED',
+      resource: 'Department',
+      details: { departmentId: created.id, name: created.name, code: created.code },
+    });
+
+    return { ...created, memberCount: 0 };
+  }
+
+  async updateDepartment(
+    workspaceId: string,
+    departmentId: string,
+    actorUserId: string,
+    dto: UpdateDepartmentDto,
+  ) {
+    const actor = await this.members.requireMembership(workspaceId, actorUserId);
+    if (actor.role !== MembershipRole.OWNER && actor.role !== MembershipRole.HR_ADMIN) {
+      throw new ForbiddenException('Only Workspace Owners or HR Admins can update departments.');
+    }
+
+    const existing = await this.prisma.department.findFirst({
+      where: { id: departmentId, workspaceId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Department not found in this workspace.');
+    }
+
+    const nextName = dto.name?.trim();
+    if (nextName && nextName.toLowerCase() !== existing.name.toLowerCase()) {
+      const collision = await this.prisma.department.findFirst({
+        where: {
+          workspaceId,
+          id: { not: departmentId },
+          name: { equals: nextName, mode: 'insensitive' },
+        },
+      });
+      if (collision) {
+        throw new ConflictException(`Department "${nextName}" already exists in this workspace.`);
+      }
+    }
+
+    const updated = await this.prisma.department.update({
+      where: { id: departmentId },
+      data: {
+        ...(nextName !== undefined ? { name: nextName } : {}),
+        ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr.trim() || null } : {}),
+        ...(dto.code !== undefined ? { code: dto.code.trim().toUpperCase() || null } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      },
+    });
+
+    await this.audit.record({
+      workspaceId,
+      actorUserId,
+      action: 'DEPARTMENT_UPDATED',
+      resource: 'Department',
+      details: { departmentId: updated.id, name: updated.name, isActive: updated.isActive },
+    });
+
+    return updated;
+  }
+
+  async deleteDepartment(workspaceId: string, departmentId: string, actorUserId: string) {
+    const actor = await this.members.requireMembership(workspaceId, actorUserId);
+    if (actor.role !== MembershipRole.OWNER && actor.role !== MembershipRole.HR_ADMIN) {
+      throw new ForbiddenException('Only Workspace Owners or HR Admins can remove departments.');
+    }
+
+    const existing = await this.prisma.department.findFirst({
+      where: { id: departmentId, workspaceId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Department not found in this workspace.');
+    }
+
+    await this.prisma.department.update({
+      where: { id: departmentId },
+      data: { isActive: false },
+    });
+
+    await this.audit.record({
+      workspaceId,
+      actorUserId,
+      action: 'DEPARTMENT_DELETED',
+      resource: 'Department',
+      details: { departmentId: existing.id, name: existing.name },
+    });
+
+    return { deleted: true, id: departmentId };
   }
 }

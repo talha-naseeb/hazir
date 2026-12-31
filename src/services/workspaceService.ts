@@ -17,6 +17,7 @@ export interface WorkspaceSummary {
   name: string;
   nameAr?: string | null;
   slug: string;
+  logoUrl?: string | null;
   country?: string;
   timezone?: string;
   currency?: string;

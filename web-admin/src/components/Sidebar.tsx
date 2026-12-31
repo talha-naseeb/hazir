@@ -206,13 +206,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
           overflow-hidden slot; expanded shows the full lockup. */}
       <div
         className={cn(
-          'h-14 flex items-center border-b border-white/10',
+          'relative h-14 flex items-center border-b border-white/10',
           collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-4',
         )}
       >
         <div className="h-14 min-w-0 flex items-center justify-center overflow-hidden">
           <ShiftlyLogo size="md" surface="dark" showWordmark={!collapsed} />
         </div>
+
+        {!isMobile && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            className="absolute top-1/2 -translate-y-1/2 -end-3.5 z-50 h-7 w-7 rounded-full border border-line bg-surface-card text-ink-secondary shadow-card flex items-center justify-center hover:text-ink-primary hover:border-brand-500/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={14} className="rtl:rotate-180" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={14} className="rtl:rotate-180" aria-hidden="true" />
+            )}
+          </button>
+        )}
 
         {isMobile && (
           <button
@@ -235,8 +251,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-start hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
             title={isArabic ? 'إدارة مساحة العمل' : 'Manage workspace'}
           >
-            <span className="text-xs font-semibold text-sky-50 truncate">
-              {session.workspace.name}
+            <span className="flex items-center gap-2 min-w-0">
+              {session.workspace.logoUrl && (
+                <img
+                  src={session.workspace.logoUrl}
+                  alt={session.workspace.name}
+                  className="w-6 h-6 rounded-md object-cover border border-white/20 shrink-0 bg-white/10"
+                />
+              )}
+              <span className="text-xs font-semibold text-sky-50 truncate">
+                {session.workspace.name}
+              </span>
             </span>
             <span className="text-[11px] font-medium text-sky-100/60 shrink-0">
               {formatPlanLabel(session.workspace.planCode, isArabic)}
@@ -355,31 +380,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!collapsed && <span>{isArabic ? 'تسجيل الخروج' : 'Sign out'}</span>}
         </button>
       </div>
-
-      {/* Collapse / Expand — full-width row at the very bottom (desktop only;
-          the mobile drawer keeps its header close button instead). Visible
-          and clickable in both states. */}
-      {!isMobile && (
-        <div className="border-t border-white/10">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-            title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-            className={cn(
-              'w-full min-h-[44px] flex items-center gap-2.5 px-[22px] py-2.5 text-[13px] font-medium text-sky-100/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300',
-              collapsed && 'justify-center px-0',
-            )}
-          >
-            {collapsed ? (
-              <PanelLeftOpen size={16} className="rtl:rotate-180 flex-shrink-0" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose size={16} className="rtl:rotate-180 flex-shrink-0" aria-hidden="true" />
-            )}
-            {!collapsed && <span>{isArabic ? 'طي القائمة' : 'Collapse'}</span>}
-          </button>
-        </div>
-      )}
     </aside>
   );
 };

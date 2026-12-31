@@ -81,6 +81,7 @@ interface DashboardScreenProps {
   userRole?: UserRole;
   onOpenAdminPanel?: () => void;
   workspaceName?: string;
+  workspaceLogoUrl?: string | null;
   workspaceRoleLabel?: string;
   onOpenWorkspaces?: () => void;
 }
@@ -116,6 +117,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   userRole,
   onOpenAdminPanel,
   workspaceName,
+  workspaceLogoUrl,
   workspaceRoleLabel,
   onOpenWorkspaces,
 }) => {
@@ -1069,7 +1071,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             onPress={() => setSidebarOpen(true)}
             accessibilityLabel="Open Hazir Sidebar and Profile Settings"
           >
-            <ShiftlyLogo colors={colors} size="md" showWordmark={false} />
+            {workspaceLogoUrl ? (
+              <Image
+                source={{ uri: workspaceLogoUrl }}
+                style={{ width: 38, height: 38, borderRadius: 10, borderWidth: 1, borderColor: colors.border }}
+                resizeMode="cover"
+                accessibilityLabel={workspaceName || 'Company Logo'}
+              />
+            ) : (
+              <ShiftlyLogo colors={colors} size="md" showWordmark={false} />
+            )}
           </TouchableOpacity>
 
           <View style={[styles.headerIconsRow, rtlRow(isRTL)]}>

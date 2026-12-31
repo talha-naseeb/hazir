@@ -4,15 +4,33 @@ export const SESSION_EXPIRED_EVENT = 'macq:session-expired';
 
 export const PASSWORD_CHANGE_REQUIRED_EVENT = 'macq:password-change-required';
 
+export interface WorkspaceTrialSummary {
+  status: 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'SUSPENDED' | 'NONE';
+  isTrial: boolean;
+  isExpired: boolean;
+  inAttendanceGrace: boolean;
+  daysRemaining: number | null;
+  endsAt: string | null;
+  graceEndsAt: string | null;
+}
+
 export interface AdminWorkspaceSummary {
   id: string;
   type: 'PERSONAL' | 'BUSINESS';
   name: string;
   nameAr?: string | null;
   slug: string;
+  logoUrl?: string | null;
   country?: string;
   timezone?: string;
   currency?: string;
+  industry?: string | null;
+  crNumber?: string | null;
+  vatNumber?: string | null;
+  contactEmail?: string | null;
+  phone?: string | null;
+  website?: string | null;
+  address?: string | null;
   planCode:
     | 'INDIVIDUAL_FREE'
     | 'INDIVIDUAL_PRO'
@@ -20,6 +38,7 @@ export interface AdminWorkspaceSummary {
     | 'BUSINESS_GROWTH'
     | 'ENTERPRISE';
   leaveApprovalPolicy?: 'MANAGER_ONLY' | 'MANAGER_THEN_HR' | 'HR_ONLY';
+  trial?: WorkspaceTrialSummary;
 }
 
 export interface AdminMembershipSummary {

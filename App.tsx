@@ -1266,6 +1266,7 @@ function MacqHRApp() {
                 userRole={userRole}
                 onOpenAdminPanel={() => setAdminPanelVisible(true)}
                 workspaceName={authSession?.workspace?.name}
+                workspaceLogoUrl={authSession?.workspace?.logoUrl}
                 workspaceRoleLabel={
                   authSession?.workspace && authSession?.membership
                     ? resolveWorkspaceDisplayRole(

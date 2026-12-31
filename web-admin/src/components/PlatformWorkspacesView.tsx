@@ -249,6 +249,45 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
     }
   };
 
+  const handleTrialUpdate = async (
+    tenant: PlatformWorkspaceRecord,
+    action: 'extend15' | 'activate',
+  ) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyId(tenant.id);
+    setBusyAction('save');
+    try {
+      await updatePlatformWorkspace(
+        tenant.id,
+        action === 'extend15'
+          ? { extendTrialDays: 15 }
+          : { subscriptionStatus: 'ACTIVE', status: 'ACTIVE' },
+      );
+      notifyAction({
+        type: 'ok',
+        text:
+          action === 'extend15'
+            ? isArabic
+              ? `تم تمديد الفترة التجريبية لـ ${tenant.name} لمدة 15 يوماً.`
+              : `Extended trial for ${tenant.name} by 15 days.`
+            : isArabic
+              ? `تم تفعيل الاشتراك المدفوع لـ ${tenant.name}.`
+              : `Activated paid subscription for ${tenant.name}.`,
+      });
+      await loadTenants();
+    } catch (error) {
+      notifyAction({
+        type: 'err',
+        text: error instanceof ApiError ? error.message : 'Unable to update subscription.',
+      });
+    } finally {
+      busyRef.current = false;
+      setBusyId(null);
+      setBusyAction(null);
+    }
+  };
+
   const handleToggleStatus = async (tenant: PlatformWorkspaceRecord) => {
     if (busyRef.current) return;
     const nextStatus: PlatformWorkspaceStatus =
@@ -1344,7 +1383,45 @@ export const PlatformWorkspacesView: React.FC<PlatformWorkspacesViewProps> = ({
                   {isArabic ? 'دعوات معلّقة' : 'pending invites'})
                 </span>
               </DetailField>
+              <DetailField label={isArabic ? 'حالة الاشتراك' : 'Billing / Trial'}>
+                <span className="tabular-nums">
+                  {selectedTenant.trial?.isTrial
+                    ? selectedTenant.trial.isExpired
+                      ? isArabic
+                        ? 'تجربة منتهية'
+                        : 'Trial Expired'
+                      : isArabic
+                        ? `تجربة مجانية (${selectedTenant.trial.daysRemaining ?? 0} يوم متبقي)`
+                        : `Free Trial (${selectedTenant.trial.daysRemaining ?? 0}d left)`
+                    : isArabic
+                      ? 'اشتراك نشط'
+                      : 'Active Subscription'}
+                </span>
+              </DetailField>
             </DetailFieldGrid>
+
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busyId === selectedTenant.id}
+                onClick={() => void handleTrialUpdate(selectedTenant, 'extend15')}
+              >
+                {isArabic ? '+15 يوم تجربة' : '+15d Trial'}
+              </Button>
+              {selectedTenant.trial?.isTrial && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={busyId === selectedTenant.id}
+                  onClick={() => void handleTrialUpdate(selectedTenant, 'activate')}
+                >
+                  {isArabic ? 'تفعيل الاشتراك المدفوع' : 'Activate Paid Plan'}
+                </Button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4 border-t border-line pt-4">
               <div>

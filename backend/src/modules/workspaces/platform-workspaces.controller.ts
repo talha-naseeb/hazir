@@ -48,4 +48,12 @@ export class PlatformWorkspacesController {
       user.workspaceId,
     );
   }
+
+  @Post('trial-reminders')
+  @ApiOperation({
+    summary: 'Enqueue idempotent 3-day and 1-day trial expiration reminder emails via outbox',
+  })
+  dispatchTrialReminders() {
+    return this.workspacesService.dispatchTrialReminders();
+  }
 }

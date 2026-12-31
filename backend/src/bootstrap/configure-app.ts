@@ -1,5 +1,6 @@
 import { ValidationPipe, VERSION_NEUTRAL, VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import * as express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from '../common/filters/http-exception.filter';
@@ -39,6 +40,14 @@ export function configureApp(app: NestExpressApplication): void {
   }
   app.useGlobalFilters(new HttpExceptionFilter(errorTracking));
 
+  // Allow larger payloads strictly for CSV bulk imports (up to 3 MB) and
+  // company logo uploads (up to 256 KB), while keeping every other endpoint
+  // tightly capped at 100 KB (verified by transport.e2e-spec.ts).
+  app.use(['/api/employees/import', '/api/v1/employees/import'], express.json({ limit: '3mb' }));
+  app.use(
+    ['/api/workspaces/current/logo', '/api/v1/workspaces/current/logo'],
+    express.json({ limit: '256kb' }),
+  );
   app.useBodyParser('json', { limit: '100kb' });
   app.useBodyParser('urlencoded', { limit: '100kb', extended: true });
 

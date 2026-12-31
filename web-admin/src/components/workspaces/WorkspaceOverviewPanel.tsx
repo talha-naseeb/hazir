@@ -1,14 +1,17 @@
-import React, { useId, useState } from 'react';
-import { ChevronRight, Plus } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { ChevronRight, Image as ImageIcon, Plus, Trash2, Upload } from 'lucide-react';
 import { AdminWorkspaceSummary, UserSession } from '../../api/adminSession';
 import {
   formatWorkspaceRoleLabel,
+  WorkspaceDepartmentRecord,
   WorkspaceListItem,
 } from '../../api/workspacesApi';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
+import { PhoneNumberInput } from '../ui/PhoneNumberInput';
+import { evaluateCompanyProfileCompletion } from '../../utils/companyProfile';
 import { Avatar } from '../ui/Avatar';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
@@ -63,6 +66,7 @@ interface WorkspaceOverviewPanelProps {
   onSwitch: (workspaceId: string) => Promise<void>;
   onConvertBusiness: () => Promise<void>;
   onSaveSettings: (e: React.FormEvent) => Promise<void>;
+  onUpdateLogo?: (logoUrl: string | null) => Promise<void>;
   onCreateWorkspace: (e: React.FormEvent) => Promise<void>;
   wsName: string;
   setWsName: (v: string) => void;
@@ -74,6 +78,23 @@ interface WorkspaceOverviewPanelProps {
   setWsTimezone: (v: string) => void;
   wsCurrency: string;
   setWsCurrency: (v: string) => void;
+  wsIndustry?: string;
+  setWsIndustry?: (v: string) => void;
+  wsCrNumber?: string;
+  setWsCrNumber?: (v: string) => void;
+  wsVatNumber?: string;
+  setWsVatNumber?: (v: string) => void;
+  wsContactEmail?: string;
+  setWsContactEmail?: (v: string) => void;
+  wsPhone?: string;
+  setWsPhone?: (v: string) => void;
+  wsWebsite?: string;
+  setWsWebsite?: (v: string) => void;
+  wsAddress?: string;
+  setWsAddress?: (v: string) => void;
+  departments?: WorkspaceDepartmentRecord[];
+  onCreateDepartment?: (payload: { name: string; nameAr?: string; code?: string }) => Promise<void>;
+  onDeleteDepartment?: (departmentId: string) => Promise<void>;
   wsPolicy: NonNullable<AdminWorkspaceSummary['leaveApprovalPolicy']>;
   setWsPolicy: (v: NonNullable<AdminWorkspaceSummary['leaveApprovalPolicy']>) => void;
   wsPlan: AdminWorkspaceSummary['planCode'];
@@ -102,6 +123,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
   onSwitch,
   onConvertBusiness,
   onSaveSettings,
+  onUpdateLogo,
   onCreateWorkspace,
   wsName,
   setWsName,
@@ -113,6 +135,23 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
   setWsTimezone,
   wsCurrency,
   setWsCurrency,
+  wsIndustry = '',
+  setWsIndustry,
+  wsCrNumber = '',
+  setWsCrNumber,
+  wsVatNumber = '',
+  setWsVatNumber,
+  wsContactEmail = '',
+  setWsContactEmail,
+  wsPhone = '',
+  setWsPhone,
+  wsWebsite = '',
+  setWsWebsite,
+  wsAddress = '',
+  setWsAddress,
+  departments = [],
+  onCreateDepartment,
+  onDeleteDepartment,
   wsPolicy,
   setWsPolicy,
   wsPlan,
@@ -128,24 +167,86 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 }) => {
   const wsNameId = useId();
   const wsNameArId = useId();
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const currentLogoUrl = current?.workspace.logoUrl ?? activeSession.workspace?.logoUrl ?? null;
+
+  const handleLogoFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !onUpdateLogo) return;
+    setLogoError(null);
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setLogoError(
+        isArabic
+          ? 'يرجى اختيار صورة بصيغة PNG أو JPG أو WebP فقط.'
+          : 'Please choose a PNG, JPG, or WebP image.',
+      );
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setLogoError(
+        isArabic ? 'حجم الصورة يجب ألا يتجاوز 4 ميجابايت.' : 'Image must be smaller than 4 MB.',
+      );
+      return;
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 256;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('Canvas unavailable'));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL('image/webp', 0.86);
+            resolve(
+              out.startsWith('data:image/webp')
+                ? out
+                : canvas.toDataURL('image/png'),
+            );
+          };
+          img.onerror = () => reject(new Error('Invalid image file'));
+          img.src = String(reader.result);
+        };
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      });
+      await onUpdateLogo(dataUrl);
+    } catch {
+      setLogoError(
+        isArabic ? 'تعذر معالجة الصورة المختارة.' : 'Unable to process the selected logo image.',
+      );
+    }
+  };
   const wsCountryId = useId();
   const wsTimezoneId = useId();
   const wsCurrencyId = useId();
+  const wsIndustryId = useId();
+  const wsCrId = useId();
+  const wsVatId = useId();
+  const wsEmailId = useId();
+  const wsPhoneId = useId();
+  const wsWebsiteId = useId();
+  const wsAddressId = useId();
   const wsPolicyId = useId();
   const wsPlanId = useId();
   const wsSeatsId = useId();
   const newWsTypeId = useId();
   const newWsNameId = useId();
   const newWsPlanId = useId();
-  // Design A+C: workspace row click opens the detail drawer; the solid
-  // Switch action lives in its footer. Settings/create partitions are
-  // forms and stay inline (form-like exception). The current-workspace
-  // summary card is a pure stat/detail card and stays unchanged.
+  const [newDeptName, setNewDeptName] = useState('');
+  const [newDeptNameAr, setNewDeptNameAr] = useState('');
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
-  // Settings S-C inner tabs: Profile / Leave Policy / Plan & Seats.
-  // One form + one save handler underneath — switching tabs never loses
-  // edits, and Save stays disabled-until-dirty across all three.
-  const [settingsTab, setSettingsTab] = useState<'profile' | 'policy' | 'plan'>(
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'departments' | 'policy' | 'plan'>(
     'profile',
   );
   const selectedWorkspace = selectedWorkspaceId
@@ -161,6 +262,13 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
           country: current.workspace.country || 'SA',
           timezone: current.workspace.timezone || 'Asia/Riyadh',
           currency: current.workspace.currency || 'SAR',
+          industry: current.workspace.industry || '',
+          crNumber: current.workspace.crNumber || '',
+          vatNumber: current.workspace.vatNumber || '',
+          contactEmail: current.workspace.contactEmail || '',
+          phone: current.workspace.phone || '',
+          website: current.workspace.website || '',
+          address: current.workspace.address || '',
           policy: current.workspace.leaveApprovalPolicy || 'MANAGER_THEN_HR',
           ...(isPlatformAdmin
             ? {
@@ -175,6 +283,13 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
           country: wsCountry,
           timezone: wsTimezone,
           currency: wsCurrency,
+          industry: wsIndustry,
+          crNumber: wsCrNumber,
+          vatNumber: wsVatNumber,
+          contactEmail: wsContactEmail,
+          phone: wsPhone,
+          website: wsWebsite,
+          address: wsAddress,
           policy: wsPolicy,
           ...(isPlatformAdmin ? { plan: wsPlan, seats: wsSeats } : {}),
         },
@@ -368,11 +483,38 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 </p>
               </div>
               {current && (
-                <Badge tone="brand" className="tabular-nums">
-                  {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode} ·{' '}
-                  {current.seats.usedSeats}/{current.seats.seatsPurchased}{' '}
-                  {isArabic ? 'مقاعد' : 'seats'}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(() => {
+                    const comp = evaluateCompanyProfileCompletion({
+                      ...current.workspace,
+                      name: wsName,
+                      nameAr: wsNameAr,
+                      industry: wsIndustry,
+                      crNumber: wsCrNumber,
+                      vatNumber: wsVatNumber,
+                      contactEmail: wsContactEmail,
+                      website: wsWebsite,
+                      address: wsAddress,
+                    });
+                    if (current.workspace.type !== 'BUSINESS') return null;
+                    return (
+                      <Badge tone={comp.isComplete ? 'success' : 'warning'} className="tabular-nums">
+                        {comp.isComplete
+                          ? isArabic
+                            ? 'الملف مكتمل'
+                            : 'Profile complete'
+                          : isArabic
+                            ? `${comp.completed}/${comp.total} مكتمل`
+                            : `${comp.completed}/${comp.total} complete`}
+                      </Badge>
+                    );
+                  })()}
+                  <Badge tone="brand" className="tabular-nums">
+                    {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode} ·{' '}
+                    {current.seats.usedSeats}/{current.seats.seatsPurchased}{' '}
+                    {isArabic ? 'مقاعد' : 'seats'}
+                  </Badge>
+                </div>
               )}
             </div>
 
@@ -385,6 +527,11 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               onChange={setSettingsTab}
               tabs={[
                 { id: 'profile', label: isArabic ? 'الملف' : 'Profile' },
+                {
+                  id: 'departments',
+                  label: isArabic ? 'الأقسام' : 'Departments',
+                  badge: departments.length > 0 ? departments.length : undefined,
+                },
                 { id: 'policy', label: isArabic ? 'سياسة الإجازات' : 'Leave Policy' },
                 { id: 'plan', label: isArabic ? 'الخطة والمقاعد' : 'Plan & Seats' },
               ]}
@@ -392,10 +539,81 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
             {settingsTab === 'profile' && (
             <PillTabPanel idPrefix="company-settings" tabId="profile">
+            {onUpdateLogo && canManageAdmin && (
+              <div className="mb-4 rounded-xl border border-line bg-surface-subtle/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {currentLogoUrl ? (
+                    <img
+                      src={currentLogoUrl}
+                      alt={wsName || 'Company Logo'}
+                      className="h-12 w-12 rounded-xl object-cover border border-line bg-surface-card shrink-0"
+                    />
+                  ) : (
+                    <div className="h-12 w-12 rounded-xl border border-dashed border-line bg-surface-card flex items-center justify-center text-ink-muted shrink-0">
+                      <ImageIcon size={20} aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-primary">
+                      {isArabic ? 'شعار الشركة' : 'Company Logo'}
+                    </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {isArabic
+                        ? 'يظهر في الشريط الجانبي، صفحة دعوة الموظفين، وتطبيق الجوال (PNG / JPG / WebP).'
+                        : 'Shown in the sidebar, employee invite page, and mobile app header (PNG, JPG, WebP).'}
+                    </p>
+                    {logoError && (
+                      <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">{logoError}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => void handleLogoFileSelected(e)}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    <Upload size={13} aria-hidden="true" />
+                    <span>
+                      {currentLogoUrl
+                        ? isArabic
+                          ? 'تغيير الشعار'
+                          : 'Change Logo'
+                        : isArabic
+                          ? 'رفع شعار'
+                          : 'Upload Logo'}
+                    </span>
+                  </Button>
+                  {currentLogoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void onUpdateLogo(null)}
+                      className="text-rose-600 dark:text-rose-400"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>{isArabic ? 'إزالة' : 'Remove'}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 label={isArabic ? 'اسم الشركة (EN)' : 'Company Name (EN)'}
                 htmlFor={wsNameId}
+                required
               >
                 <input
                   id={wsNameId}
@@ -409,6 +627,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               <FormField
                 label={isArabic ? 'اسم الشركة (AR)' : 'Company Name (AR)'}
                 htmlFor={wsNameArId}
+                required
               >
                 <input
                   id={wsNameArId}
@@ -449,7 +668,222 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 />
               </FormField>
 
+              {setWsIndustry && (
+                <FormField label={isArabic ? 'القطاع / النشاط' : 'Industry'} htmlFor={wsIndustryId} required>
+                  <input
+                    id={wsIndustryId}
+                    type="text"
+                    value={wsIndustry}
+                    onChange={(e) => setWsIndustry(e.target.value)}
+                    placeholder={isArabic ? 'مثال: التجزئة / التقنية' : 'e.g. Retail, Logistics, Healthcare'}
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
+              {setWsCrNumber && (
+                <FormField
+                  label={isArabic ? 'رقم السجل التجاري (CR)' : 'Commercial Reg. (CR #)'}
+                  htmlFor={wsCrId}
+                  required
+                >
+                  <input
+                    id={wsCrId}
+                    type="text"
+                    value={wsCrNumber}
+                    onChange={(e) => setWsCrNumber(e.target.value)}
+                    placeholder="1010XXXXXX"
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
+              {setWsVatNumber && (
+                <FormField
+                  label={isArabic ? 'الرقم الضريبي (VAT)' : 'VAT / Tax ID'}
+                  htmlFor={wsVatId}
+                  required
+                >
+                  <input
+                    id={wsVatId}
+                    type="text"
+                    value={wsVatNumber}
+                    onChange={(e) => setWsVatNumber(e.target.value)}
+                    placeholder="310XXXXXXXXXXX3"
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
+              {setWsContactEmail && (
+                <FormField
+                  label={isArabic ? 'البريد الرسمي للشركة' : 'Company Contact Email'}
+                  htmlFor={wsEmailId}
+                  required
+                >
+                  <input
+                    id={wsEmailId}
+                    type="email"
+                    value={wsContactEmail}
+                    onChange={(e) => setWsContactEmail(e.target.value)}
+                    placeholder="hr@company.com"
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
+              {setWsPhone && (
+                <FormField label={isArabic ? 'هاتف الشركة' : 'Company Phone'} htmlFor={wsPhoneId}>
+                  <PhoneNumberInput
+                    id={wsPhoneId}
+                    value={wsPhone}
+                    onChange={setWsPhone}
+                    defaultCountry="SA"
+                    disabled={busy}
+                  />
+                </FormField>
+              )}
+
+              {setWsWebsite && (
+                <FormField label={isArabic ? 'الموقع الإلكتروني' : 'Website'} htmlFor={wsWebsiteId} required>
+                  <input
+                    id={wsWebsiteId}
+                    type="url"
+                    value={wsWebsite}
+                    onChange={(e) => setWsWebsite(e.target.value)}
+                    placeholder="https://company.com"
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
+              {setWsAddress && (
+                <FormField
+                  label={isArabic ? 'عنوان المقر الرئيسي' : 'HQ Address'}
+                  htmlFor={wsAddressId}
+                  required
+                  className="sm:col-span-2"
+                >
+                  <input
+                    id={wsAddressId}
+                    type="text"
+                    value={wsAddress}
+                    onChange={(e) => setWsAddress(e.target.value)}
+                    placeholder={
+                      isArabic
+                        ? 'طريق الملك فهد، الرياض، المملكة العربية السعودية'
+                        : 'King Fahd Road, Riyadh, Saudi Arabia'
+                    }
+                    className={inputClassName}
+                  />
+                </FormField>
+              )}
+
             </div>
+            </PillTabPanel>
+            )}
+
+            {settingsTab === 'departments' && (
+            <PillTabPanel idPrefix="company-settings" tabId="departments" className="space-y-4">
+              {canManageAdmin && onCreateDepartment && (
+                <div className="rounded-xl border border-line bg-surface-subtle/40 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink-primary">
+                      {isArabic ? 'إضافة قسم جديد' : 'Add Department'}
+                    </p>
+                    <span className="text-[11px] text-ink-muted">
+                      {isArabic
+                        ? 'يتم إنشاء رمز القسم تلقائياً من النظام'
+                        : 'Department code is auto-generated by the system'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5">
+                    <input
+                      type="text"
+                      value={newDeptName}
+                      onChange={(e) => setNewDeptName(e.target.value)}
+                      placeholder={isArabic ? 'اسم القسم (EN) *' : 'Department name (EN) *'}
+                      className={inputClassName}
+                    />
+                    <input
+                      type="text"
+                      value={newDeptNameAr}
+                      onChange={(e) => setNewDeptNameAr(e.target.value)}
+                      placeholder={isArabic ? 'اسم القسم (AR)' : 'Arabic name (optional)'}
+                      className={inputClassName}
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      disabled={busy || newDeptName.trim().length < 2}
+                      onClick={async () => {
+                        if (newDeptName.trim().length < 2) return;
+                        await onCreateDepartment({
+                          name: newDeptName.trim(),
+                          nameAr: newDeptNameAr.trim() || undefined,
+                        });
+                        setNewDeptName('');
+                        setNewDeptNameAr('');
+                      }}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      <span>{isArabic ? 'إضافة' : 'Add'}</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {departments.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-xs text-ink-muted">
+                  {isArabic
+                    ? 'لم يتم إنشاء أقسام بعد. أضف أقسام شركتك لتظهر في نماذج دعوة وإضافة الموظفين.'
+                    : 'No departments created yet. Add departments so HR can assign employees cleanly during onboarding.'}
+                </p>
+              ) : (
+                <ul className="divide-y divide-line rounded-xl border border-line bg-surface-card">
+                  {departments.map((dept) => (
+                    <li
+                      key={dept.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-ink-primary truncate">
+                            {isArabic ? dept.nameAr || dept.name : dept.name}
+                          </span>
+                          {dept.code && (
+                            <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-mono text-ink-muted">
+                              {dept.code}
+                            </span>
+                          )}
+                        </div>
+                        {dept.nameAr && !isArabic && (
+                          <span className="text-[11px] text-ink-muted">{dept.nameAr}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge tone="neutral" className="tabular-nums">
+                          {dept.memberCount} {isArabic ? 'موظف' : dept.memberCount === 1 ? 'member' : 'members'}
+                        </Badge>
+                        {canManageAdmin && onDeleteDepartment && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void onDeleteDepartment(dept.id)}
+                            aria-label={isArabic ? `حذف ${dept.name}` : `Remove ${dept.name}`}
+                            className="text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 px-2"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </PillTabPanel>
             )}
 
@@ -530,22 +964,79 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 </>
             </div>
             ) : (
-              <div className="space-y-2 text-sm text-ink-secondary">
+              <div className="space-y-3 text-sm text-ink-secondary">
                 {current ? (
                   <>
-                    <p className="tabular-nums">
-                      <span className="font-semibold text-ink-primary">
-                        {PLAN_LABELS[current.workspace.planCode] ||
-                          current.workspace.planCode}
-                      </span>
-                      {' · '}
-                      {current.seats.usedSeats} / {current.seats.seatsPurchased}{' '}
-                      {isArabic ? 'مقاعد مستخدمة' : 'seats used'}
-                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-xl border border-line bg-surface-subtle/40 p-3">
+                        <p className="text-[11px] font-medium text-ink-muted">
+                          {isArabic ? 'الخطة الحالية' : 'Current Plan'}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-ink-primary">
+                          {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-line bg-surface-subtle/40 p-3">
+                        <p className="text-[11px] font-medium text-ink-muted">
+                          {isArabic ? 'حالة الاشتراك' : 'Subscription Status'}
+                        </p>
+                        <div className="mt-1">
+                          {current.workspace.trial?.isTrial ? (
+                            <Badge tone={current.workspace.trial.isExpired ? 'danger' : 'warning'}>
+                              {current.workspace.trial.isExpired
+                                ? isArabic
+                                  ? 'انتهت التجربة'
+                                  : 'Trial Expired'
+                                : isArabic
+                                  ? 'فترة تجريبية'
+                                  : 'Free Trial'}
+                            </Badge>
+                          ) : (
+                            <Badge tone="success">
+                              {isArabic ? 'نشط' : 'Active'}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-line bg-surface-subtle/40 p-3">
+                        <p className="text-[11px] font-medium text-ink-muted">
+                          {isArabic ? 'المدة المتبقية' : 'Days Until Expiry'}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-ink-primary tabular-nums">
+                          {current.workspace.trial?.isTrial
+                            ? current.workspace.trial.isExpired
+                              ? isArabic
+                                ? 'منتهي (0 يوم)'
+                                : 'Expired (0 days)'
+                              : isArabic
+                                ? `${current.workspace.trial.daysRemaining ?? 0} يوم متبقي`
+                                : `${current.workspace.trial.daysRemaining ?? 0} ${
+                                    current.workspace.trial.daysRemaining === 1 ? 'day' : 'days'
+                                  } left`
+                            : current.workspace.trial?.endsAt
+                              ? `${Math.max(
+                                  0,
+                                  Math.ceil(
+                                    (new Date(current.workspace.trial.endsAt).getTime() - Date.now()) /
+                                      86_400_000,
+                                  ),
+                                )} ${isArabic ? 'يوم متبقي' : 'days left'}`
+                              : isArabic
+                                ? 'مستمر (بدون انتهاء)'
+                                : 'Ongoing (Active)'}
+                        </p>
+                        {current.workspace.trial?.endsAt && (
+                          <p className="text-[11px] text-ink-muted tabular-nums mt-0.5">
+                            {isArabic ? 'ينتهي في ' : 'Ends '}
+                            {current.workspace.trial.endsAt.slice(0, 10)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                     <p className="text-xs leading-relaxed">
                       {isArabic
-                        ? 'تُدار الخطة والمقاعد من مشغّل المنصة. تواصل معه لتغيير خطتك أو عدد المقاعد.'
-                        : 'Plan and seats are managed by the platform operator. Contact them to change your plan or seat count.'}
+                        ? `المقاعد المستخدمة: ${current.seats.usedSeats} من ${current.seats.seatsPurchased}. تواصل مع دعم حاضر لترقية الخطة أو زيادة المقاعد.`
+                        : `Seats in use: ${current.seats.usedSeats} of ${current.seats.seatsPurchased}. Contact Hazir support to upgrade your plan or extend your subscription.`}
                     </p>
                   </>
                 ) : (
@@ -560,7 +1051,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
             </PillTabPanel>
             )}
 
-            {canManageAdmin && (
+            {canManageAdmin && settingsTab !== 'departments' && (
               <div className="pt-1">
                 <Button type="submit" variant="primary" size="md" loading={busy} disabled={!settingsDirty || !wsName.trim()}>
                   {isArabic ? 'حفظ الإعدادات' : 'Save Company Settings'}
@@ -614,6 +1105,24 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                   {current.seats.pendingInvites}{' '}
                   {isArabic ? 'دعوات معلّقة' : 'pending invites'}
                 </Badge>
+                {current.workspace.trial?.isTrial ? (
+                  <Badge
+                    tone={current.workspace.trial.isExpired ? 'danger' : 'warning'}
+                    className="rounded-full tabular-nums"
+                  >
+                    {current.workspace.trial.isExpired
+                      ? isArabic
+                        ? 'انتهت التجربة'
+                        : 'Trial expired'
+                      : isArabic
+                        ? `${current.workspace.trial.daysRemaining ?? 0} يوم متبقي`
+                        : `${current.workspace.trial.daysRemaining ?? 0}d left`}
+                  </Badge>
+                ) : (
+                  <Badge tone="success" className="rounded-full">
+                    {isArabic ? 'اشتراك نشط' : 'Active plan'}
+                  </Badge>
+                )}
               </div>
               <div className="border-t border-line pt-3">
                 <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">

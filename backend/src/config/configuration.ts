@@ -79,6 +79,7 @@ export interface AppConfig {
     apiKey: string;
     from: string;
     resetBaseUrl: string;
+    inviteBaseUrl: string;
   };
   saudiLabor: {
     gosiEmployeeRate: number;
@@ -99,6 +100,10 @@ export interface AppConfig {
   };
   sso: {
     enabled: boolean;
+  };
+  trial: {
+    days: number;
+    graceDays: number;
   };
   // Phase E (WS5/WS6): observability + shared rate-limit storage.
   observability: {
@@ -179,6 +184,11 @@ export default (): AppConfig => {
       resetBaseUrl:
         process.env.PASSWORD_RESET_BASE_URL?.trim() ||
         'https://app.hazir.online/workspace/login',
+      inviteBaseUrl:
+        process.env.INVITE_BASE_URL?.trim() ||
+        (environment === 'production'
+          ? 'https://app.hazir.online'
+          : 'http://localhost:3001'),
     },
     // Phase B: device enrolment secrets are stored encrypted with this KEK, and a
     // punch signature is only accepted inside the skew window.
@@ -221,6 +231,10 @@ export default (): AppConfig => {
     },
     sso: {
       enabled: process.env.SSO_ENABLED === 'true',
+    },
+    trial: {
+      days: Math.max(1, parseInt(process.env.TRIAL_DAYS || '15', 10) || 15),
+      graceDays: Math.max(0, parseInt(process.env.TRIAL_GRACE_DAYS || '3', 10) || 3),
     },
     observability: {
       sentryDsn: process.env.SENTRY_DSN || '',

@@ -57,10 +57,29 @@ export interface WorkspaceMemberRecord {
   } | null;
 }
 
+export type WorkspaceInviteStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+
+export interface WorkspaceDepartmentRecord {
+  id: string;
+  workspaceId: string;
+  name: string;
+  nameAr?: string | null;
+  code?: string | null;
+  isActive: boolean;
+  memberCount: number;
+  createdAt: string;
+}
+
 export interface WorkspaceInviteRecord {
   id: string;
   workspaceId: string;
   email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  employeeId?: string | null;
+  branchId?: string | null;
+  branch?: { id: string; name: string; nameAr?: string | null } | null;
   role: WorkspaceMemberRole;
   jobTitle?: string | null;
   department?: string | null;
@@ -69,6 +88,36 @@ export interface WorkspaceInviteRecord {
   acceptedAt?: string | null;
   revokedAt?: string | null;
   createdAt: string;
+  status?: WorkspaceInviteStatus;
+}
+
+export interface PublicInvitePreview {
+  status: 'VALID' | 'EXPIRED' | 'REVOKED' | 'ACCEPTED' | 'INVALID';
+  maskedEmail?: string;
+  workspaceName?: string;
+  workspaceNameAr?: string | null;
+  accountExists?: boolean;
+  requiresTemporaryPassword?: boolean;
+  locked?: boolean;
+}
+
+export interface CompletePublicInviteResult {
+  activated: boolean;
+  accountCreated: boolean;
+  canAccessWebAdmin: boolean;
+  email: string;
+  workspace: {
+    id: string;
+    name: string;
+    nameAr?: string | null;
+    slug: string;
+    logoUrl?: string | null;
+  };
+  membership: {
+    id: string;
+    role: WorkspaceMemberRole;
+    status: WorkspaceMemberStatus;
+  };
 }
 
 export interface WorkspaceSsoConfigResponse {
@@ -291,12 +340,65 @@ export async function updateCurrentWorkspace(payload: {
   country?: string;
   timezone?: string;
   currency?: string;
+  industry?: string;
+  crNumber?: string;
+  vatNumber?: string;
+  contactEmail?: string;
+  phone?: string;
+  website?: string;
+  address?: string;
   leaveApprovalPolicy?: AdminWorkspaceSummary['leaveApprovalPolicy'];
   planCode?: AdminWorkspaceSummary['planCode'];
   seatsPurchased?: number;
+  logoUrl?: string | null;
 }) {
   try {
     const { data } = await apiClient.patch('/workspaces/current', payload);
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function updateCurrentWorkspaceLogo(logoUrl: string | null) {
+  try {
+    const { data } = await apiClient.patch('/workspaces/current/logo', { logoUrl });
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function fetchWorkspaceDepartments(): Promise<WorkspaceDepartmentRecord[]> {
+  try {
+    const { data } = await apiClient.get<WorkspaceDepartmentRecord[]>('/workspaces/current/departments');
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function createWorkspaceDepartment(payload: {
+  name: string;
+  nameAr?: string;
+  code?: string;
+}): Promise<WorkspaceDepartmentRecord> {
+  try {
+    const { data } = await apiClient.post<WorkspaceDepartmentRecord>(
+      '/workspaces/current/departments',
+      payload,
+    );
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function deleteWorkspaceDepartment(departmentId: string) {
+  try {
+    const { data } = await apiClient.delete(
+      `/workspaces/current/departments/${encodeURIComponent(departmentId)}`,
+    );
     return data;
   } catch (error) {
     throw toApiError(error);
@@ -343,13 +445,97 @@ export async function fetchWorkspaceInvites(): Promise<WorkspaceInviteRecord[]> 
 
 export async function createWorkspaceInvite(payload: {
   email: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  employeeId?: string;
+  branchId?: string;
   role?: WorkspaceMemberRole;
   jobTitle?: string;
   department?: string;
+  departmentId?: string;
   reportsToMembershipId?: string;
-}): Promise<{ invite: WorkspaceInviteRecord; inviteToken: string }> {
+  sendEmail?: boolean;
+}): Promise<{
+  invite: WorkspaceInviteRecord;
+  inviteToken: string;
+  emailQueued?: boolean;
+  temporaryPassword?: string;
+}> {
   try {
     const { data } = await apiClient.post('/workspaces/current/invites', payload);
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function resendWorkspaceInvite(inviteId: string): Promise<{
+  invite: WorkspaceInviteRecord;
+  inviteToken: string;
+  emailQueued?: boolean;
+  temporaryPassword?: string;
+}> {
+  try {
+    const { data } = await apiClient.post(
+      `/workspaces/current/invites/${encodeURIComponent(inviteId)}/resend`,
+    );
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function previewPublicInvite(token: string): Promise<PublicInvitePreview> {
+  try {
+    const { data } = await apiClient.get<PublicInvitePreview>(
+      `/workspaces/invites/preview/${encodeURIComponent(token.trim())}`,
+    );
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function verifyInviteTempPassword(
+  token: string,
+  temporaryPassword: string,
+): Promise<{
+  verified: boolean;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  role?: WorkspaceMemberRole;
+  jobTitle?: string | null;
+  department?: string | null;
+}> {
+  try {
+    const { data } = await apiClient.post('/workspaces/invites/verify-temp-password', {
+      token: token.trim(),
+      temporaryPassword: temporaryPassword.trim(),
+    });
+    return data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export async function completePublicInvite(payload: {
+  token: string;
+  temporaryPassword?: string;
+  password: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+}): Promise<CompletePublicInviteResult> {
+  try {
+    const { data } = await apiClient.post<CompletePublicInviteResult>(
+      '/workspaces/invites/complete',
+      {
+        ...payload,
+        token: payload.token.trim(),
+      },
+    );
     return data;
   } catch (error) {
     throw toApiError(error);
@@ -437,6 +623,10 @@ export interface PlatformWorkspaceRecord {
   currency: string;
   planCode: AdminWorkspaceSummary['planCode'];
   status: PlatformWorkspaceStatus;
+  logoUrl?: string | null;
+  subscriptionStatus?: 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'SUSPENDED';
+  trialEndsAt?: string | null;
+  trial?: AdminWorkspaceSummary['trial'];
   createdAt: string;
   owner: { id: string; email: string; fullName: string } | null;
   entitlements: AdminWorkspaceEntitlements;
@@ -497,6 +687,8 @@ export async function updatePlatformWorkspace(
     planCode?: AdminWorkspaceSummary['planCode'];
     seatsPurchased?: number;
     status?: PlatformWorkspaceStatus;
+    subscriptionStatus?: 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'SUSPENDED';
+    extendTrialDays?: number;
   },
 ) {
   try {

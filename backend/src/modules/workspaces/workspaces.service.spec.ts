@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import {
   MembershipRole,
   MembershipStatus,
@@ -39,6 +45,9 @@ function buildService() {
       create: jest.fn(),
       update: jest.fn(),
     },
+    branch: { findFirst: jest.fn() },
+    leaveBalance: { createMany: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     ssoConnection: { findUnique: jest.fn(), upsert: jest.fn() },
     ssoGroupMapping: { findMany: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn() },
     subscription: { upsert: jest.fn() },
@@ -659,5 +668,227 @@ describe('Phase D platform onboarding (createClientWorkspace)', () => {
 
     expect(result.accountCreated).toBe(true);
     expect(prisma.membership.create.mock.calls[0][0].data.userId).toBe('user-client');
+  });
+});
+
+describe('Phase 1 Standalone Invite Flow (Email, Resend, Two-Step Onboarding)', () => {
+  it('queues an automated invite email with temporary password and stores onboarding fields', async () => {
+    const { prisma, queue, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-1',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-1',
+      name: 'Demo Retail Co',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.membership.count.mockResolvedValue(12);
+    prisma.invite.count.mockResolvedValue(0);
+    prisma.membership.findFirst.mockResolvedValue(null);
+    prisma.invite.findFirst.mockResolvedValue(null);
+    prisma.user.findUnique.mockImplementation(async (args: any) => {
+      if (args?.where?.id === 'user-owner') return { fullName: 'Sara Alotaibi' };
+      return null;
+    });
+    prisma.invite.create.mockImplementation(async ({ data }: any) => ({
+      id: 'inv-1',
+      ...data,
+      createdAt: new Date(),
+    }));
+
+    const res = await service.createInvite('ws-1', 'user-owner', {
+      email: 'talha@demo.test',
+      firstName: 'Talha',
+      lastName: 'Naseeb',
+      jobTitle: 'Sales Associate',
+      department: 'Sales',
+      role: MembershipRole.EMPLOYEE,
+    });
+
+    expect(res.emailQueued).toBe(true);
+    expect(res.temporaryPassword).toBeDefined();
+    expect(res.invite.firstName).toBe('Talha');
+    expect(queue.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'EMAIL',
+        eventType: 'WORKSPACE_INVITE_EMAIL',
+        payloadJson: expect.objectContaining({
+          to: 'talha@demo.test',
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('blocks inviting or resending to an already-active member and sends no email', async () => {
+    const { prisma, queue, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-1',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-1',
+      name: 'Demo Retail Co',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.membership.count.mockResolvedValue(5);
+    prisma.invite.count.mockResolvedValue(0);
+    prisma.membership.findFirst.mockResolvedValue({
+      id: 'mem-existing',
+      status: MembershipStatus.ACTIVE,
+    });
+
+    await expect(
+      service.createInvite('ws-1', 'user-owner', { email: 'active@demo.test' }),
+    ).rejects.toThrow(ConflictException);
+    expect(queue.enqueue).not.toHaveBeenCalled();
+
+    // Resend also refuses to email an active member.
+    prisma.invite.findFirst.mockResolvedValue({
+      id: 'inv-old',
+      workspaceId: 'ws-1',
+      email: 'active@demo.test',
+      acceptedAt: null,
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      workspace: { id: 'ws-1', name: 'Demo Retail Co' },
+    });
+    await expect(
+      service.resendInvite('ws-1', 'inv-old', 'user-owner'),
+    ).rejects.toThrow(ConflictException);
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('verifies temporary password in Step 1 and activates new employee with zero phantom salary in Step 2', async () => {
+    const { prisma, service } = buildService();
+    const tempHash = await bcrypt.hash('MqTemp999999!', 10);
+    const futureExpiry = new Date(Date.now() + 86_400_000);
+    const inviteRow = {
+      id: 'inv-1',
+      workspaceId: 'ws-1',
+      email: 'talha@demo.test',
+      firstName: 'Talha',
+      lastName: 'Naseeb',
+      phone: '+966501112233',
+      employeeId: 'EMP-1042',
+      branchId: 'branch-1',
+      role: MembershipRole.EMPLOYEE,
+      jobTitle: 'Sales Associate',
+      department: 'Sales',
+      reportsToMembershipId: null,
+      temporaryPasswordHash: tempHash,
+      failedVerifyAttempts: 0,
+      expiresAt: futureExpiry,
+      acceptedAt: null,
+      revokedAt: null,
+      workspace: {
+        id: 'ws-1',
+        name: 'Demo Retail Co',
+        nameAr: 'شركة التجزئة',
+        slug: 'demo-retail',
+        logoUrl: null,
+        type: WorkspaceType.BUSINESS,
+      },
+    };
+    prisma.invite.findUnique.mockResolvedValue(inviteRow);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-1',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.membership.count.mockResolvedValue(12);
+    prisma.user.create.mockImplementation(async ({ data }: any) => ({
+      id: 'user-talha',
+      ...data,
+    }));
+    prisma.membership.create.mockImplementation(async ({ data }: any) => ({
+      id: 'mem-talha',
+      ...data,
+    }));
+
+    // Wrong temporary password increments attempt counter and rejects.
+    await expect(
+      service.verifyInviteTempPassword({
+        token: 'raw-invite-token-1234',
+        temporaryPassword: 'WrongPassword!',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(prisma.invite.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'inv-1' },
+        data: { failedVerifyAttempts: 1 },
+      }),
+    );
+
+    // Correct temporary password passes Step 1.
+    const verified = await service.verifyInviteTempPassword({
+      token: 'raw-invite-token-1234',
+      temporaryPassword: 'MqTemp999999!',
+    });
+    expect(verified.verified).toBe(true);
+    expect(verified.email).toBe('talha@demo.test');
+
+    // Step 2 completes activation, sets new password, zero phantom salary, and marks accepted.
+    const completed = await service.completeInvite({
+      token: 'raw-invite-token-1234',
+      temporaryPassword: 'MqTemp999999!',
+      password: 'MyNewStrongPassword123!',
+      firstName: 'Talha',
+      lastName: 'Naseeb',
+    });
+    expect(completed.activated).toBe(true);
+    expect(completed.accountCreated).toBe(true);
+    expect(completed.canAccessWebAdmin).toBe(false);
+    const createdUserData = prisma.user.create.mock.calls[0][0].data;
+    expect(createdUserData.basicSalarySar).toBe(0);
+    expect(createdUserData.housingAllowanceSar).toBe(0);
+    expect(createdUserData.transportAllowanceSar).toBe(0);
+    expect(createdUserData.iban).toBeNull();
+    expect(createdUserData.mustChangePassword).toBe(false);
+    expect(await bcrypt.compare('MyNewStrongPassword123!', createdUserData.passwordHash)).toBe(
+      true,
+    );
+  });
+
+  it('returns only minimal masked metadata from public previewInvite without leaking PII or logos', async () => {
+    const { prisma, service } = buildService();
+    prisma.invite.findUnique.mockResolvedValue({
+      email: 'talhanaseeb27@gmail.com',
+      temporaryPasswordHash: 'hash',
+      failedVerifyAttempts: 0,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      acceptedAt: null,
+      revokedAt: null,
+      workspace: { name: 'Demo Retail Co', nameAr: 'شركة التجزئة' },
+    });
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    const preview = (await service.previewInvite('valid-token-12345678')) as Record<string, unknown>;
+    expect(preview).toEqual({
+      status: 'VALID',
+      maskedEmail: 'ta***@gmail.com',
+      workspaceName: 'Demo Retail Co',
+      workspaceNameAr: 'شركة التجزئة',
+      accountExists: false,
+      requiresTemporaryPassword: true,
+      locked: false,
+    });
+    expect(preview.email).toBeUndefined();
+    expect(preview.firstName).toBeUndefined();
+    expect(preview.inviterName).toBeUndefined();
+    expect(preview.logoUrl).toBeUndefined();
   });
 });

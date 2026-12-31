@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Upload,
   Users,
 } from 'lucide-react';
 import type { AdminBranch, AdminEmployee } from '../data/mockAdminData';
@@ -18,6 +19,7 @@ import { mapEmployee } from '../api/client';
 import { employeeStatusLabel } from '../services/employeeForm';
 import { formatEnumLabel } from '../utils/format';
 import { EmployeeFormDrawer } from './EmployeeFormDrawer';
+import { ImportEmployeesDrawer } from './ImportEmployeesDrawer';
 import { EmploymentChangeDrawer } from './EmploymentChangeDrawer';
 import { DeactivateEmployeeDialog } from './DeactivateEmployeeDialog';
 import { useToast } from './ui/ToastProvider';
@@ -58,7 +60,7 @@ interface QueryState {
   pageSize: number;
 }
 
-type DrawerKind = 'create' | 'edit' | 'change' | 'deactivate' | 'profile' | null;
+type DrawerKind = 'create' | 'edit' | 'change' | 'deactivate' | 'profile' | 'import' | null;
 
 type TemporaryCredential = { name: string; password: string } | null;
 
@@ -492,17 +494,30 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             : 'Server-paginated records with profile editing and audited lifecycle changes.'
         }
         actions={
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setSelected(null);
-              setDrawer('create');
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            <span>{isArabic ? 'إضافة موظف' : 'Onboard employee'}</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => {
+                setSelected(null);
+                setDrawer('import');
+              }}
+            >
+              <Upload size={15} aria-hidden="true" />
+              <span>{isArabic ? 'استيراد CSV' : 'Import CSV'}</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setSelected(null);
+                setDrawer('create');
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              <span>{isArabic ? 'إضافة موظف' : 'Onboard employee'}</span>
+            </Button>
+          </div>
         }
       />
 
@@ -1002,6 +1017,15 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           </div>
         </ModalShell>
       )}
+      <ImportEmployeesDrawer
+        open={drawer === 'import'}
+        isArabic={isArabic}
+        onClose={() => setDrawer(null)}
+        onImported={async () => {
+          setReloadToken((t) => t + 1);
+          await onChanged();
+        }}
+      />
     </div>
   );
 };
