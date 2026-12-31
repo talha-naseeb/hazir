@@ -191,15 +191,31 @@ export class AttendanceService {
   }
 
   async getTeamAttendance(
-    _managerUserId: string,
+    managerUserId: string,
     date?: string,
     workspaceId?: string | null,
+    actorRole?: string | null,
   ) {
-    return this.queries.getTeamAttendance(_managerUserId, date, workspaceId);
+    return this.queries.getTeamAttendance(
+      managerUserId,
+      date,
+      workspaceId,
+      actorRole,
+    );
   }
 
-  async getTeamStatus(date?: string, workspaceId?: string | null) {
-    return this.queries.getTeamStatus(date, workspaceId);
+  async getTeamStatus(
+    date?: string,
+    workspaceId?: string | null,
+    managerUserId?: string | null,
+    actorRole?: string | null,
+  ) {
+    return this.queries.getTeamStatus(
+      date,
+      workspaceId,
+      managerUserId,
+      actorRole,
+    );
   }
 
   // ---- Shifts (attendance-shifts.service) ----

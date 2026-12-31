@@ -27,7 +27,10 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
-import { buildPasswordResetEmail } from '../../common/templates/email-templates';
+import {
+  buildPasswordResetEmail,
+  buildRegistrationConfirmationEmail,
+} from '../../common/templates/email-templates';
 import { LoginDto, RegisterDto, SsoLoginDto } from './dto/login.dto';
 import {
   ChangePasswordDto,
@@ -36,6 +39,8 @@ import {
   ResetPasswordDto,
 } from './dto/change-password.dto';
 import {
+  decryptResetToken,
+  encryptResetToken,
   generateResetCode,
   hashResetCode,
   resetCodeMatches,
@@ -109,7 +114,7 @@ export class AuthService {
     const employeeId = `EMP-${randomBytes(3).toString('hex').toUpperCase()}`;
     const year = new Date().getFullYear();
 
-    const { user, workspace, membership } = await this.prisma.$transaction(async (tx) => {
+    const { user, workspace } = await this.prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({
         data: {
           employeeId,
@@ -187,13 +192,36 @@ export class AuthService {
         ],
       });
 
+      const welcome = buildRegistrationConfirmationEmail({
+        fullName: createdUser.fullName,
+        email: createdUser.email,
+        workspaceName: updatedWorkspace.name,
+        loginUrl: this.configService.get<string>('email.resetBaseUrl'),
+      });
+      await this.queue.enqueue(
+        {
+          idempotencyKey: `EMAIL:AUTH_REGISTERED:${createdUser.id}`,
+          provider: 'EMAIL',
+          eventType: 'AUTH_REGISTRATION_WELCOME_EMAIL',
+          resourceId: createdUser.id,
+          payloadJson: {
+            to: createdUser.email,
+            workspaceId: updatedWorkspace.id,
+            subject: welcome.subject,
+            message: welcome.message,
+            html: welcome.html,
+          },
+        },
+        tx,
+      );
+
       await this.audit.record(
         {
           workspaceId: updatedWorkspace.id,
           actorUserId: createdUser.id,
           action: 'AUTH_REGISTERED',
           resource: 'Workspace',
-          details: { workspaceType, planCode, slug: updatedWorkspace.slug },
+          details: { workspaceType, planCode, slug: updatedWorkspace.slug, emailQueued: true },
           ipAddress: meta.ipAddress,
         },
         tx,
@@ -202,41 +230,20 @@ export class AuthService {
       return {
         user: createdUser,
         workspace: updatedWorkspace,
-        membership: createdMembership,
       };
     });
 
-    const issued = await this.sessionService.createSession({
-      userId: user.id,
-      role: user.role,
-      workspaceId: workspace.id,
-      membershipId: membership.id,
-      ...meta,
-    });
-
     return {
-      accessToken: this.signAccessToken(user, issued.sessionId, {
-        workspaceId: workspace.id,
-        membershipId: membership.id,
-        workspaceRole: membership.role,
-        sv: membership.sessionVersion,
-      }),
-      refreshToken: issued.refreshToken,
-      expiresIn: this.configService.get<string>('auth.accessTokenTtl') || '15m',
-      user: this.toPublicUser(user),
+      registered: true,
+      message: 'Account registered. Check your email.',
+      email: user.email,
       workspace: {
         id: workspace.id,
         type: workspace.type,
         name: workspace.name,
         slug: workspace.slug,
-        planCode: workspace.planCode,
       },
-      membership: {
-        id: membership.id,
-        role: membership.role,
-        sessionVersion: membership.sessionVersion,
-      },
-      entitlements,
+      emailQueued: true,
     };
   }
 
@@ -393,74 +400,35 @@ export class AuthService {
   async discover(rawEmail: string) {
     const email = rawEmail.trim().toLowerCase();
     const domain = email.split('@')[1] ?? '';
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: {
-        id: true,
-        isActive: true,
-        memberships: {
-          where: { status: 'ACTIVE' },
-          include: {
-            workspace: {
-              include: {
-                ssoConnection: {
-                  select: {
-                    provider: true,
-                    domain: true,
-                    enforced: true,
-                    status: true,
-                  },
-                },
-              },
-            },
-          },
-        },
+    if (!domain) {
+      return { passwordAllowed: true, workspaces: [] };
+    }
+
+    const domainSso = await this.prisma.ssoConnection.findFirst({
+      where: {
+        domain,
+        enforced: true,
+        status: 'VERIFIED',
+        workspace: { status: WorkspaceStatus.ACTIVE },
+      },
+      include: {
+        workspace: { select: { name: true, type: true } },
       },
     });
 
-    if (!user || !user.isActive) {
-      const domainSso = domain
-        ? await this.prisma.ssoConnection.findFirst({
-            where: {
-              domain,
-              enforced: true,
-              status: 'VERIFIED',
+    return {
+      passwordAllowed: !domainSso,
+      workspaces: domainSso
+        ? [
+            {
+              name: domainSso.workspace.name,
+              type: domainSso.workspace.type,
+              ssoRequired: true,
+              provider: domainSso.provider,
             },
-            include: {
-              workspace: { select: { id: true, name: true, type: true } },
-            },
-          })
-        : null;
-      return {
-        passwordAllowed: !domainSso,
-        workspaces: domainSso
-          ? [
-              {
-                id: domainSso.workspace.id,
-                name: domainSso.workspace.name,
-                type: domainSso.workspace.type,
-                ssoRequired: true,
-                provider: domainSso.provider,
-              },
-            ]
-          : [],
-      };
-    }
-
-    const workspaces = user.memberships.map((m) => {
-      const sso = m.workspace.ssoConnection;
-      const ssoRequired = Boolean(sso?.enforced);
-      return {
-        id: m.workspace.id,
-        name: m.workspace.name,
-        type: m.workspace.type,
-        ssoRequired,
-        provider: sso?.provider ?? null,
-      };
-    });
-
-    const passwordAllowed = !workspaces.some((w) => w.ssoRequired);
-    return { passwordAllowed, workspaces };
+          ]
+        : [],
+    };
   }
 
   async switchWorkspace(
@@ -556,6 +524,7 @@ export class AuthService {
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('User profile not found.');
+    await this.assertPasswordFlowAllowedForSso(user.id);
     const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
     if (!matches) throw new UnauthorizedException('The current password is incorrect.');
     if (dto.currentPassword === dto.newPassword) {
@@ -596,43 +565,52 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
     if (user && user.isActive) {
-      const resetToken = this.jwtService.sign(
+      await this.assertPasswordFlowAllowedForSso(user.id);
+      const resetTtlMinutes = 24 * 60;
+      const rawResetJwt = this.jwtService.sign(
         {
           sub: user.id,
           email: user.email,
           purpose: 'PASSWORD_RESET',
           pwdFp: user.passwordHash.slice(-12),
         },
-        { expiresIn: '15m' },
+        { expiresIn: '24h' },
+      );
+      const resetToken = encryptResetToken(
+        rawResetJwt,
+        this.configService.get<string>('jwt.secret')!,
       );
 
       const resetCode = generateResetCode();
-      try {
-        const rendered = buildPasswordResetEmail({
-          fullName: user.fullName,
-          email: user.email,
-          resetToken,
-          resetCode,
-          expiresInMinutes: 15,
-        });
-        // R1: reset-email outbox row + notification in one transaction.
-        // The 6-digit code row rides the same transaction: one active code
-        // per user, a new request replaces (invalidates) the previous one.
-        await this.prisma.$transaction(async (tx) => {
-        await tx.passwordResetCode.upsert({
-          where: { userId: user.id },
-          create: {
-            userId: user.id,
-            codeHash: hashResetCode(user.id, resetCode),
-            expiresAt: new Date(Date.now() + 15 * 60_000),
-          },
-          update: {
-            codeHash: hashResetCode(user.id, resetCode),
-            expiresAt: new Date(Date.now() + 15 * 60_000),
-            attempts: 0,
-            consumedAt: null,
-          },
-        });
+      const rendered = buildPasswordResetEmail({
+        fullName: user.fullName,
+        email: user.email,
+        resetToken,
+        resetCode,
+        expiresInMinutes: resetTtlMinutes,
+        resetBaseUrl: this.configService.get<string>('email.resetBaseUrl'),
+        channel: dto.channel,
+      });
+      // R1: reset-email outbox row + notification in one transaction.
+      // The 6-digit code row rides the same transaction for mobile/unspecified
+      // channels (one active code per user; web-only requests skip storing a code).
+      await this.prisma.$transaction(async (tx) => {
+        if (dto.channel !== 'web') {
+          await tx.passwordResetCode.upsert({
+            where: { userId: user.id },
+            create: {
+              userId: user.id,
+              codeHash: hashResetCode(user.id, resetCode),
+              expiresAt: new Date(Date.now() + resetTtlMinutes * 60_000),
+            },
+            update: {
+              codeHash: hashResetCode(user.id, resetCode),
+              expiresAt: new Date(Date.now() + resetTtlMinutes * 60_000),
+              attempts: 0,
+              consumedAt: null,
+            },
+          });
+        }
         await this.queue.enqueue({
           idempotencyKey: `EMAIL:PWD_RESET:${user.id}:${resetToken.slice(-12)}`,
           provider: 'EMAIL',
@@ -643,7 +621,7 @@ export class AuthService {
             subject: rendered.subject,
             message: rendered.message,
             html: rendered.html,
-            expiresInMinutes: 15,
+            expiresInMinutes: resetTtlMinutes,
           },
         }, tx);
         await (tx as any).notification?.create({
@@ -652,15 +630,18 @@ export class AuthService {
             type: 'SYSTEM', // NotificationType has no SECURITY value; this create silently failed before R1
             title: 'Password Reset Requested',
             titleAr: 'طلب إعادة تعيين كلمة المرور',
-            body: 'A password reset link was requested for your Hazir account (valid for 15 minutes).',
-            bodyAr: 'تم طلب رابط إعادة تعيين كلمة المرور لحسابك في حاضر (صالح لمدة 15 دقيقة).',
-            dataJson: { action: 'FORGOT_PASSWORD' },
+            body:
+              dto.channel === 'mobile'
+                ? 'A 6-digit password reset code was requested for your Hazir account (valid for 24 hours).'
+                : 'A password reset link was requested for your Hazir account (valid for 24 hours).',
+            bodyAr:
+              dto.channel === 'mobile'
+                ? 'تم طلب رمز إعادة تعيين كلمة المرور لحسابك في حاضر (صالح لمدة 24 ساعة).'
+                : 'تم طلب رابط إعادة تعيين كلمة المرور لحسابك في حاضر (صالح لمدة 24 ساعة).',
+            dataJson: { action: 'FORGOT_PASSWORD', channel: dto.channel ?? 'both' },
           },
         });
-        });
-      } catch {
-        // Non-blocking in unit-test or offline environments
-      }
+      });
 
       await this.audit.record({
         actorUserId: user.id,
@@ -671,60 +652,107 @@ export class AuthService {
       });
 
       return {
-        message:
-          'If an active account matches that email, password reset instructions have been sent.',
-        ...(this.configService.get<string>('environment') !== 'production'
+        message: 'Reset link sent. Check your email.',
+        // Only expose raw reset credentials to automated tests; dev/staging/prod must deliver via email.
+        ...(this.configService.get<string>('environment') === 'test'
           ? { resetToken, resetCode }
           : {}),
       };
     }
 
-    return {
-      message:
-        'If an active account matches that email, password reset instructions have been sent.',
-    };
+    // Talha's decision (2026-12-31): explicit feedback instead of the
+    // anti-enumeration always-success response. Enumeration risk is
+    // mitigated by the tightened 3/min/IP throttle on the endpoint.
+    throw new NotFoundException({
+      code: 'ACCOUNT_NOT_FOUND',
+      message: 'No account found for this email.',
+    });
+  }
+
+  private decodeResetToken(
+    token: string,
+    expiredMsg: string,
+    invalidMsg: string,
+  ): { sub: string; email?: string; pwdFp?: string } {
+    const rawJwt = decryptResetToken(
+      token,
+      this.configService.get<string>('jwt.secret')!,
+    );
+    if (!rawJwt) {
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_INVALID',
+        message: invalidMsg,
+      });
+    }
+    let decoded: { sub?: string; email?: string; purpose?: string; pwdFp?: string };
+    try {
+      decoded = this.jwtService.verify(rawJwt);
+    } catch (err: any) {
+      if (err?.name === 'TokenExpiredError') {
+        throw new UnauthorizedException({
+          code: 'RESET_TOKEN_EXPIRED',
+          message: expiredMsg,
+        });
+      }
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_INVALID',
+        message: invalidMsg,
+      });
+    }
+    if (decoded.purpose !== 'PASSWORD_RESET' || !decoded.sub) {
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_INVALID',
+        message: invalidMsg,
+      });
+    }
+    return { sub: decoded.sub, email: decoded.email, pwdFp: decoded.pwdFp };
   }
 
   async verifyResetToken(token: string) {
-    let decoded: { sub?: string; email?: string; purpose?: string; pwdFp?: string };
-    try {
-      decoded = this.jwtService.verify(token);
-    } catch {
-      throw new UnauthorizedException('Password reset link is invalid or has expired.');
-    }
-    if (decoded.purpose !== 'PASSWORD_RESET' || !decoded.sub) {
-      throw new UnauthorizedException('Invalid password reset link.');
-    }
+    const decoded = this.decodeResetToken(
+      token,
+      'Reset link has expired.',
+      'Invalid reset link.',
+    );
     const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid password reset link.');
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_INVALID',
+        message: 'Invalid reset link.',
+      });
     }
     if (decoded.pwdFp && user.passwordHash.slice(-12) !== decoded.pwdFp) {
-      throw new UnauthorizedException('This password reset link has already been used.');
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_USED',
+        message: 'Reset link has already been used.',
+      });
     }
     return { valid: true, email: user.email };
   }
 
   async resetPasswordWithToken(dto: ResetPasswordDto, meta: RequestMeta = {}) {
-    let decoded: { sub?: string; purpose?: string; pwdFp?: string };
-    try {
-      decoded = this.jwtService.verify(dto.token);
-    } catch {
-      throw new UnauthorizedException('Password reset token is invalid or has expired.');
-    }
-
-    if (decoded.purpose !== 'PASSWORD_RESET' || !decoded.sub) {
-      throw new UnauthorizedException('Invalid password reset token.');
-    }
+    const decoded = this.decodeResetToken(
+      dto.token,
+      'Reset link has expired.',
+      'Invalid reset link.',
+    );
 
     const user = await this.prisma.user.findUnique({ where: { id: decoded.sub } });
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid password reset token.');
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_INVALID',
+        message: 'Invalid reset link.',
+      });
     }
 
     if (decoded.pwdFp && user.passwordHash.slice(-12) !== decoded.pwdFp) {
-      throw new UnauthorizedException('This password reset token has already been used.');
+      throw new UnauthorizedException({
+        code: 'RESET_TOKEN_USED',
+        message: 'Reset link has already been used.',
+      });
     }
+
+    await this.assertPasswordFlowAllowedForSso(user.id);
 
     return this.applyPasswordReset(user, dto.newPassword, meta, 'link');
   }
@@ -771,16 +799,45 @@ export class AuthService {
       );
     }
 
-    // Consume before applying so the code can never be replayed.
-    await this.prisma.passwordResetCode.update({
-      where: { id: record.id },
+    await this.assertPasswordFlowAllowedForSso(user.id);
+
+    // Consume atomically before applying so parallel requests cannot replay or bypass the attempt cap.
+    const consumed = await this.prisma.passwordResetCode.updateMany({
+      where: {
+        id: record.id,
+        consumedAt: null,
+        attempts: { lt: AuthService.MAX_RESET_CODE_ATTEMPTS },
+        expiresAt: { gt: new Date() },
+      },
       data: { consumedAt: new Date() },
     });
+    if (consumed.count === 0) {
+      throw invalid();
+    }
 
     return this.applyPasswordReset(user, dto.newPassword, meta, 'code');
   }
 
   private static readonly MAX_RESET_CODE_ATTEMPTS = 5;
+
+  private async assertPasswordFlowAllowedForSso(userId: string): Promise<void> {
+    const enforcedSso = await this.prisma.ssoConnection.findFirst({
+      where: {
+        enforced: true,
+        workspace: {
+          memberships: {
+            some: { userId, status: 'ACTIVE' },
+          },
+        },
+      },
+      select: { provider: true, workspaceId: true },
+    });
+    if (enforcedSso) {
+      throw new ForbiddenException(
+        `Password login is disabled because ${enforcedSso.provider} SSO is enforced for your workspace.`,
+      );
+    }
+  }
 
   private async applyPasswordReset(
     user: { id: string; email: string; passwordHash: string },
@@ -886,22 +943,7 @@ export class AuthService {
       throw new UnauthorizedException('This account has been deactivated. Please contact HR.');
     }
 
-    const enforcedSso = await this.prisma.ssoConnection.findFirst({
-      where: {
-        enforced: true,
-        workspace: {
-          memberships: {
-            some: { userId: user.id, status: 'ACTIVE' },
-          },
-        },
-      },
-      select: { provider: true, workspaceId: true },
-    });
-    if (enforcedSso) {
-      throw new ForbiddenException(
-        `Password login is disabled because ${enforcedSso.provider} SSO is enforced for your workspace.`,
-      );
-    }
+    await this.assertPasswordFlowAllowedForSso(user.id);
 
     if (user.failedLoginAttempts > 0 || user.lockedUntil) {
       await this.prisma.user.updateMany({

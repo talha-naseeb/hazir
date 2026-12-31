@@ -36,7 +36,8 @@ import { createThrottlerStorage } from './common/throttler/redis-throttler.stora
       load: [configuration],
     }),
     ThrottlerModule.forRoot({
-      throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+      errorMessage: 'Too many requests. Please wait a minute and try again.',
       skipIf: () => process.env.THROTTLE_DISABLED === 'true',
       // Phase E (WS6): Redis-backed counters when REDIS_URL is set
       // (shared across instances); undefined → the default in-process

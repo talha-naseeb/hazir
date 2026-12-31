@@ -1,3 +1,4 @@
+import { IntegrationsController } from './integrations.controller';
 import { IntegrationsService } from './integrations.service';
 
 /**
@@ -9,6 +10,18 @@ import { IntegrationsService } from './integrations.service';
 describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
   function buildService() {
     const prisma = {
+      integrationConfig: {
+        findFirst: jest.fn().mockImplementation(({ where }) =>
+          Promise.resolve({
+            id: `cfg-${where.provider}`,
+            provider: where.provider,
+            workspaceId: where.workspaceId ?? null,
+            enabled: where.provider !== 'ENTRA_SSO',
+            simulateFailure: false,
+          }),
+        ),
+        create: jest.fn(),
+      },
       integrationOutboxEvent: {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
@@ -302,5 +315,84 @@ describe('IntegrationsService outbox workspace scoping (Phase D)', () => {
     expect(stats).toEqual({ pending: 0, running: 0, delivered: 0, failed: 0, dead: 0 });
     expect(prisma.integrationOutboxEvent.count).not.toHaveBeenCalled();
     expect(queue.stats).not.toHaveBeenCalled();
+  });
+
+  it('W6: scopes getAllConfigs outboxSummary to the caller workspace via findMany', async () => {
+    const { prisma, service } = buildService();
+    prisma.integrationOutboxEvent.findMany.mockResolvedValueOnce([
+      { provider: 'TEAMS', status: 'DELIVERED' },
+      { provider: 'TEAMS', status: 'DELIVERED' },
+      { provider: 'OUTLOOK', status: 'FAILED' },
+      { provider: 'EMAIL', status: 'PENDING' },
+    ]);
+
+    const result = await service.getAllConfigs('ws-a');
+
+    expect(prisma.integrationOutboxEvent.findMany).toHaveBeenCalledWith({
+      where: { workspaceId: 'ws-a' },
+      select: { provider: true, status: true },
+    });
+    expect(result.configs).toHaveLength(3);
+    expect(result.outboxSummary).toEqual([
+      { provider: 'TEAMS', status: 'DELIVERED', count: 2 },
+      { provider: 'OUTLOOK', status: 'FAILED', count: 1 },
+      { provider: 'EMAIL', status: 'PENDING', count: 1 },
+    ]);
+  });
+
+  it('W6: returns unscoped outboxSummary when platformWide is true', async () => {
+    const { prisma, service } = buildService();
+    prisma.integrationOutboxEvent.findMany.mockResolvedValueOnce([
+      { provider: 'EMAIL', status: 'DEAD' },
+      { provider: 'EMAIL', status: 'DEAD' },
+      { provider: 'TEAMS', status: 'DELIVERED' },
+    ]);
+
+    const result = await service.getAllConfigs(undefined, { platformWide: true });
+
+    expect(prisma.integrationOutboxEvent.findMany).toHaveBeenCalledWith({
+      select: { provider: true, status: true },
+    });
+    expect(result.outboxSummary).toEqual([
+      { provider: 'EMAIL', status: 'DEAD', count: 2 },
+      { provider: 'TEAMS', status: 'DELIVERED', count: 1 },
+    ]);
+  });
+
+  it('W6: fails closed with empty outboxSummary when workspaceId is missing and platformWide is not true', async () => {
+    const { prisma, service } = buildService();
+
+    await expect(service.getAllConfigs(undefined)).resolves.toMatchObject({
+      outboxSummary: [],
+    });
+    await expect(service.getAllConfigs(null)).resolves.toMatchObject({
+      outboxSummary: [],
+    });
+    await expect(
+      service.getAllConfigs(undefined, { platformWide: false }),
+    ).resolves.toMatchObject({
+      outboxSummary: [],
+    });
+
+    expect(prisma.integrationOutboxEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('W6: controller passes platformWide flag from user.isPlatformAdmin to getAllConfigs', async () => {
+    const getAllConfigs = jest.fn().mockResolvedValue({ configs: [], outboxSummary: [] });
+    const controller = new IntegrationsController({ getAllConfigs } as any);
+
+    await controller.getAdminConfigs({
+      id: 'u-admin',
+      workspaceId: 'ws-a',
+      isPlatformAdmin: false,
+    } as any);
+    expect(getAllConfigs).toHaveBeenLastCalledWith('ws-a', { platformWide: false });
+
+    await controller.getAdminConfigs({
+      id: 'u-platform',
+      workspaceId: null,
+      isPlatformAdmin: true,
+    } as any);
+    expect(getAllConfigs).toHaveBeenLastCalledWith(null, { platformWide: true });
   });
 });

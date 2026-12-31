@@ -197,6 +197,21 @@ export class OutboxQueueService {
   }
 
   async markDelivered(id: string, externalMessageId: string | null): Promise<void> {
+    const existing = await this.prisma.integrationOutboxEvent.findUnique({
+      where: { id },
+      select: { provider: true, payloadJson: true },
+    });
+    let scrubbedPayload: Record<string, unknown> | undefined;
+    if (existing?.provider === 'EMAIL' && existing.payloadJson && typeof existing.payloadJson === 'object') {
+      const p = existing.payloadJson as Record<string, unknown>;
+      // Scrub delivered email bodies so reset links/temp passwords do not persist at rest.
+      scrubbedPayload = {
+        to: p.to ?? null,
+        subject: p.subject ?? null,
+        ...(p.workspaceId ? { workspaceId: p.workspaceId } : {}),
+        redacted: true,
+      };
+    }
     await this.prisma.integrationOutboxEvent.update({
       where: { id },
       data: {
@@ -205,6 +220,7 @@ export class OutboxQueueService {
         lastError: null,
         lockedAt: null,
         deliveredAt: new Date(),
+        ...(scrubbedPayload ? { payloadJson: scrubbedPayload as Prisma.InputJsonValue } : {}),
       },
     });
   }

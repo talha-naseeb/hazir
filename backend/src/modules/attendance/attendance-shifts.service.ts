@@ -19,6 +19,7 @@ export class AttendanceShiftsService {
     const assignment = await (this.prisma as any).shiftAssignment.findFirst({
       where: {
         userId,
+        ...(workspaceId ? { workspaceId } : {}),
         effectiveFrom: { lte: now },
         OR: [{ effectiveTo: null }, { effectiveTo: { gte: now } }],
       },
@@ -85,6 +86,13 @@ export class AttendanceShiftsService {
     const shift = await this.prisma.shift.findUnique({ where: { id: dto.shiftId } });
     if (!shift || (shift.workspaceId && shift.workspaceId !== workspaceId)) {
       throw new NotFoundException('Shift not found.');
+    }
+    const member = await this.prisma.membership.findFirst({
+      where: { workspaceId, userId: dto.userId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!member) {
+      throw new NotFoundException('Employee not found in this workspace.');
     }
     return this.prisma.shiftAssignment.create({
       data: {

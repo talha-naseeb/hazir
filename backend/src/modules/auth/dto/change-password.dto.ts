@@ -1,5 +1,5 @@
-import { IsEmail, IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ChangePasswordDto {
   @ApiProperty({ description: 'The current or temporary password' })
@@ -18,6 +18,21 @@ export class ForgotPasswordDto {
   @IsEmail()
   @IsNotEmpty()
   email: string;
+
+  @ApiPropertyOptional({
+    description: 'Originating client channel: web sends a reset URL link; mobile sends a 6-digit code',
+    enum: ['web', 'mobile'],
+  })
+  @IsOptional()
+  @IsIn(['web', 'mobile'])
+  channel?: 'web' | 'mobile';
+}
+
+export class VerifyResetTokenDto {
+  @ApiProperty({ description: 'Encrypted password reset token from the reset email link' })
+  @IsString()
+  @IsNotEmpty()
+  token: string;
 }
 
 export class ResetPasswordDto {

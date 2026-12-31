@@ -1259,12 +1259,33 @@ export class LeavesService {
   /**
    * Returns immutable audit ledger entries for balance reconciliation
    */
-  async getLedger(userId: string, targetUserId?: string, userRole?: string) {
+  async getLedger(
+    userId: string,
+    targetUserId?: string,
+    userRole?: string,
+    workspaceId?: string,
+  ) {
     const isHr = userRole === 'HR_ADMIN' || userRole === 'SUPER_ADMIN';
     const queryUserId = isHr && targetUserId ? targetUserId : userId;
 
+    if (queryUserId !== userId) {
+      if (!workspaceId) {
+        throw new NotFoundException('Employee not found in this workspace.');
+      }
+      const member = await this.prisma.membership.findFirst({
+        where: { workspaceId, userId: queryUserId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!member) {
+        throw new NotFoundException('Employee not found in this workspace.');
+      }
+    }
+
     return this.prisma.leaveBalanceLedger.findMany({
-      where: { userId: queryUserId },
+      where: {
+        userId: queryUserId,
+        ...(workspaceId ? { balance: { workspaceId } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         request: { select: { id: true, type: true, startDate: true, endDate: true } },

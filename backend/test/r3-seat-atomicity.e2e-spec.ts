@@ -30,18 +30,23 @@ describe('R3 — atomic seat consumption (R3-01..06)', () => {
 
   beforeEach(async () => {
     await resetDatabase();
+    const ownerEmail = unique('owner');
     const reg = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
         workspaceType: 'BUSINESS',
         workspaceName: `R3 Seats Co ${++seq}`,
-        email: unique('owner'),
+        email: ownerEmail,
         password: 'ShiftlyTest123!',
         firstName: 'Owner',
         lastName: 'User',
       })
       .expect(201);
-    ownerToken = reg.body.accessToken;
+    const ownerLogin = await request(app.getHttpServer())
+      .post('/api/auth/admin/login')
+      .send({ email: ownerEmail, password: 'ShiftlyTest123!' })
+      .expect(201);
+    ownerToken = ownerLogin.body.accessToken;
     workspaceId = reg.body.workspace.id;
     // Owner occupies seat 1 of 2: exactly one seat left to race for.
     await testPrisma.subscription.update({

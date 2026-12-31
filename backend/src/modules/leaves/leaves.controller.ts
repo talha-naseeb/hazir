@@ -14,6 +14,7 @@ import {
   SubmitLeaveRequestDto,
   LeaveDecisionDto,
   CancelLeaveRequestDto,
+  RescheduleLeaveDatesDto,
 } from './dto/leaves.dto';
 import { parseListQueryOptions } from '../../common/utils/pagination.util';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -43,6 +44,7 @@ export class LeavesController {
       user.id,
       targetUserId,
       user.workspaceRole ?? user.role,
+      user.workspaceId,
     );
   }
 
@@ -144,7 +146,7 @@ export class LeavesController {
   async updateDates(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Body() dto: { startDate: string; endDate: string },
+    @Body() dto: RescheduleLeaveDatesDto,
   ) {
     return this.leavesService.rescheduleRequest(
       id,

@@ -119,6 +119,15 @@ export class DocumentsService {
     if (!targetUser) {
       throw new NotFoundException('Employee not found.');
     }
+    if (targetUserId !== actorUserId && workspaceId) {
+      const member = await this.prisma.membership.findFirst({
+        where: { workspaceId, userId: targetUserId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!member) {
+        throw new NotFoundException('Employee not found.');
+      }
+    }
 
     if (
       dto.issuedDateIso &&
@@ -222,6 +231,9 @@ export class DocumentsService {
       if (!workspaceId) {
         throw new ForbiddenException('Workspace context is required.');
       }
+      if (doc.workspaceId && doc.workspaceId !== workspaceId) {
+        throw new NotFoundException('Document not found.');
+      }
       const ownerInWorkspace = await this.prisma.user.findFirst({
         where: {
           id: doc.userId,
@@ -274,7 +286,10 @@ export class DocumentsService {
     // Phase E (WS4): ?limit=&offset= paging (uncapped by default).
     const page = resolveListPagination(options);
     const docs = await this.prisma.employeeDocument.findMany({
-      where: { userId: targetUserId },
+      where: {
+        userId: targetUserId,
+        ...(!isOwner && workspaceId ? { workspaceId } : {}),
+      },
       include: { user: true },
       orderBy: { createdAt: 'desc' },
       take: page.take,

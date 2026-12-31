@@ -623,7 +623,7 @@ export class WorkspaceLifecycleService {
       entitlements,
       seats,
       accountCreated: result.temporaryPassword !== null,
-      ...(result.temporaryPassword
+      ...(result.temporaryPassword && process.env.NODE_ENV !== 'production'
         ? { temporaryPassword: result.temporaryPassword }
         : {}),
     };

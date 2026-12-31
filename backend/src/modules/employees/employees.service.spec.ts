@@ -23,6 +23,8 @@ function createPrismaMock() {
     membership: {
       // The tenant guard checks an ACTIVE membership before profile access.
       findFirst: jest.fn().mockResolvedValue({ id: 'membership-1' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: jest.fn().mockResolvedValue(0),
     },
     $transaction: jest.fn(),
   };
@@ -223,11 +225,16 @@ describe('EmployeesService deactivation safeguards', () => {
     const cancelQuery = prisma.leaveRequest.updateMany.mock.calls[0][0];
     expect(cancelQuery.where).toEqual({
       userId: 'emp-2',
+      workspaceId: 'ws-1',
       status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] },
     });
     expect(cancelQuery.data).toMatchObject({ status: 'REJECTED', decidedById: 'hr-1' });
     expect(cancelQuery.data.rejectionReason).toBeTruthy();
 
+    expect(prisma.membership.updateMany).toHaveBeenCalledWith({
+      where: { workspaceId: 'ws-1', userId: 'emp-2' },
+      data: { status: 'SUSPENDED', sessionVersion: { increment: 1 } },
+    });
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'emp-2' },
       data: { isActive: false },
@@ -239,6 +246,7 @@ describe('EmployeesService deactivation safeguards', () => {
         resource: 'User',
         details: {
           userId: 'emp-2',
+          workspaceId: 'ws-1',
           reason: 'Resigned',
           pendingLeaveRequestsCancelled: 2,
         },

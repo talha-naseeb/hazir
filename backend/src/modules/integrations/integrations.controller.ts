@@ -39,7 +39,9 @@ export class IntegrationsController {
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get all integration configs and outbox summary (HR/Super Admin)' })
   async getAdminConfigs(@CurrentUser() user: AuthenticatedUser) {
-    return this.integrationsService.getAllConfigs(user.workspaceId);
+    return this.integrationsService.getAllConfigs(user?.workspaceId, {
+      platformWide: Boolean(user?.isPlatformAdmin),
+    });
   }
 
   @Patch('admin/configs/:provider')

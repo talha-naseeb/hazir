@@ -5,8 +5,11 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 export enum LeaveType {
   ANNUAL = 'ANNUAL',
@@ -61,6 +64,10 @@ export class SubmitLeaveRequestDto {
   @ApiPropertyOptional({ example: 'https://storage.shiftly.app/attachments/medical-cert-01.pdf' })
   @IsString()
   @IsOptional()
+  @MaxLength(2048)
+  @Matches(/^https:\/\/[^\s"'<>]+$/i, {
+    message: 'attachmentUrl must be a valid https:// URL',
+  })
   attachmentUrl?: string;
 }
 
@@ -86,4 +93,18 @@ export class CancelLeaveRequestDto {
   @IsString()
   @IsOptional()
   reason?: string;
+}
+
+export class RescheduleLeaveDatesDto {
+  @ApiProperty({ example: '2026-11-10', description: 'New start date in ISO 8601 format' })
+  @Transform(({ obj }) => obj.startDate)
+  @IsISO8601({ strict: true })
+  @IsNotEmpty()
+  startDate!: string;
+
+  @ApiProperty({ example: '2026-11-12', description: 'New end date in ISO 8601 format' })
+  @Transform(({ obj }) => obj.endDate)
+  @IsISO8601({ strict: true })
+  @IsNotEmpty()
+  endDate!: string;
 }

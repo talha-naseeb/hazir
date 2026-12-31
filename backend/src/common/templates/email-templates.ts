@@ -249,45 +249,80 @@ export function buildPasswordResetEmail(params: {
   resetCode: string;
   expiresInMinutes?: number;
   resetBaseUrl?: string;
+  /** 'web' = reset URL link only; 'mobile' = 6-digit code only; omitted = both. */
+  channel?: 'web' | 'mobile';
 }): RenderedEmailTemplate {
-  const expires = params.expiresInMinutes ?? 15;
+  const expires = params.expiresInMinutes ?? 24 * 60;
+  const durationEn =
+    expires >= 60 && expires % 60 === 0
+      ? `${expires / 60} ${expires / 60 === 1 ? 'hour' : 'hours'}`
+      : `${expires} minutes`;
+  const durationAr =
+    expires >= 60 && expires % 60 === 0 ? `${expires / 60} ساعة` : `${expires} دقيقة`;
+  const includeLink = params.channel !== 'mobile';
+  const includeCode = params.channel !== 'web';
   const baseUrl = params.resetBaseUrl || 'https://app.hazir.online/workspace/login';
-  const resetUrl = `${baseUrl}?resetToken=${encodeURIComponent(params.resetToken)}&email=${encodeURIComponent(params.email)}`;
+  const resetUrl = `${baseUrl}?resetToken=${encodeURIComponent(params.resetToken)}`;
   const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
   const subject = 'Hazir — Reset Your Password';
   const groupedCode = `${params.resetCode.slice(0, 3)} ${params.resetCode.slice(3)}`;
-  const message =
-    `${greeting}\n\n` +
-    `We received a request to reset the password for ${params.email}.\n\n` +
-    `Reset Link (valid for ${expires} minutes):\n${resetUrl}\n\n` +
-    `Resetting from the Hazir Mobile App? Enter this code in the app:\n${groupedCode}\n\n` +
-    `The code expires in ${expires} minutes. If you did not request this, you can safely ignore this email.`;
+
+  const messageParts = [
+    greeting,
+    `We received a request to reset the password for ${params.email}.`,
+  ];
+  if (includeLink) {
+    messageParts.push(`Reset Link (valid for ${durationEn}):\n${resetUrl}`);
+  }
+  if (includeCode) {
+    messageParts.push(
+      `Resetting from the Hazir Mobile App? Enter this code in the app:\n${groupedCode}`,
+    );
+  }
+  messageParts.push(
+    `This expires in ${durationEn}. If you did not request this, you can safely ignore this email.`,
+  );
+  const message = messageParts.join('\n\n');
+
+  const introHtmlEn = includeLink
+    ? `<p style="margin:0 0 14px;">We received a password reset request for <strong>${escapeHtml(params.email)}</strong>. Click the button below within <strong>${durationEn}</strong> to choose a new password:</p>`
+    : `<p style="margin:0 0 14px;">We received a password reset request for <strong>${escapeHtml(params.email)}</strong>. Enter the 6-digit code below in the Hazir Mobile App within <strong>${durationEn}</strong>:</p>`;
+
+  const codePanelHtmlEn = includeCode
+    ? detailPanel(`
+      <div style="color:${PALETTE.secondary};margin-bottom:6px;text-align:center;">Resetting from the Hazir Mobile App? Enter this code in the app:</div>
+      <div style="text-align:center;font-size:32px;font-weight:800;letter-spacing:6px;color:${PALETTE.codeInk};">${escapeHtml(groupedCode)}</div>
+      <div style="color:${PALETTE.muted};margin-top:6px;text-align:center;font-size:12px;">The code expires in ${durationEn}.</div>
+    `)
+    : '';
 
   const bodyHtmlEn = `
     <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
-    <p style="margin:0 0 14px;">We received a password reset request for <strong>${escapeHtml(params.email)}</strong>. Click the button below within <strong>${expires} minutes</strong> to choose a new password:</p>
-    ${detailPanel(`
-      <div style="color:${PALETTE.secondary};margin-bottom:6px;text-align:center;">Resetting from the Hazir Mobile App? Enter this code in the app:</div>
-      <div style="text-align:center;font-size:32px;font-weight:800;letter-spacing:6px;color:${PALETTE.codeInk};">${escapeHtml(groupedCode)}</div>
-      <div style="color:${PALETTE.muted};margin-top:6px;text-align:center;font-size:12px;">The code expires in ${expires} minutes.</div>
-    `)}
+    ${introHtmlEn}
+    ${codePanelHtmlEn}
     <p style="margin:0;font-size:12px;color:${PALETTE.muted};">If you did not request a password reset, ignore this email — your account remains secure.</p>
   `;
 
+  const arInstruction =
+    includeLink && includeCode
+      ? `الرابط ورمز التحقق المكوّن من 6 أرقام صالحان لمدة <strong>${durationAr}</strong>.`
+      : includeLink
+        ? `رابط إعادة تعيين كلمة المرور صالح لمدة <strong>${durationAr}</strong>.`
+        : `رمز التحقق المكوّن من 6 أرقام في تطبيق حاضر صالح لمدة <strong>${durationAr}</strong>.`;
+
   const bodyHtmlAr = `
-    <p style="margin:0;">تلقينا طلباً لإعادة تعيين كلمة المرور لحساب <strong>${escapeHtml(params.email)}</strong>. الرابط ورمز التحقق المكوّن من 6 أرقام صالحان لمدة <strong>${expires} دقيقة</strong>. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.</p>
+    <p style="margin:0;">تلقينا طلباً لإعادة تعيين كلمة المرور لحساب <strong>${escapeHtml(params.email)}</strong>. ${arInstruction} إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.</p>
   `;
 
   return {
     subject,
     message,
     html: wrapShiftlyEmail({
-      preheader: `Reset your Hazir password (valid for ${expires} minutes).`,
+      preheader: `Reset your Hazir password (valid for ${durationEn}).`,
       badgeEn: 'Password Recovery',
       titleEn: 'Reset Your Hazir Password',
       bodyHtmlEn,
-      ctaLabelEn: 'Reset Password',
-      ctaUrl: resetUrl,
+      ...(includeLink ? { ctaLabelEn: 'Reset Password', ctaUrl: resetUrl } : {}),
       titleAr: 'إعادة تعيين كلمة المرور',
       bodyHtmlAr,
     }),
@@ -380,6 +415,56 @@ export function buildHrDocumentRequestEmail(params: {
       bodyHtmlEn,
       titleAr: 'طلب مستند من الموارد البشرية',
       bodyHtmlAr,
+    }),
+  };
+}
+
+/**
+ * Self-service registration confirmation: sent after a user registers a new
+ * Hazir account/workspace so they receive confirmation + a direct Sign In link.
+ */
+export function buildRegistrationConfirmationEmail(params: {
+  fullName?: string;
+  email: string;
+  workspaceName: string;
+  loginUrl?: string;
+}): RenderedEmailTemplate {
+  const loginUrl = params.loginUrl || 'https://app.hazir.online/workspace/login';
+  const greeting = params.fullName ? `Hello ${params.fullName},` : 'Hello,';
+  const subject = `Hazir — Registration Confirmed (${params.workspaceName})`;
+  const message =
+    `${greeting}\n\n` +
+    `You have been successfully registered on Hazir using ${params.email}.\n` +
+    `Workspace: ${params.workspaceName}\n\n` +
+    `Sign in to your account:\n${loginUrl}`;
+
+  const bodyHtmlEn = `
+    <p style="margin:0 0 12px;">${escapeHtml(greeting)}</p>
+    <p style="margin:0 0 14px;">You have been successfully registered on <strong>Hazir</strong> using <strong>${escapeHtml(params.email)}</strong>.</p>
+    ${detailPanel(`
+      <div style="margin-bottom:4px;"><strong>Workspace:</strong> ${escapeHtml(params.workspaceName)}</div>
+      <div><strong>Email:</strong> ${escapeHtml(params.email)}</div>
+    `)}
+    <p style="margin:0;font-size:12px;color:${PALETTE.muted};">Click the button below to sign in to your Hazir account.</p>
+  `;
+
+  const bodyHtmlAr = `
+    <p style="margin:0;">تم تسجيل حسابك بنجاح في <strong>حاضر</strong> باستخدام البريد الإلكتروني <strong>${escapeHtml(params.email)}</strong> لمساحة العمل <strong>${escapeHtml(params.workspaceName)}</strong>. يمكنك الآن تسجيل الدخول باستخدام الزر أدناه.</p>
+  `;
+
+  return {
+    subject,
+    message,
+    html: wrapShiftlyEmail({
+      preheader: `You are registered on Hazir (${params.workspaceName}). Sign in to get started.`,
+      badgeEn: 'Account Registered',
+      titleEn: 'Welcome to Hazir',
+      bodyHtmlEn,
+      ctaLabelEn: 'Sign In to Hazir',
+      ctaUrl: loginUrl,
+      titleAr: 'تم تسجيل حسابك بنجاح في حاضر',
+      bodyHtmlAr,
+      footerNote: params.workspaceName,
     }),
   };
 }

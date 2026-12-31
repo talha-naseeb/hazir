@@ -27,7 +27,7 @@ services:
       - key: NODE_VERSION
         value: "20"
       - key: TRUST_PROXY
-        value: "true"
+        value: "1"
       - key: JWT_SECRET
         generateValue: true
       # Phase E (WS7) — CRITICAL: since Phase B the production config
@@ -42,6 +42,14 @@ services:
         sync: false
       - key: DATABASE_URL_UNPOOLED
         sync: false
+      - key: EMAIL_WEBHOOK_URL
+        value: https://api.resend.com/emails
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: no-reply@hazir.online
+      - key: PASSWORD_RESET_BASE_URL
+        value: https://app.hazir.online/workspace/login
       # Phase E optionals (WS5/WS6): leave unset in the dashboard to
       # keep the features off — error tracking no-ops without a DSN,
       # throttling stays in-process without Redis, and production

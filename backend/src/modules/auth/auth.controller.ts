@@ -15,6 +15,7 @@ import {
   ForgotPasswordDto,
   ResetPasswordCodeDto,
   ResetPasswordDto,
+  VerifyResetTokenDto,
 } from './dto/change-password.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { PasswordChangePending } from '../../common/decorators/password-change-pending.decorator';
@@ -27,7 +28,7 @@ export class AuthController {
 
   @Public()
   @Post('discover')
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Discover available workspaces and whether SSO is enforced for an email' })
   async discover(@Body() dto: DiscoverAuthDto) {
     return this.authService.discover(dto.email);
@@ -49,7 +50,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Self-service account and initial workspace registration' })
   @ApiResponse({ status: 201, description: 'Account and workspace created with scoped JWTs' })
   async register(@Body() dto: RegisterDto, @Req() req: Request) {
@@ -61,7 +62,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Authenticate user with corporate email and password' })
   @ApiResponse({ status: 200, description: 'JWT authentication token and user profile returned' })
   @ApiResponse({ status: 401, description: 'Invalid credentials or inactive account' })
@@ -74,7 +75,7 @@ export class AuthController {
 
   @Public()
   @Post('admin/login')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Authenticate an HR or Super Admin for the web administration console' })
   @ApiResponse({ status: 200, description: 'Admin JWT authentication token and profile returned' })
   @ApiResponse({ status: 403, description: 'Account is not permitted to access the web administration console' })
@@ -87,7 +88,7 @@ export class AuthController {
 
   @Public()
   @Post('sso-login')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Exchange Microsoft Entra ID SSO token for application JWT' })
   @ApiResponse({ status: 200, description: 'SSO exchange successful' })
   async ssoLogin(@Body() ssoDto: SsoLoginDto, @Req() req: Request) {
@@ -99,7 +100,7 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @ApiOperation({ summary: 'Rotate a refresh token for a new access and refresh token pair' })
   @ApiResponse({ status: 200, description: 'Newly issued access and refresh tokens' })
   @ApiResponse({ status: 401, description: 'Refresh token is invalid, expired or already used' })
@@ -140,9 +141,10 @@ export class AuthController {
 
   @Public()
   @Post('forgot-password')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Request a password reset email notification token' })
-  @ApiResponse({ status: 200, description: 'Password reset instructions dispatched if account exists' })
+  @ApiResponse({ status: 201, description: 'Password reset instructions dispatched' })
+  @ApiResponse({ status: 404, description: 'No account found for this email' })
   async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
     return this.authService.forgotPassword(dto, {
       ipAddress: req.ip,
@@ -151,9 +153,17 @@ export class AuthController {
   }
 
   @Public()
+  @Post('verify-reset-token')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Validate an encrypted password reset token from a reset link URL' })
+  async verifyResetTokenPost(@Body() dto: VerifyResetTokenDto) {
+    return this.authService.verifyResetToken(dto.token);
+  }
+
+  @Public()
   @Get('verify-reset-token')
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Validate a signed JWT password reset token from a reset link URL' })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Validate a password reset token (legacy GET fallback)' })
   async verifyResetToken(@Query('token') token?: string) {
     if (!token) {
       throw new BadRequestException('Reset token is required.');
@@ -163,7 +173,7 @@ export class AuthController {
 
   @Public()
   @Post('reset-password')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @ApiOperation({ summary: 'Reset password using a signed reset token and revoke active sessions' })
   @ApiResponse({ status: 200, description: 'Password reset completed' })
   async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
@@ -175,7 +185,7 @@ export class AuthController {
 
   @Public()
   @Post('reset-password-code')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @ApiOperation({ summary: 'Reset password using the 6-digit code from the reset email (mobile app)' })
   @ApiResponse({ status: 200, description: 'Password reset completed' })
   async resetPasswordWithCode(@Body() dto: ResetPasswordCodeDto, @Req() req: Request) {

@@ -4,6 +4,7 @@ import {
   buildEmployeeWelcomeEmail,
   buildHrDocumentRequestEmail,
   buildPasswordResetEmail,
+  buildRegistrationConfirmationEmail,
 } from './email-templates';
 
 describe('email-templates', () => {
@@ -51,6 +52,35 @@ describe('email-templates', () => {
     expect(reset.html.split('reset-jwt-token')).toHaveLength(2);
     expect(reset.message.split('reset-jwt-token')).toHaveLength(2);
     expect(reset.html).toContain('resetToken=reset-jwt-token');
+  });
+
+  it('scopes password reset email to link-only for web and code-only for mobile', () => {
+    const webReset = buildPasswordResetEmail({
+      fullName: 'Maha Alqahtani',
+      email: 'maha@alnoor-tech.test',
+      resetToken: 'web-jwt-token',
+      resetCode: '483920',
+      expiresInMinutes: 15,
+      channel: 'web',
+    });
+    expect(webReset.html).toContain('resetToken=web-jwt-token');
+    expect(webReset.html).toContain('Reset Password');
+    expect(webReset.html).not.toContain('483 920');
+    expect(webReset.message).not.toContain('483 920');
+
+    const mobileReset = buildPasswordResetEmail({
+      fullName: 'Maha Alqahtani',
+      email: 'maha@alnoor-tech.test',
+      resetToken: 'mobile-jwt-token',
+      resetCode: '483920',
+      expiresInMinutes: 15,
+      channel: 'mobile',
+    });
+    expect(mobileReset.html).toContain('483 920');
+    expect(mobileReset.message).toContain('483 920');
+    expect(mobileReset.html).not.toContain('mobile-jwt-token');
+    expect(mobileReset.message).not.toContain('mobile-jwt-token');
+    expect(mobileReset.html).not.toContain('Reset Password');
   });
 
   it('renders HR-initiated password reset with unchanged subject/message contract', () => {
@@ -155,5 +185,18 @@ describe('email-templates', () => {
     expect(rendered.html).not.toContain('#06231B');
     expect(rendered.html).not.toContain('#F7F3EA');
     expect(rendered.html).not.toContain('#059669');
+  });
+
+  it('renders self-service registration confirmation email with Sign In CTA', () => {
+    const rendered = buildRegistrationConfirmationEmail({
+      fullName: 'Nadia Salem',
+      email: 'nadia@acme.sa',
+      workspaceName: 'Acme Corp',
+      loginUrl: 'https://app.hazir.online/workspace/login',
+    });
+    expect(rendered.subject).toContain('Acme Corp');
+    expect(rendered.message).toContain('successfully registered on Hazir using nadia@acme.sa');
+    expect(rendered.html).toContain('Sign In to Hazir');
+    expect(rendered.html).toContain('https://app.hazir.online/workspace/login');
   });
 });

@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 
 const SENSITIVE_QUERY_KEYS =
-  /([?&](?:token|access_token|accessToken|refresh_token|refreshToken|password|secret|nationalId|iqamaNumber)=)[^&#]*/gi;
+  /([?&](?:token|resetToken|invite|code|apiKey|api_key|key|access_token|accessToken|refresh_token|refreshToken|password|secret|nationalId|iqamaNumber)=)[^&#]*/gi;
 
 export interface HttpRequestLogEntry {
   requestId: string;
@@ -84,14 +84,7 @@ export class HttpLoggerMiddleware implements NestMiddleware {
     res.on('finish', () => {
       const { statusCode } = res;
       const duration = Date.now() - start;
-      const forwarded = req.headers['x-forwarded-for'];
-      const rawIp =
-        (typeof forwarded === 'string'
-          ? forwarded.split(',')[0]
-          : forwarded?.[0]) ||
-        req.socket.remoteAddress ||
-        ip ||
-        'unknown';
+      const rawIp = ip || req.socket.remoteAddress || 'unknown';
       const clientIp = rawIp.replace(/[\r\n]/g, '').trim();
       const safeUrl = redactSensitiveUrl(originalUrl);
 

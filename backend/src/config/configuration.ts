@@ -78,6 +78,7 @@ export interface AppConfig {
     // webhookUrl; empty keeps the legacy generic webhook payload.
     apiKey: string;
     from: string;
+    resetBaseUrl: string;
   };
   saudiLabor: {
     gosiEmployeeRate: number;
@@ -175,6 +176,9 @@ export default (): AppConfig => {
       webhookUrl: process.env.EMAIL_WEBHOOK_URL || '',
       apiKey: process.env.EMAIL_API_KEY || '',
       from: process.env.EMAIL_FROM || 'no-reply@hazir.online',
+      resetBaseUrl:
+        process.env.PASSWORD_RESET_BASE_URL?.trim() ||
+        'https://app.hazir.online/workspace/login',
     },
     // Phase B: device enrolment secrets are stored encrypted with this KEK, and a
     // punch signature is only accepted inside the skew window.

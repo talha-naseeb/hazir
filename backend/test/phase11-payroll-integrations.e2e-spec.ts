@@ -455,14 +455,19 @@ describe('Phase 11: Payroll, Integrations & Release Readiness (e2e) — PAY-01..
     expect(annualAfterExtend.usedDays).toBe(4);
     expect(annualAfterExtend.remainingDays).toBe(26);
 
-    // Verify only 1 OUTLOOK outbox record exists for this leave and its payload has the new endDate
+    // Verify only 1 OUTLOOK outbox record exists for this leave, HTTP response omits payloadJson (C1),
+    // and the persisted DB outbox payload carries the updated endDate.
     const outlookOutbox = await request(app.getHttpServer())
       .get(`/api/integrations/admin/outbox?provider=OUTLOOK&resourceId=${leaveId}`)
       .set('Authorization', `Bearer ${hrToken}`)
       .expect(200);
 
     expect(outlookOutbox.body.length).toBe(1);
-    expect(outlookOutbox.body[0].payloadJson.endDate).toContain('2026-12-10');
+    expect(outlookOutbox.body[0].payloadJson).toBeUndefined();
+    const persistedOutlook = await testPrisma.integrationOutboxEvent.findFirst({
+      where: { id: outlookOutbox.body[0].id },
+    });
+    expect((persistedOutlook?.payloadJson as any)?.endDate).toContain('2026-12-10');
 
     // Cancel the approved leave -> removes the Outlook OOO event
     const cancelRes = await request(app.getHttpServer())

@@ -2,6 +2,9 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   MembershipRole,
   MembershipStatus,
+  SessionRevokeReason,
+  SsoConnectionStatus,
+  SsoProviderType,
   UserRole,
   WorkspacePlanCode,
   WorkspaceType,
@@ -25,6 +28,7 @@ function buildService() {
       count: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       upsert: jest.fn(),
     },
     invite: {
@@ -331,6 +335,159 @@ describe('WorkspacesService', () => {
     });
     expect(result.workspace.planCode).toBe(WorkspacePlanCode.ENTERPRISE);
     expect(result.entitlements.maxSeats).toBe(500);
+  });
+
+  it('revokes all active sessions and increments sessionVersion for non-actor members when SSO becomes enforced', async () => {
+    const { prisma, audit, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-growth',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-growth',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.ssoConnection.findUnique.mockResolvedValue({
+      id: 'sso-1',
+      workspaceId: 'ws-growth',
+      enforced: false,
+    });
+    prisma.ssoConnection.upsert.mockResolvedValue({
+      id: 'sso-1',
+      workspaceId: 'ws-growth',
+      provider: SsoProviderType.MICROSOFT,
+      enforced: true,
+      autoProvision: true,
+      status: SsoConnectionStatus.VERIFIED,
+    });
+    prisma.membership.findMany.mockResolvedValue([
+      { userId: 'user-emp-1' },
+      { userId: 'user-emp-2' },
+    ]);
+
+    const saved = await service.upsertSsoConfig('ws-growth', 'user-owner', {
+      provider: SsoProviderType.MICROSOFT,
+      domain: 'NovaLabs.sa',
+      enforced: true,
+      status: SsoConnectionStatus.VERIFIED,
+    });
+
+    expect(saved.enforced).toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.membership.findMany).toHaveBeenCalledWith({
+      where: {
+        workspaceId: 'ws-growth',
+        status: MembershipStatus.ACTIVE,
+        userId: { not: 'user-owner' },
+      },
+      select: { userId: true },
+    });
+    expect(prisma.membership.updateMany).toHaveBeenCalledWith({
+      where: {
+        workspaceId: 'ws-growth',
+        status: MembershipStatus.ACTIVE,
+        userId: { in: ['user-emp-1', 'user-emp-2'] },
+      },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: { in: ['user-emp-1', 'user-emp-2'] },
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: expect.any(Date),
+        revokeReason: SessionRevokeReason.ADMIN_REVOKE,
+      },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws-growth',
+        actorUserId: 'user-owner',
+        action: 'WORKSPACE_SSO_UPDATED',
+      }),
+      prisma,
+    );
+  });
+
+  it('does not revoke sessions when SSO was already enforced or when enforced is false', async () => {
+    const { prisma, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-growth',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-growth',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.ssoConnection.findUnique.mockResolvedValue({
+      id: 'sso-1',
+      workspaceId: 'ws-growth',
+      enforced: true,
+    });
+    prisma.ssoConnection.upsert.mockResolvedValue({
+      id: 'sso-1',
+      workspaceId: 'ws-growth',
+      provider: SsoProviderType.MICROSOFT,
+      enforced: true,
+      autoProvision: false,
+      status: SsoConnectionStatus.VERIFIED,
+    });
+
+    await service.upsertSsoConfig('ws-growth', 'user-owner', {
+      provider: SsoProviderType.MICROSOFT,
+      enforced: true,
+    });
+
+    expect(prisma.membership.findMany).not.toHaveBeenCalled();
+    expect(prisma.membership.updateMany).not.toHaveBeenCalled();
+    expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('skips updateMany calls when no non-actor active members exist on SSO enforcement', async () => {
+    const { prisma, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-growth',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-growth',
+      type: WorkspaceType.BUSINESS,
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+    prisma.ssoConnection.findUnique.mockResolvedValue(null);
+    prisma.ssoConnection.upsert.mockResolvedValue({
+      id: 'sso-1',
+      workspaceId: 'ws-growth',
+      provider: SsoProviderType.MICROSOFT,
+      enforced: true,
+      autoProvision: false,
+      status: SsoConnectionStatus.VERIFIED,
+    });
+    prisma.membership.findMany.mockResolvedValue([]);
+
+    await service.upsertSsoConfig('ws-growth', 'user-owner', {
+      provider: SsoProviderType.MICROSOFT,
+      enforced: true,
+    });
+
+    expect(prisma.membership.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.membership.updateMany).not.toHaveBeenCalled();
+    expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
   });
 });
 

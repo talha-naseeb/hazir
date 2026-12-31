@@ -95,10 +95,13 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
       .expect(201);
 
     const personalId = personalRes.body.workspace.id;
+    expect(personalRes.body.registered).toBe(true);
+    expect(personalRes.body.accessToken).toBeUndefined();
     expect(personalRes.body.workspace.type).toBe('PERSONAL');
-    expect(personalRes.body.entitlements.maxSeats).toBe(1);
 
-    const personalToken = personalRes.body.accessToken as string;
+    const personalLogin = await loginAs('solo@acme.sa');
+    expect(personalLogin.entitlements.maxSeats).toBe(1);
+    const personalToken = personalLogin.accessToken as string;
 
     // Inviting on PERSONAL workspace is blocked with 403 PLAN_SEAT_LIMIT
     await request(app.getHttpServer())
@@ -223,6 +226,20 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
       .set('Authorization', `Bearer ${teammateNovaToken}`)
       .expect(401);
 
+    // Give teammate an active session in their default workspace (Macquires) and pre-SSO reset credentials
+    const preSsoSession = await loginAs(teammateUser.email);
+    await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${preSsoSession.accessToken}`)
+      .expect(200);
+
+    const preSsoResetRes = await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({ email: teammateUser.email })
+      .expect(201);
+    expect(preSsoResetRes.body.resetToken).toBeTruthy();
+    expect(preSsoResetRes.body.resetCode).toMatch(/^\d{6}$/);
+
     // Owner configures enforced Microsoft SSO on Nova Labs
     await request(app.getHttpServer())
       .put('/api/workspaces/current/sso')
@@ -240,7 +257,7 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
       })
       .expect(200);
 
-    // Secrets are masked on read
+    // Actor (novaOwnerToken) is NOT locked out and secrets are masked on read
     const ssoRead = await request(app.getHttpServer())
       .get('/api/workspaces/current/sso')
       .set('Authorization', `Bearer ${novaOwnerToken}`)
@@ -248,18 +265,86 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
     expect(ssoRead.body.connection.clientSecretMasked).not.toContain('super-secret-value');
     expect(ssoRead.body.connection.clientSecretMasked).toContain('9999');
 
-    // /auth/discover reports passwordAllowed: false when SSO is enforced
-    const discoverRes = await request(app.getHttpServer())
+    // W1: All active sessions for affected non-actor members (even in other workspaces) are revoked
+    await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${preSsoSession.accessToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .send({ refreshToken: preSsoSession.refreshToken })
+      .expect(401);
+
+    // W4: /auth/discover is domain-only, non-enumerating, and omits workspace id UUIDs
+    const discoverNovaRes = await request(app.getHttpServer())
+      .post('/api/auth/discover')
+      .send({ email: 'someone@novalabs.sa' })
+      .expect(201);
+    expect(discoverNovaRes.body.passwordAllowed).toBe(false);
+    expect(discoverNovaRes.body.workspaces).toEqual([
+      {
+        name: 'Nova Labs',
+        type: 'BUSINESS',
+        ssoRequired: true,
+        provider: 'MICROSOFT',
+      },
+    ]);
+    expect(discoverNovaRes.body.workspaces[0]).not.toHaveProperty('id');
+
+    const discoverAcmeRes = await request(app.getHttpServer())
       .post('/api/auth/discover')
       .send({ email: teammateUser.email })
       .expect(201);
-    expect(discoverRes.body.passwordAllowed).toBe(false);
-    expect(discoverRes.body.workspaces.some((w: any) => w.id === novaWorkspaceId && w.ssoRequired)).toBe(true);
+    expect(discoverAcmeRes.body).toEqual({
+      passwordAllowed: true,
+      workspaces: [],
+    });
 
     // Password login for teammateUser is now blocked by enforced SSO (403)
     await request(app.getHttpServer())
       .post('/api/auth/login')
       .send({ email: teammateUser.email, password: TEST_PASSWORD })
+      .expect(403);
+
+    // W1: forgot-password, reset-password, reset-password-code, and change-password are blocked (403)
+    await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({ email: teammateUser.email })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({ email: 'unknown@acme.sa' })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/reset-password')
+      .send({ token: preSsoResetRes.body.resetToken, newPassword: 'NewPassword456!' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/reset-password-code')
+      .send({ email: teammateUser.email, code: '000000', newPassword: 'NewPassword456!' })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/reset-password-code')
+      .send({
+        email: teammateUser.email,
+        code: preSsoResetRes.body.resetCode,
+        newPassword: 'NewPassword456!',
+      })
+      .expect(403);
+
+    const unconsumedCode = await testPrisma.passwordResetCode.findUnique({
+      where: { userId: teammateUser.id },
+    });
+    expect(unconsumedCode?.consumedAt).toBeNull();
+
+    await request(app.getHttpServer())
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${novaOwnerToken}`)
+      .send({ currentPassword: TEST_PASSWORD, newPassword: 'NewPassword456!' })
       .expect(403);
   });
 
@@ -276,10 +361,15 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
       })
       .expect(201);
 
+    expect(regRes.body.registered).toBe(true);
+    expect(regRes.body.emailQueued).toBe(true);
+    expect(regRes.body.accessToken).toBeUndefined();
     expect(regRes.body.workspace.slug).toBe('desert-tech');
     expect(regRes.body.workspace.type).toBe('BUSINESS');
-    expect(regRes.body.membership.role).toBe('OWNER');
-    expect(regRes.body.accessToken).toBeTruthy();
+
+    const founderLogin = await loginAs('founder@deserttech.sa');
+    expect(founderLogin.membership.role).toBe('OWNER');
+    expect(founderLogin.accessToken).toBeTruthy();
 
     // Registering same email again returns 409 Conflict
     await request(app.getHttpServer())
@@ -295,7 +385,7 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
     // Owner creates an employee inside Desert Tech -> automatically gets an active Membership in Desert Tech
     const empRes = await request(app.getHttpServer())
       .post('/api/employees')
-      .set('Authorization', `Bearer ${regRes.body.accessToken}`)
+      .set('Authorization', `Bearer ${founderLogin.accessToken}`)
       .send({
         employeeId: 'EMP-DT01',
         email: 'dev@deserttech.sa',
@@ -311,7 +401,7 @@ describe('Phase 13: Multi-Tenant Workspaces, Memberships, Invites & SSO (e2e)', 
 
     const membersRes = await request(app.getHttpServer())
       .get('/api/workspaces/current/members')
-      .set('Authorization', `Bearer ${regRes.body.accessToken}`)
+      .set('Authorization', `Bearer ${founderLogin.accessToken}`)
       .expect(200);
 
     expect(membersRes.body.some((m: any) => m.userId === empRes.body.employee.id)).toBe(true);

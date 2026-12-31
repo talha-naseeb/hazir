@@ -193,12 +193,39 @@ export class EmploymentChangesService {
         });
       }
       if (dto.type === 'MANAGER') {
-        await this.organizationGuard.assertCanAssignManager(userId, dto.managerId ?? null, tx);
+        await this.organizationGuard.assertCanAssignManager(
+          userId,
+          dto.managerId ?? null,
+          tx,
+          workspaceId,
+        );
       }
-      if (dto.type === 'ROLE' && user.role === 'SUPER_ADMIN' && dto.role !== 'SUPER_ADMIN') {
-        await this.organizationGuard.assertSuperAdminRetained(userId, tx);
+      if (dto.type === 'ROLE') {
+        if (user.role === 'SUPER_ADMIN' && dto.role !== 'SUPER_ADMIN') {
+          await this.organizationGuard.assertSuperAdminRetained(userId, tx);
+        }
+        const mappedRole =
+          dto.role === 'SUPER_ADMIN'
+            ? 'OWNER'
+            : dto.role === 'HR_ADMIN'
+              ? 'HR_ADMIN'
+              : dto.role === 'MANAGER'
+                ? 'MANAGER'
+                : 'EMPLOYEE';
+        await tx.membership.updateMany({
+          where: { workspaceId, userId },
+          data: { role: mappedRole, sessionVersion: { increment: 1 } },
+        });
+        const otherActive = await tx.membership.count({
+          where: { userId, workspaceId: { not: workspaceId }, status: 'ACTIVE' },
+        });
+        // Multi-workspace users keep workspace-scoped Membership.role without overwriting global User.role.
+        if (otherActive === 0) {
+          await tx.user.update({ where: { id: userId }, data: patch });
+        }
+      } else {
+        await tx.user.update({ where: { id: userId }, data: patch });
       }
-      await tx.user.update({ where: { id: userId }, data: patch });
       await this.audit.record(
         {
           actorUserId: actor.id,

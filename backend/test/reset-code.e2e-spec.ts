@@ -111,17 +111,44 @@ describe('Password reset 6-digit code (e2e)', () => {
     await redeem(res.body.resetCode).expect(401);
   });
 
-  it('generic failure for unknown email (no account oracle)', async () => {
+  it('explicit not-found for unknown email on forgot-password (Talha decision 2026-12-31)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({ email: 'nobody@macqhr.sa' })
+      .expect(404);
+    expect(res.body.message).toContain('No account found for this email');
+  });
+
+  it('generic failure for unknown email on code redeem (no account oracle)', async () => {
     const res = await redeem('123456', NEW_PASSWORD, 'nobody@macqhr.sa').expect(401);
     expect(res.body.message).toContain('invalid or has expired');
   });
 
-  it('web token-link flow still works', async () => {
+  it('web token-link flow encrypts the token, verifies via POST, and resets the password', async () => {
     const res = await forgot().expect(201);
+    expect(res.body.resetToken).not.toContain('eyJ');
+    expect(res.body.resetToken).not.toContain('.');
+
+    const verified = await request(app.getHttpServer())
+      .post('/api/auth/verify-reset-token')
+      .send({ token: res.body.resetToken })
+      .expect(201);
+    expect(verified.body).toEqual({ valid: true, email: EMAIL });
+
+    await request(app.getHttpServer())
+      .post('/api/auth/verify-reset-token')
+      .send({ token: `${res.body.resetToken.slice(0, -2)}AA` })
+      .expect(401);
+
     await request(app.getHttpServer())
       .post('/api/auth/reset-password')
       .send({ token: res.body.resetToken, newPassword: 'LinkPassword123!' })
       .expect(201);
+    const reused = await request(app.getHttpServer())
+      .post('/api/auth/verify-reset-token')
+      .send({ token: res.body.resetToken })
+      .expect(401);
+    expect(reused.body.message).toContain('already been used');
     await request(app.getHttpServer())
       .post('/api/auth/login')
       .send({ email: EMAIL, password: 'LinkPassword123!' })

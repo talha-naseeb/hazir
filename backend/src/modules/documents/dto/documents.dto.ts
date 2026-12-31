@@ -7,6 +7,7 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -43,6 +44,10 @@ export class UploadDocumentDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(2048)
+  @Matches(/^https:\/\/[^\s"'<>]+$/i, {
+    message: 'fileUrl must be a valid https:// URL',
+  })
   fileUrl!: string;
 
   @ApiPropertyOptional({ example: 'iqama-1033333333.pdf' })

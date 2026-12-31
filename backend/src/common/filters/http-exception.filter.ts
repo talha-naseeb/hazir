@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ErrorTrackingService } from '../services/error-tracking.service';
+import { redactSensitiveUrl } from '../middleware/http-logger.middleware';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -69,33 +70,66 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
     // Non-HTTP exceptions keep the generic message above; the raw error is
     // still written to the server log by the status >= 500 branch below.
+    if (
+      status === HttpStatus.TOO_MANY_REQUESTS &&
+      typeof message === 'string' &&
+      message.startsWith('ThrottlerException')
+    ) {
+      message = 'Too many requests. Please wait a minute and try again.';
+    }
+
+    const safeUrl = redactSensitiveUrl(request.url);
+    const requestId = (request as any).requestId as string | undefined;
+    const resolvedCode = code ?? HttpExceptionFilter.defaultErrorCode(status);
 
     if (status >= 500) {
       this.logger.error(
-        `[${request.method}] ${request.url} - Status ${status} - Error: ${JSON.stringify(message)}`,
+        `[${request.method}] ${safeUrl} - Status ${status} - Error: ${JSON.stringify(message)}`,
         exception instanceof Error ? exception.stack : undefined,
       );
       this.errorTracking?.captureException(exception, {
-        requestId: (request as any).requestId ?? null,
+        requestId: requestId ?? null,
         method: request.method,
-        path: request.url,
+        path: safeUrl,
         statusCode: status,
         userId: (request as any).user?.id ?? null,
       });
     } else {
       this.logger.warn(
-        `[${request.method}] ${request.url} - Status ${status} - Message: ${JSON.stringify(message)}`,
+        `[${request.method}] ${safeUrl} - Status ${status} - Message: ${JSON.stringify(message)}`,
       );
     }
 
     response.status(status).json({
-      statusCode: status,
-      timestamp: new Date().toISOString(),
-      path: request.url,
-      error,
+      code: resolvedCode,
       message,
-      ...(code ? { code } : {}),
       ...(errors ? { errors } : {}),
+      ...(requestId ? { requestId } : {}),
     });
+  }
+
+  private static defaultErrorCode(status: number): string {
+    switch (status) {
+      case HttpStatus.BAD_REQUEST:
+        return 'BAD_REQUEST';
+      case HttpStatus.UNAUTHORIZED:
+        return 'UNAUTHORIZED';
+      case HttpStatus.FORBIDDEN:
+        return 'FORBIDDEN';
+      case HttpStatus.NOT_FOUND:
+        return 'NOT_FOUND';
+      case HttpStatus.CONFLICT:
+        return 'CONFLICT';
+      case HttpStatus.PAYLOAD_TOO_LARGE:
+        return 'PAYLOAD_TOO_LARGE';
+      case HttpStatus.UNPROCESSABLE_ENTITY:
+        return 'UNPROCESSABLE_ENTITY';
+      case HttpStatus.TOO_MANY_REQUESTS:
+        return 'TOO_MANY_REQUESTS';
+      case HttpStatus.SERVICE_UNAVAILABLE:
+        return 'SERVICE_UNAVAILABLE';
+      default:
+        return status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR';
+    }
   }
 }

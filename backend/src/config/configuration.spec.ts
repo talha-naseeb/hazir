@@ -107,6 +107,7 @@ describe('configuration', () => {
     process.env.EMAIL_WEBHOOK_URL = 'https://mail.example.test/send';
     process.env.EMAIL_API_KEY = 're_test_placeholder';
     process.env.EMAIL_FROM = 'hr@shiftly.test';
+    delete process.env.PASSWORD_RESET_BASE_URL;
 
     expect(configuration().queue).toEqual(
       expect.objectContaining({
@@ -121,6 +122,7 @@ describe('configuration', () => {
       webhookUrl: 'https://mail.example.test/send',
       apiKey: 're_test_placeholder',
       from: 'hr@shiftly.test',
+      resetBaseUrl: 'https://app.hazir.online/workspace/login',
     });
   });
 

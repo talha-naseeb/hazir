@@ -12,10 +12,20 @@ export class OrganizationGuardService {
     userId: string,
     managerId: string | null | undefined,
     client: GuardClient = this.prisma,
+    workspaceId?: string | null,
   ): Promise<void> {
     if (managerId === null || managerId === undefined) return;
     if (managerId === userId) {
       throw new BadRequestException('An employee cannot be their own manager.');
+    }
+    if (workspaceId) {
+      const managerInWorkspace = await client.membership.findFirst({
+        where: { workspaceId, userId: managerId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!managerInWorkspace) {
+        throw new BadRequestException('The selected manager does not belong to this workspace.');
+      }
     }
 
     const seen = new Set<string>();

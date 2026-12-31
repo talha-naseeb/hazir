@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { PunchType } from './dto/attendance.dto';
+import { UserRole } from '../../common/decorators/roles.decorator';
 import { getLocalDateIso } from '../../common/utils/timezone.util';
 import {
   ListQueryOptions,
@@ -68,19 +69,50 @@ export class AttendanceQueriesService {
     return this.getAllAttendance(limit, workspaceId, options);
   }
 
-  async getTeamAttendance(_managerUserId: string, date?: string, workspaceId?: string | null) {
-    return this.getTeamStatus(date, workspaceId);
+  private isHrOrSuperAdmin(actorRole?: string | null): boolean {
+    return (
+      actorRole === UserRole.HR_ADMIN ||
+      actorRole === UserRole.SUPER_ADMIN ||
+      actorRole === 'OWNER'
+    );
   }
 
-  async getTeamStatus(date?: string, workspaceId?: string | null) {
+  async getTeamAttendance(
+    managerUserId: string,
+    date?: string,
+    workspaceId?: string | null,
+    actorRole?: string | null,
+  ) {
+    return this.getTeamStatus(date, workspaceId, managerUserId, actorRole);
+  }
+
+  async getTeamStatus(
+    date?: string,
+    workspaceId?: string | null,
+    managerUserId?: string | null,
+    actorRole?: string | null,
+  ) {
     if (!workspaceId) {
       throw new ForbiddenException('A workspace context is required to view team attendance.');
     }
+    const isElevated = this.isHrOrSuperAdmin(actorRole);
+    if (!isElevated && !managerUserId) {
+      throw new ForbiddenException(
+        'A manager context is required to view direct reports attendance.',
+      );
+    }
+
     const targetDate = date || getLocalDateIso(new Date());
+    const managerScope =
+      !isElevated && managerUserId ? { user: { managerId: managerUserId } } : {};
 
     if (this.prisma.attendanceDay) {
       const days = await this.prisma.attendanceDay.findMany({
-        where: { dateIso: targetDate, workspaceId },
+        where: {
+          dateIso: targetDate,
+          workspaceId,
+          ...managerScope,
+        },
         include: {
           user: {
             select: {
@@ -122,7 +154,11 @@ export class AttendanceQueriesService {
     }
 
     const records = await this.prisma.attendanceRecord.findMany({
-      where: { dateIso: targetDate, workspaceId },
+      where: {
+        dateIso: targetDate,
+        workspaceId,
+        ...managerScope,
+      },
       include: {
         user: { select: { fullName: true, employeeId: true, role: true, department: true } },
       },

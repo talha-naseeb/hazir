@@ -1,6 +1,13 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
 
 /**
  * R6: was an inline body type on POST /payroll/runs — invisible to the
@@ -27,4 +34,50 @@ export class CreatePayrollRunDto {
   @IsOptional()
   @IsString()
   notes?: string;
+}
+
+export class CreatePayrollAdjustmentDto {
+  @ApiProperty({
+    example: 'emp-user-123',
+    description: 'Target employee user ID',
+  })
+  @Transform(({ obj }) => obj.userId)
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/\S/, { message: 'userId must not be blank' })
+  userId!: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12',
+    description: 'Payroll period, YYYY-MM. Defaults to the current month.',
+  })
+  @IsOptional()
+  @Transform(({ obj }) => obj.period)
+  @IsString()
+  period?: string;
+
+  @ApiPropertyOptional({
+    example: 500,
+    description: 'Adjustment amount in SAR (negative values allowed for deductions)',
+  })
+  @IsOptional()
+  @Transform(({ obj }) => obj.amountSar)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  amountSar?: number;
+
+  @ApiPropertyOptional({
+    example: 4.5,
+    description: 'Overtime hours (>= 0)',
+  })
+  @IsOptional()
+  @Transform(({ obj }) => obj.overtimeHours)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  overtimeHours?: number;
+
+  @ApiProperty({ example: 'Performance bonus for Q4 delivery' })
+  @Transform(({ obj }) => obj.reason)
+  @IsString()
+  @IsNotEmpty()
+  reason!: string;
 }

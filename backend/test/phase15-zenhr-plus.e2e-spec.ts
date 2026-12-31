@@ -41,13 +41,32 @@ describe('Phase 15: Enterprise Hardening, Shifts, EOSB, Checklists, Anomaly Guar
         lastName: 'User',
       })
       .expect(201);
-    const token = regRes.body.accessToken;
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/auth/admin/login')
+      .send({ email: 'owner-p15@shiftly.sa', password: TEST_PASSWORD })
+      .expect(201);
+    const token = loginRes.body.accessToken;
     const workspaceId = regRes.body.workspace.id;
 
     // 1. Set seat limit to 2 (HR + 1 new hire allowed, 2nd blocked)
     await testPrisma.subscription.update({
       where: { workspaceId },
       data: { seatsPurchased: 2 },
+    });
+
+    // C5: branch references are workspace-scoped, so hires in this freshly
+    // registered workspace must use a branch that belongs to it.
+    const wsBranch = await testPrisma.branch.create({
+      data: {
+        workspaceId,
+        name: 'Riyadh HQ',
+        nameAr: 'Riyadh HQ',
+        city: 'Riyadh',
+        cityAr: 'الرياض',
+        latitude: branchRiyadh.latitude,
+        longitude: branchRiyadh.longitude,
+        radiusMeters: branchRiyadh.radiusMeters,
+      },
     });
 
     const emp1Res = await request(app.getHttpServer())
@@ -63,7 +82,7 @@ describe('Phase 15: Enterprise Hardening, Shifts, EOSB, Checklists, Anomaly Guar
         department: 'Finance',
         isSaudi: true,
         basicSalarySar: 8000,
-        branchId: branchRiyadh.id,
+        branchId: wsBranch.id,
       })
       .expect(201);
     const emp1Id = emp1Res.body.employee.id;
@@ -82,7 +101,7 @@ describe('Phase 15: Enterprise Hardening, Shifts, EOSB, Checklists, Anomaly Guar
         department: 'Finance',
         isSaudi: false,
         basicSalarySar: 7000,
-        branchId: branchRiyadh.id,
+        branchId: wsBranch.id,
       })
       .expect(403);
     expect(blockedRes.body.code).toBe('PLAN_SEAT_LIMIT');

@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MembershipRole, SsoConnectionStatus } from '@prisma/client';
+import {
+  MembershipRole,
+  MembershipStatus,
+  SessionRevokeReason,
+  SsoConnectionStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { getEntitlementsForPlan } from './entitlements';
@@ -91,48 +96,95 @@ export class WorkspaceSsoService {
     }
 
     const maskedSecret = this.maskSecret(dto.clientSecret);
-    const saved = await this.prisma.ssoConnection.upsert({
-      where: { workspaceId },
-      update: {
-        provider: dto.provider,
-        ...(dto.domain !== undefined ? { domain: dto.domain.trim().toLowerCase() } : {}),
-        ...(dto.tenantId !== undefined ? { tenantId: dto.tenantId.trim() } : {}),
-        ...(dto.clientId !== undefined ? { clientId: dto.clientId.trim() } : {}),
-        ...(maskedSecret ? { clientSecretMasked: maskedSecret } : {}),
-        ...(dto.enforced !== undefined ? { enforced: dto.enforced } : {}),
-        ...(dto.autoProvision !== undefined ? { autoProvision: dto.autoProvision } : {}),
-        ...(dto.allowHrGroupMapping !== undefined
-          ? { allowHrGroupMapping: dto.allowHrGroupMapping }
-          : {}),
-        ...(dto.defaultRole !== undefined ? { defaultRole: dto.defaultRole } : {}),
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-      },
-      create: {
-        workspaceId,
-        provider: dto.provider,
-        domain: dto.domain?.trim().toLowerCase() ?? null,
-        tenantId: dto.tenantId?.trim() ?? null,
-        clientId: dto.clientId?.trim() ?? null,
-        clientSecretMasked: maskedSecret ?? null,
-        enforced: dto.enforced ?? false,
-        autoProvision: dto.autoProvision ?? false,
-        allowHrGroupMapping: dto.allowHrGroupMapping ?? false,
-        defaultRole: dto.defaultRole ?? MembershipRole.EMPLOYEE,
-        status: dto.status ?? SsoConnectionStatus.DRAFT,
-      },
-    });
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const previous = await tx.ssoConnection.findUnique({
+        where: { workspaceId },
+      });
 
-    await this.audit.record({
-      workspaceId,
-      actorUserId,
-      action: 'WORKSPACE_SSO_UPDATED',
-      resource: 'SsoConnection',
-      details: {
-        provider: saved.provider,
-        enforced: saved.enforced,
-        autoProvision: saved.autoProvision,
-        status: saved.status,
-      },
+      const connection = await tx.ssoConnection.upsert({
+        where: { workspaceId },
+        update: {
+          provider: dto.provider,
+          ...(dto.domain !== undefined ? { domain: dto.domain.trim().toLowerCase() } : {}),
+          ...(dto.tenantId !== undefined ? { tenantId: dto.tenantId.trim() } : {}),
+          ...(dto.clientId !== undefined ? { clientId: dto.clientId.trim() } : {}),
+          ...(maskedSecret ? { clientSecretMasked: maskedSecret } : {}),
+          ...(dto.enforced !== undefined ? { enforced: dto.enforced } : {}),
+          ...(dto.autoProvision !== undefined ? { autoProvision: dto.autoProvision } : {}),
+          ...(dto.allowHrGroupMapping !== undefined
+            ? { allowHrGroupMapping: dto.allowHrGroupMapping }
+            : {}),
+          ...(dto.defaultRole !== undefined ? { defaultRole: dto.defaultRole } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+        },
+        create: {
+          workspaceId,
+          provider: dto.provider,
+          domain: dto.domain?.trim().toLowerCase() ?? null,
+          tenantId: dto.tenantId?.trim() ?? null,
+          clientId: dto.clientId?.trim() ?? null,
+          clientSecretMasked: maskedSecret ?? null,
+          enforced: dto.enforced ?? false,
+          autoProvision: dto.autoProvision ?? false,
+          allowHrGroupMapping: dto.allowHrGroupMapping ?? false,
+          defaultRole: dto.defaultRole ?? MembershipRole.EMPLOYEE,
+          status: dto.status ?? SsoConnectionStatus.DRAFT,
+        },
+      });
+
+      if (connection.enforced && !previous?.enforced) {
+        const activeMemberships = await tx.membership.findMany({
+          where: {
+            workspaceId,
+            status: MembershipStatus.ACTIVE,
+            userId: { not: actorUserId },
+          },
+          select: { userId: true },
+        });
+        const affectedUserIds = Array.from(
+          new Set(activeMemberships.map((m) => m.userId)),
+        );
+
+        if (affectedUserIds.length > 0) {
+          await tx.membership.updateMany({
+            where: {
+              workspaceId,
+              status: MembershipStatus.ACTIVE,
+              userId: { in: affectedUserIds },
+            },
+            data: { sessionVersion: { increment: 1 } },
+          });
+
+          await tx.authSession.updateMany({
+            where: {
+              userId: { in: affectedUserIds },
+              revokedAt: null,
+            },
+            data: {
+              revokedAt: new Date(),
+              revokeReason: SessionRevokeReason.ADMIN_REVOKE,
+            },
+          });
+        }
+      }
+
+      await this.audit.record(
+        {
+          workspaceId,
+          actorUserId,
+          action: 'WORKSPACE_SSO_UPDATED',
+          resource: 'SsoConnection',
+          details: {
+            provider: connection.provider,
+            enforced: connection.enforced,
+            autoProvision: connection.autoProvision,
+            status: connection.status,
+          },
+        },
+        tx,
+      );
+
+      return connection;
     });
 
     return saved;

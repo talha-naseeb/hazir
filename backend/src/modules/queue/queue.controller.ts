@@ -77,7 +77,8 @@ export class QueueController {
     );
     return rows
       .flat()
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+      .map(({ payloadJson: _omitted, ...safe }) => safe);
   }
 
   @Post('jobs/:id/replay')
@@ -99,7 +100,8 @@ export class QueueController {
     if (!row) {
       throw new NotFoundException(`Outbox job ${id} not found.`);
     }
-    return row;
+    const { payloadJson: _omitted, ...safe } = row;
+    return safe;
   }
 
   @Post('drain')

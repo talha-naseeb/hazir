@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  IntegrationEventStatus,
   IntegrationOutboxEvent,
   IntegrationProvider,
 } from '@prisma/client';
@@ -130,22 +131,54 @@ export class IntegrationsService {
     });
   }
 
-  async getAllConfigs(workspaceId?: string | null) {
+  async getAllConfigs(
+    workspaceId?: string | null,
+    options?: { platformWide?: boolean },
+  ) {
     const configs = await Promise.all(
       DEFAULT_PROVIDERS.map((p) => this.ensureProviderConfig(p, workspaceId)),
     );
-    const outboxCounts = await this.prisma.integrationOutboxEvent.groupBy({
-      by: ['provider', 'status'],
-      _count: { _all: true },
+    const platformWide = options?.platformWide === true;
+    if (!platformWide && !workspaceId) {
+      return {
+        configs,
+        outboxSummary: [],
+      };
+    }
+
+    // Use findMany + JS aggregation instead of groupBy: Prisma 5's groupBy
+    // typing on IntegrationOutboxEvent triggers TS2615 when combined with
+    // a workspaceId filter.
+    const outboxEvents = await this.prisma.integrationOutboxEvent.findMany({
+      ...(platformWide ? {} : { where: { workspaceId } }),
+      select: { provider: true, status: true },
     });
+
+    const summaryByKey = new Map<
+      string,
+      {
+        provider: IntegrationProvider;
+        status: IntegrationEventStatus;
+        count: number;
+      }
+    >();
+    for (const event of outboxEvents) {
+      const key = `${event.provider}:${event.status}`;
+      const existing = summaryByKey.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        summaryByKey.set(key, {
+          provider: event.provider,
+          status: event.status,
+          count: 1,
+        });
+      }
+    }
 
     return {
       configs,
-      outboxSummary: outboxCounts.map((c) => ({
-        provider: c.provider,
-        status: c.status,
-        count: c._count._all,
-      })),
+      outboxSummary: Array.from(summaryByKey.values()),
     };
   }
 
@@ -451,7 +484,7 @@ export class IntegrationsService {
       return {
         status: 'DELIVERED' as const,
         externalMessageId: event.externalMessageId,
-        event,
+        event: this.sanitizeOutboxEvent(event),
         idempotent: true,
       };
     }
@@ -468,7 +501,7 @@ export class IntegrationsService {
       return {
         status: current?.status ?? start.status,
         externalMessageId: current?.externalMessageId ?? null,
-        event: current ?? start,
+        event: this.sanitizeOutboxEvent(current ?? start),
         idempotent: true,
       };
     }
@@ -476,9 +509,17 @@ export class IntegrationsService {
     return {
       status: settled.status,
       externalMessageId: settled.externalMessageId,
-      event: settled,
+      event: this.sanitizeOutboxEvent(settled),
       idempotent: false,
     };
+  }
+
+  /** Strip payloadJson from API responses so email bodies/credentials never leak. */
+  private sanitizeOutboxEvent<T extends { payloadJson?: unknown }>(
+    event: T,
+  ): Omit<T, 'payloadJson'> {
+    const { payloadJson: _omitted, ...safe } = event;
+    return safe;
   }
 
   /**
@@ -645,7 +686,7 @@ export class IntegrationsService {
     // Phase E (WS4): was hard-capped at 100 — now the default page, with
     // ?limit=&offset= paging.
     const page = resolveListPagination(filter, { defaultLimit: 100 });
-    return this.prisma.integrationOutboxEvent.findMany({
+    const rows = await this.prisma.integrationOutboxEvent.findMany({
       where: {
         ...(filter?.provider ? { provider: filter.provider } : {}),
         ...(filter?.status ? { status: filter.status as any } : {}),
@@ -656,6 +697,7 @@ export class IntegrationsService {
       take: page.take,
       skip: page.skip,
     });
+    return rows.map((row) => this.sanitizeOutboxEvent(row));
   }
 
   /**

@@ -240,7 +240,12 @@ export class AttendanceController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('date') date?: string,
   ) {
-    return this.attendanceService.getTeamAttendance(user.id, date, user.workspaceId);
+    return this.attendanceService.getTeamAttendance(
+      user.id,
+      date,
+      user.workspaceId,
+      user.workspaceRole ?? user.role,
+    );
   }
 
   @Get('all')

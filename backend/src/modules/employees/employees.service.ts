@@ -215,9 +215,17 @@ export class EmployeesService {
     return workspaceId;
   }
 
-  private async assertUserInWorkspace(userId: string, workspaceId: string) {
+  private async assertUserInWorkspace(
+    userId: string,
+    workspaceId: string,
+    options: { includeInactive?: boolean } = {},
+  ) {
     const membership = await this.prisma.membership.findFirst({
-      where: { workspaceId, userId, status: 'ACTIVE' },
+      where: {
+        workspaceId,
+        userId,
+        ...(options.includeInactive ? {} : { status: 'ACTIVE' as const }),
+      },
       select: { id: true },
     });
     if (!membership) {
@@ -374,6 +382,16 @@ export class EmployeesService {
       );
     }
 
+    if (dto.branchId && actor.workspaceId) {
+      const branch = await this.prisma.branch.findFirst({
+        where: { id: dto.branchId, workspaceId: actor.workspaceId },
+        select: { id: true },
+      });
+      if (!branch) {
+        throw new BadRequestException('The selected branch does not exist in this workspace.');
+      }
+    }
+
     if (dto.managerId) {
       const manager = await this.prisma.user.findUnique({
         where: { id: dto.managerId },
@@ -384,6 +402,19 @@ export class EmployeesService {
       }
       if (!manager.isActive) {
         throw new BadRequestException('The selected manager is not active.');
+      }
+      if (actor.workspaceId) {
+        const managerMember = await this.prisma.membership.findFirst({
+          where: {
+            workspaceId: actor.workspaceId,
+            userId: dto.managerId,
+            status: 'ACTIVE',
+          },
+          select: { id: true },
+        });
+        if (!managerMember) {
+          throw new BadRequestException('The selected manager does not belong to this workspace.');
+        }
       }
     }
 
@@ -533,7 +564,11 @@ export class EmployeesService {
     });
 
     const { passwordHash: _, ...safeUser } = employee;
-    return { employee: safeUser, temporaryPassword, emailNotificationDispatched: true };
+    return {
+      employee: safeUser,
+      ...(process.env.NODE_ENV !== 'production' ? { temporaryPassword } : {}),
+      emailNotificationDispatched: true,
+    };
   }
 
   /** Self-service profile update: caller can only edit their own record. */
@@ -615,12 +650,13 @@ export class EmployeesService {
       throw new ForbiddenException('Only a Super Admin can deactivate a Super Admin.');
     }
 
-    const cancelled = await this.prisma.$transaction(async (tx) => {
+    const { cancelled, otherActiveWorkspaces } = await this.prisma.$transaction(async (tx) => {
       await this.organizationGuard.assertSuperAdminRetained(id, tx);
 
       const pending = await tx.leaveRequest.updateMany({
         where: {
           userId: id,
+          workspaceId: wsId,
           status: { in: ['PENDING', 'PENDING_MANAGER', 'PENDING_HR'] },
         },
         data: {
@@ -630,7 +666,17 @@ export class EmployeesService {
           decidedAt: new Date(),
         },
       });
-      await tx.user.update({ where: { id }, data: { isActive: false } });
+      await tx.membership.updateMany({
+        where: { workspaceId: wsId, userId: id },
+        data: { status: 'SUSPENDED', sessionVersion: { increment: 1 } },
+      });
+      const otherActive = await tx.membership.count({
+        where: { userId: id, workspaceId: { not: wsId }, status: 'ACTIVE' },
+      });
+      // Only deactivate the global User account when no other active workspace memberships remain.
+      if (otherActive === 0) {
+        await tx.user.update({ where: { id }, data: { isActive: false } });
+      }
       if ((tx as any).onboardingTask?.createMany) {
         await (tx as any).onboardingTask.createMany({
           data: [
@@ -645,14 +691,16 @@ export class EmployeesService {
           actorUserId: actor.id,
           action: 'EMPLOYEE_DEACTIVATED',
           resource: 'User',
-          details: { userId: id, reason, pendingLeaveRequestsCancelled: pending.count },
+          details: { userId: id, workspaceId: wsId, reason, pendingLeaveRequestsCancelled: pending.count },
         },
         tx,
       );
-      return pending.count;
+      return { cancelled: pending.count, otherActiveWorkspaces: otherActive };
     });
 
-    await this.sessionService.revokeAllForUser(id, 'DEACTIVATED');
+    if (otherActiveWorkspaces === 0) {
+      await this.sessionService.revokeAllForUser(id, 'DEACTIVATED');
+    }
 
     return { deactivated: true, pendingLeaveRequestsCancelled: cancelled };
   }
@@ -680,11 +728,17 @@ export class EmployeesService {
     workspaceId?: string | null,
   ) {
     const wsId = this.requireWorkspaceId(workspaceId ?? actor.workspaceId);
-    await this.assertUserInWorkspace(id, wsId);
+    // Deactivation suspends the membership, so reactivation must still find
+    // the (non-ACTIVE) membership in this workspace.
+    await this.assertUserInWorkspace(id, wsId, { includeInactive: true });
     await this.assertWorkspaceSeatAvailable(actor.workspaceId);
 
     await this.prisma.$transaction(async (tx) => {
       await this.assertWorkspaceSeatAvailable(actor.workspaceId, tx);
+      await tx.membership.updateMany({
+        where: { workspaceId: wsId, userId: id },
+        data: { status: 'ACTIVE' },
+      });
       await tx.user.update({ where: { id }, data: { isActive: true } });
       await this.audit.record(
         {
@@ -718,6 +772,14 @@ export class EmployeesService {
     });
     if (target.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Only a Super Admin can reset a Super Admin password.');
+    }
+    const otherActiveMemberships = await this.prisma.membership.count({
+      where: { userId: id, workspaceId: { not: wsId }, status: 'ACTIVE' },
+    });
+    if (otherActiveMemberships > 0) {
+      throw new ForbiddenException(
+        'This user belongs to multiple workspaces and must reset their password via self-service email reset.',
+      );
     }
 
     const temporaryPassword = generateTemporaryPassword();
@@ -781,7 +843,10 @@ export class EmployeesService {
 
     await this.sessionService.revokeAllForUser(id, 'ADMIN_REVOKE');
 
-    return { temporaryPassword, emailNotificationDispatched: true };
+    return {
+      ...(process.env.NODE_ENV !== 'production' ? { temporaryPassword } : {}),
+      emailNotificationDispatched: true,
+    };
   }
 
   // A checklist is tenant data: a foreign workspace must get 404 rather than an

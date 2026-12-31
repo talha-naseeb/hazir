@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ClaimCategory } from '@prisma/client';
@@ -43,6 +44,10 @@ export class SubmitClaimDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(2048)
+  @Matches(/^https:\/\/[^\s"'<>]+$/i, {
+    message: 'receiptUrl must be a valid https:// URL',
+  })
   receiptUrl!: string;
 
   @ApiPropertyOptional({ example: 'wifi-oct-2026.pdf' })

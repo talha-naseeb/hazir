@@ -1,4 +1,4 @@
-import { PayloadTooLargeException, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -30,12 +30,17 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('json', { limit: '100kb' });
   app.useBodyParser('urlencoded', { limit: '100kb', extended: true });
 
-  // body-parser rejects an oversized body before any route runs. Its error is
-  // not an HttpException, so the catch-all filter would report 500; normalize it
-  // to the 413 the transport contract promises.
-  app.use((error: unknown, _req: Request, _res: Response, next: NextFunction) => {
+  // body-parser rejects an oversized body before Nest routes run. Calling
+  // next(new PayloadTooLargeException()) from raw Express middleware bypasses
+  // HttpExceptionFilter, so send the lean 413 JSON response directly.
+  app.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
     if ((error as { type?: string } | null)?.type === 'entity.too.large') {
-      next(new PayloadTooLargeException());
+      const requestId = (req as any).requestId as string | undefined;
+      res.status(413).json({
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request payload is too large.',
+        ...(requestId ? { requestId } : {}),
+      });
       return;
     }
     next(error);

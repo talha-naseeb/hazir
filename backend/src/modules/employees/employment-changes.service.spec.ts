@@ -6,6 +6,10 @@ function build() {
   const prisma = {
     user: { findUniqueOrThrow: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     branch: { findUnique: jest.fn(), findFirst: jest.fn() },
+    membership: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      count: jest.fn().mockResolvedValue(0),
+    },
     employmentChange: { create: jest.fn(), findMany: jest.fn() },
     employeeSalaryRecord: { create: jest.fn() },
     $transaction: jest.fn((cb: any) => cb(prisma)),
@@ -213,7 +217,7 @@ describe('EmploymentChangesService', () => {
       managerId: 'mgr-1',
     } as any, actor, 'ws-1');
 
-    expect(guards.assertCanAssignManager).toHaveBeenCalledWith('user-1', 'mgr-1', prisma);
+    expect(guards.assertCanAssignManager).toHaveBeenCalledWith('user-1', 'mgr-1', prisma, 'ws-1');
     expect(prisma.$transaction.mock.invocationCallOrder[0]).toBeLessThan(
       guards.assertCanAssignManager.mock.invocationCallOrder[0],
     );
@@ -236,7 +240,7 @@ describe('EmploymentChangesService', () => {
       managerId: null,
     } as any, actor, 'ws-1');
 
-    expect(guards.assertCanAssignManager).toHaveBeenCalledWith('user-1', null, prisma);
+    expect(guards.assertCanAssignManager).toHaveBeenCalledWith('user-1', null, prisma, 'ws-1');
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: { manager: { disconnect: true } },

@@ -53,8 +53,13 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       })
       .expect(201);
 
-    expect(clientReg.body.user.isPlatformAdmin).toBe(false);
-    const clientToken = clientReg.body.accessToken as string;
+    expect(clientReg.body.registered).toBe(true);
+    const clientLogin = await request(app.getHttpServer())
+      .post('/api/auth/admin/login')
+      .send({ email: 'ceo@clientco.sa', password: TEST_PASSWORD })
+      .expect(201);
+    expect(clientLogin.body.user.isPlatformAdmin).toBe(false);
+    const clientToken = clientLogin.body.accessToken as string;
     const clientWorkspaceId = clientReg.body.workspace.id as string;
 
     // Client OWNER cannot access platform control-plane endpoints or self-upgrade plan/seats.
@@ -158,8 +163,13 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
         workspaceName: 'Client Co',
       })
       .expect(201);
-    expect(clientReg.body.user.isPlatformAdmin).toBe(false);
-    const clientOwnerToken = clientReg.body.accessToken as string;
+    expect(clientReg.body.registered).toBe(true);
+    const clientOwnerLogin = await request(app.getHttpServer())
+      .post('/api/auth/admin/login')
+      .send({ email: 'owner@clientco.sa', password: TEST_PASSWORD })
+      .expect(201);
+    expect(clientOwnerLogin.body.user.isPlatformAdmin).toBe(false);
+    const clientOwnerToken = clientOwnerLogin.body.accessToken as string;
     const clientWorkspaceId = clientReg.body.workspace.id as string;
 
     // Non-platform-admin Client HR_ADMIN attached directly to Client Co
@@ -365,8 +375,13 @@ describe('Phase 14: Platform Super Admin Control Plane (e2e)', () => {
       })
       .expect(201);
 
-    expect(personalReg.body.user.isPlatformAdmin).toBe(false);
-    const personalToken = personalReg.body.accessToken as string;
+    expect(personalReg.body.registered).toBe(true);
+    const personalLogin = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: 'founder@personal.sa', password: TEST_PASSWORD })
+      .expect(201);
+    expect(personalLogin.body.user.isPlatformAdmin).toBe(false);
+    const personalToken = personalLogin.body.accessToken as string;
     const personalWorkspaceId = personalReg.body.workspace.id as string;
 
     const entRes = await request(app.getHttpServer())

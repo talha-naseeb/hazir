@@ -286,7 +286,11 @@ describe('Phase A: cross-tenant isolation probe (e2e)', () => {
       .expect(201);
 
     expect(registerRes.body.workspace.id).not.toBe(workspaceA.id);
-    rivalToken = registerRes.body.accessToken as string;
+    const rivalLogin = await request(app.getHttpServer())
+      .post('/api/auth/admin/login')
+      .send({ email: 'owner@rival.sa', password: TEST_PASSWORD })
+      .expect(201);
+    rivalToken = rivalLogin.body.accessToken as string;
   });
 
   it('never exposes a tenant-A identifier on any list endpoint when read as tenant B', async () => {

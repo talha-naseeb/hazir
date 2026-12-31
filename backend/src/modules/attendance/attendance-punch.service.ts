@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -651,11 +652,39 @@ export class AttendancePunchService {
           recordId: (result as { record?: { id: string } })?.record?.id,
         });
       } catch (error) {
-        results.push({
-          queueId: item.queueId,
-          status: 'REJECTED',
-          reason: error instanceof Error ? error.message : 'Unknown sync failure',
-        });
+        if (error instanceof HttpException && error.getStatus() < 500) {
+          const response = error.getResponse();
+          const clientReason =
+            typeof response === 'string'
+              ? response
+              : typeof response === 'object' &&
+                  response !== null &&
+                  'message' in response
+                ? Array.isArray((response as { message?: unknown }).message)
+                  ? (response as { message: unknown[] }).message
+                      .map((m) => String(m))
+                      .join(', ') || error.message
+                  : typeof (response as { message?: unknown }).message === 'string'
+                    ? (response as { message: string }).message
+                    : error.message
+                : error.message;
+
+          results.push({
+            queueId: item.queueId,
+            status: 'REJECTED',
+            reason: clientReason,
+          });
+        } else {
+          this.logger.error(
+            `Offline punch sync failed for user ${userId} (queueId=${item.queueId})`,
+            error instanceof Error ? error.stack ?? error.message : String(error),
+          );
+          results.push({
+            queueId: item.queueId,
+            status: 'REJECTED',
+            reason: 'Unable to sync this offline punch. Please try again.',
+          });
+        }
       }
     }
 

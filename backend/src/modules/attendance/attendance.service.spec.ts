@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
@@ -463,6 +464,85 @@ describe('AttendanceService', () => {
         rejected: 0,
         results: [],
       });
+    });
+
+    it('sanitizes and logs non-HttpException (e.g., DB/Prisma, TypeError) and 5xx HttpException errors while preserving < 500 HttpException messages', async () => {
+      const { service } = createService();
+      const loggerErrorSpy = jest
+        .spyOn((service.punchService as any).logger, 'error')
+        .mockImplementation(() => undefined);
+
+      jest
+        .spyOn(service.punchService, 'punch')
+        .mockRejectedValueOnce(new ConflictException('This punch event has already been recorded.'))
+        .mockRejectedValueOnce(
+          new Error('PrismaClientKnownRequestError: Unique constraint failed on postgres://db-prod:5432'),
+        )
+        .mockRejectedValueOnce(new TypeError("Cannot read properties of undefined (reading 'id')"))
+        .mockRejectedValueOnce(
+          new InternalServerErrorException('Database pool exhausted on host 10.0.1.5'),
+        );
+
+      const basePunch = {
+        type: PunchType.CHECK_IN,
+        latitude: 24.7136,
+        longitude: 46.6753,
+        accuracyMeters: 10,
+        clientTimestamp: new Date().toISOString(),
+        branchId: branch.id,
+      };
+
+      const res = await service.syncOfflinePunches('user-1', 'ws-1', {
+        punches: [
+          { ...basePunch, queueId: 'queue-4xx' },
+          { ...basePunch, queueId: 'queue-db-err' },
+          { ...basePunch, queueId: 'queue-type-err' },
+          { ...basePunch, queueId: 'queue-5xx' },
+        ],
+      } as any);
+
+      expect(res.accepted).toBe(0);
+      expect(res.rejected).toBe(4);
+      expect(res.results).toEqual([
+        {
+          queueId: 'queue-4xx',
+          status: 'REJECTED',
+          reason: 'This punch event has already been recorded.',
+        },
+        {
+          queueId: 'queue-db-err',
+          status: 'REJECTED',
+          reason: 'Unable to sync this offline punch. Please try again.',
+        },
+        {
+          queueId: 'queue-type-err',
+          status: 'REJECTED',
+          reason: 'Unable to sync this offline punch. Please try again.',
+        },
+        {
+          queueId: 'queue-5xx',
+          status: 'REJECTED',
+          reason: 'Unable to sync this offline punch. Please try again.',
+        },
+      ]);
+      expect(loggerErrorSpy).toHaveBeenCalledTimes(3);
+      expect(loggerErrorSpy).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining('queue-db-err'),
+        expect.stringContaining('PrismaClientKnownRequestError'),
+      );
+      expect(loggerErrorSpy).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('queue-type-err'),
+        expect.stringContaining('TypeError'),
+      );
+      expect(loggerErrorSpy).toHaveBeenNthCalledWith(
+        3,
+        expect.stringContaining('queue-5xx'),
+        expect.stringContaining('Database pool exhausted'),
+      );
+
+      loggerErrorSpy.mockRestore();
     });
   });
 

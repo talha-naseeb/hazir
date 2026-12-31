@@ -1,4 +1,6 @@
 import {
+  decryptResetToken,
+  encryptResetToken,
   formatRefreshToken,
   generateResetCode,
   hashRefreshSecret,
@@ -44,5 +46,17 @@ describe('token.util', () => {
     expect(resetCodeMatches('user-1', '483920', hash)).toBe(true);
     expect(resetCodeMatches('user-1', '483921', hash)).toBe(false);
     expect(resetCodeMatches('user-2', '483920', hash)).toBe(false);
+  });
+
+  it('encrypts reset JWTs into opaque tokens and rejects tampering or wrong secrets', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.sig';
+    const secret = 'test-secret-at-least-32-characters-long';
+    const opaque = encryptResetToken(jwt, secret);
+    expect(opaque).not.toContain('eyJ');
+    expect(opaque).not.toContain('.');
+    expect(decryptResetToken(opaque, secret)).toBe(jwt);
+    expect(decryptResetToken(opaque, 'wrong-secret-at-least-32-characters')).toBeNull();
+    const tampered = `${opaque.slice(0, -2)}AA`;
+    expect(decryptResetToken(tampered, secret)).toBeNull();
   });
 });

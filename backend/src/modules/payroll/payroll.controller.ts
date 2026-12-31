@@ -16,7 +16,7 @@ import {
 import { Response } from 'express';
 import { IsIn, IsNumber, Min } from 'class-validator';
 import { PayrollService } from './payroll.service';
-import { CreatePayrollRunDto } from './dto/payroll.dto';
+import { CreatePayrollAdjustmentDto, CreatePayrollRunDto } from './dto/payroll.dto';
 import { parseListQueryOptions } from '../../common/utils/pagination.util';
 import { AuditService } from '../../common/services/audit.service';
 import {
@@ -157,14 +157,7 @@ export class PayrollController {
   @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Record a payroll adjustment or overtime for an unlocked period' })
   async createAdjustment(
-    @Body()
-    body: {
-      userId: string;
-      period?: string;
-      amountSar?: number;
-      overtimeHours?: number;
-      reason: string;
-    },
+    @Body() body: CreatePayrollAdjustmentDto,
     @CurrentUser() actor?: AuthenticatedUser,
   ) {
     return this.payrollService.addAdjustment(body, actor?.id, actor?.workspaceId);
