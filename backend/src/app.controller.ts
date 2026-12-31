@@ -89,7 +89,7 @@ export class AppController {
         database: dbStatus,
       },
       timestamp: new Date().toISOString(),
-      docs: '/api/docs',
+      docs: '/api/v1/docs',
     };
 
     if (dbStatus !== 'up') {

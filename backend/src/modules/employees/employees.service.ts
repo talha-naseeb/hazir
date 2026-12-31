@@ -315,7 +315,7 @@ export class EmployeesService {
   }
 
   private async assertWorkspaceSeatAvailable(
-    workspaceId?: string,
+    workspaceId?: string | null,
     tx?: Prisma.TransactionClient,
   ) {
     const db: any = tx ?? this.prisma;

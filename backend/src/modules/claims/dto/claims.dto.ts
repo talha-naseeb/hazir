@@ -39,7 +39,7 @@ export class SubmitClaimDto {
   description!: string;
 
   @ApiProperty({
-    example: 'https://storage.shiftly.app/receipts/wifi-oct-2026.pdf',
+    example: 'https://storage.hazir.online/receipts/wifi-oct-2026.pdf',
     description: 'Receipt or medical bill attachment URL/URI',
   })
   @IsString()

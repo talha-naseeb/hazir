@@ -1262,8 +1262,8 @@ export class LeavesService {
   async getLedger(
     userId: string,
     targetUserId?: string,
-    userRole?: string,
-    workspaceId?: string,
+    userRole?: string | null,
+    workspaceId?: string | null,
   ) {
     const isHr = userRole === 'HR_ADMIN' || userRole === 'SUPER_ADMIN';
     const queryUserId = isHr && targetUserId ? targetUserId : userId;

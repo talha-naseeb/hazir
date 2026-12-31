@@ -40,7 +40,7 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   employeeId: string;
 
-  @ApiProperty({ example: 'ahmed.mansoor@macqhr.sa' })
+  @ApiProperty({ example: 'ahmed.mansoor@hazir.online' })
   @IsEmail()
   @IsNotEmpty()
   email: string;

@@ -9,7 +9,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 function buildService() {
-  const prisma = {
+  const prisma: any = {
     authSession: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -41,7 +41,7 @@ describe('SessionService.createSession', () => {
     const issued = await service.createSession({ userId: 'user-1', role: UserRole.EMPLOYEE });
 
     const data = prisma.authSession.create.mock.calls[0][0].data;
-    const secret = parseRefreshToken(issued.refreshToken).secret;
+    const secret = parseRefreshToken(issued.refreshToken)?.secret as string;
     expect(secret).toBeTruthy();
     expect(issued.refreshToken).toBe(`session-1.${secret}`);
     expect(issued.sessionId).toBe('session-1');
@@ -121,7 +121,7 @@ describe('SessionService.rotate', () => {
     expect(createData.userId).toBe('user-1');
     expect(createData.absoluteExpiresAt.getTime()).toBe(liveSession.absoluteExpiresAt.getTime());
     expect(createData.refreshExpiresAt.getTime()).toBe(NOW.getTime() + 7 * DAY_MS);
-    const newSecret = parseRefreshToken(result.refreshToken).secret;
+    const newSecret = parseRefreshToken(result.refreshToken)?.secret as string;
     expect(newSecret).not.toBe(secret);
     expect(createData.refreshTokenHash).toBe(hashRefreshSecret(newSecret));
 

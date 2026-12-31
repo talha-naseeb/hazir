@@ -1,5 +1,5 @@
 {
-  "name": "shiftly-mobile",
+  "name": "hazir-mobile",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -44,5 +44,8 @@
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0 <23"
+  }
 }

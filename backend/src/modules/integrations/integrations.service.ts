@@ -490,9 +490,9 @@ export class IntegrationsService {
     }
 
     const start =
-      allowUpdateIfDelivered && event.status === 'DELIVERED'
+      (allowUpdateIfDelivered && event.status === 'DELIVERED'
         ? await this.queue.requeue(event.id)
-        : event;
+        : event) ?? event;
 
     const settled = await this.worker.deliverNow(start);
     if (!settled) {

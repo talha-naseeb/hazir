@@ -10,7 +10,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkspaceType } from '@prisma/client';
 
 export class LoginDto {
-  @ApiProperty({ example: 'sara.alotaibi@macqhr.sa', description: 'Corporate email' })
+  @ApiProperty({ example: 'sara.alotaibi@hazir.online', description: 'Corporate email' })
   @IsEmail()
   @IsNotEmpty()
   email: string;
@@ -28,14 +28,14 @@ export class SsoLoginDto {
   @IsNotEmpty()
   ssoToken: string;
 
-  @ApiProperty({ example: 'superadmin@macqhr.sa', description: 'SSO Principal Email' })
+  @ApiProperty({ example: 'superadmin@hazir.online', description: 'SSO Principal Email' })
   @IsEmail()
   @IsNotEmpty()
   email: string;
 }
 
 export class DiscoverAuthDto {
-  @ApiProperty({ example: 'sara.alotaibi@macqhr.sa', description: 'Email to discover login providers and workspaces' })
+  @ApiProperty({ example: 'sara.alotaibi@hazir.online', description: 'Email to discover login providers and workspaces' })
   @IsEmail()
   @IsNotEmpty()
   email: string;

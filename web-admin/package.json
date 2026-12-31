@@ -1,5 +1,5 @@
 {
-  "name": "shiftly-web-admin",
+  "name": "hazir-web-admin",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -31,5 +31,8 @@
     "typescript": "^5.4.5",
     "vite": "^5.2.11",
     "vitest": "^2.1.9"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23"
   }
 }

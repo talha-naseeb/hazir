@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, VERSION_NEUTRAL, VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -7,6 +7,18 @@ import { ErrorTrackingService } from '../common/services/error-tracking.service'
 
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');
+  // R7 (backend industry review 2026-12-31): URI versioning. Canonical
+  // routes are /api/v1/...; VERSION_NEUTRAL keeps the legacy unversioned
+  // /api/... routes as a backward-compatible alias so shipped mobile and
+  // web-admin clients (base URL .../api) keep working unchanged. Health
+  // probes answer on both (/api/health/live and /api/v1/health/live), so
+  // the Render healthCheckPath stays valid. New breaking changes ship as
+  // a new controller version; the neutral alias is removed only after
+  // store clients have migrated to /api/v1.
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: [VERSION_NEUTRAL, '1'],
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -47,10 +59,10 @@ export function configureApp(app: NestExpressApplication): void {
   });
 
   const helmetMiddleware = helmet();
-  app.use((req, res, next) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     // Swagger UI ships an inline bootstrap script and is served over HTTP in
     // development; helmet's default CSP blocks the first and upgrades the second.
-    if (req.path.startsWith('/api/docs')) {
+    if (req.path.startsWith('/api/docs') || req.path.startsWith('/api/v1/docs')) {
       next();
       return;
     }

@@ -3,7 +3,7 @@ import { EmploymentChangesService } from './employment-changes.service';
 import { toCompanyDateIso } from '../../common/utils/company-time.util';
 
 function build() {
-  const prisma = {
+  const prisma: any = {
     user: { findUniqueOrThrow: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     branch: { findUnique: jest.fn(), findFirst: jest.fn() },
     membership: {

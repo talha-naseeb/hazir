@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { OrganizationGuardService } from './organization-guard.service';
 
 function build(prismaOverrides: Record<string, any> = {}) {

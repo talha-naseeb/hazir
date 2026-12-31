@@ -58,7 +58,8 @@ export class WorkspaceMembersService {
         throw new BadRequestException('Reporting line update would introduce a hierarchy cycle.');
       }
       visited.add(cursor);
-      const row = await this.prisma.membership.findFirst({
+      const row: { reportsToMembershipId: string | null } | null =
+        await this.prisma.membership.findFirst({
         where: { id: cursor, workspaceId },
         select: { reportsToMembershipId: true },
       });

@@ -5,7 +5,7 @@
  * external fonts; one hosted Hazir logo image with a ح badge + alt-text
  * fallback for image-blocking clients) in the Arctic Ice & Midnight Navy
  * brand palette
- * (tokens mirrored from web-admin/src/index.css + ShiftlyLogo.tsx):
+ * (tokens mirrored from web-admin/src/index.css + HazirLogo.tsx):
  *   canvas #F0F6FC · card #FFFFFF · subtle #E2EEF9 · border #C9DCF0
  *   ink #0A1628 · secondary #334E68 · muted #556F8C
  *   header navy #07162B flat (matches logo PNG background exactly;
@@ -58,7 +58,7 @@ function credentialCode(value: string): string {
   return `<code style="font-size:14px;font-weight:700;color:${PALETTE.codeInk};">${escapeHtml(value)}</code>`;
 }
 
-function wrapShiftlyEmail(params: {
+function wrapHazirEmail(params: {
   preheader: string;
   badgeEn: string;
   titleEn: string;
@@ -179,7 +179,7 @@ export function buildClientAdminWelcomeEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: `Your ${params.workspaceName} admin workspace is ready on Hazir.`,
       badgeEn: 'Workspace Provisioned',
       titleEn: `Welcome to Hazir, ${params.workspaceName}`,
@@ -227,7 +227,7 @@ export function buildEmployeeWelcomeEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: `Your Hazir employee account (${params.employeeId}) is ready.`,
       badgeEn: 'Employee Onboarding',
       titleEn: 'Your Hazir Account Is Ready',
@@ -317,7 +317,7 @@ export function buildPasswordResetEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: `Reset your Hazir password (valid for ${durationEn}).`,
       badgeEn: 'Password Recovery',
       titleEn: 'Reset Your Hazir Password',
@@ -360,7 +360,7 @@ export function buildEmployeePasswordResetEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: 'Your Hazir password was reset by HR — sign in with the temporary password.',
       badgeEn: 'Password Reset by HR',
       titleEn: 'Your Password Has Been Reset',
@@ -408,7 +408,7 @@ export function buildHrDocumentRequestEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: `HR document request: ${params.documentType}.`,
       badgeEn: 'HR Document Request',
       titleEn: 'Document Requested by HR',
@@ -455,7 +455,7 @@ export function buildRegistrationConfirmationEmail(params: {
   return {
     subject,
     message,
-    html: wrapShiftlyEmail({
+    html: wrapHazirEmail({
       preheader: `You are registered on Hazir (${params.workspaceName}). Sign in to get started.`,
       badgeEn: 'Account Registered',
       titleEn: 'Welcome to Hazir',

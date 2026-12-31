@@ -1,7 +1,7 @@
 {
-  "name": "shiftly-backend",
+  "name": "hazir-backend",
   "version": "1.0.0",
-  "description": "Shiftly Enterprise HRMS & Attendance Backend API Service",
+  "description": "Hazir Enterprise HRMS & Attendance Backend API Service",
   "author": "Macquires HR Team",
   "private": true,
   "license": "UNLICENSED",
@@ -19,7 +19,9 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix"
   },
   "dependencies": {
     "@nestjs/common": "10.4.22",
@@ -49,10 +51,15 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/express": "^4.17.21",
     "@types/jest": "^29.5.12",
-    "@types/node": "^20.12.12",
+    "@types/node": "^22.20.8",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^6.0.2",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
     "dotenv": "^16.4.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-prettier": "^5.5.7",
     "jest": "^29.7.0",
     "prettier": "^3.2.5",
     "prisma": "^5.14.0",
@@ -84,6 +91,17 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "coverageThreshold": {
+      "global": {
+        "statements": 47,
+        "branches": 41,
+        "functions": 40,
+        "lines": 47
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22.13.0 <23"
   }
 }

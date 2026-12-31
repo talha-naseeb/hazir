@@ -124,7 +124,7 @@ describe('ClaimsService (Phase 12 — M11.1 to M11.4)', () => {
   });
 
   it('routes standard Wi-Fi/Petrol claims to Stage 1 Manager', async () => {
-    prisma.reimbursementClaim.create.mockImplementation(({ data }) =>
+    prisma.reimbursementClaim.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({
         id: 'claim-1',
         ...data,
@@ -150,7 +150,7 @@ describe('ClaimsService (Phase 12 — M11.1 to M11.4)', () => {
   });
 
   it('routes private Medical/Insurance claims directly to HR Admin and blocks Manager visibility', async () => {
-    prisma.reimbursementClaim.create.mockImplementation(({ data }) =>
+    prisma.reimbursementClaim.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({
         id: 'claim-med-1',
         ...data,

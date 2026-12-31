@@ -44,7 +44,7 @@ describe('DocumentsService (Phase 12 — M11.5 Personal Document Vault)', () => 
     futureDate.setUTCDate(futureDate.getUTCDate() + 30);
     const expiryIso = futureDate.toISOString().slice(0, 10);
 
-    prisma.employeeDocument.create.mockImplementation(({ data }) =>
+    prisma.employeeDocument.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
       Promise.resolve({
         id: 'doc-1',
         ...data,

@@ -40,7 +40,7 @@ export class OrganizationGuardService {
         throw new BadRequestException('The reporting hierarchy already contains a cycle.');
       }
       seen.add(current);
-      const next = await client.user.findUnique({
+      const next: { managerId: string | null } | null = await client.user.findUnique({
         where: { id: current },
         select: { managerId: true },
       });

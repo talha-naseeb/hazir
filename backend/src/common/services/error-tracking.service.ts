@@ -86,8 +86,8 @@ export class ErrorTrackingService {
         timestamp: new Date().toISOString(),
         platform: 'node',
         level: 'error',
-        logger: 'shiftly-backend',
-        server_name: process.env.RENDER_SERVICE_NAME || 'shiftly-backend',
+        logger: 'hazir-backend',
+        server_name: process.env.RENDER_SERVICE_NAME || 'hazir-backend',
         exception: {
           values: [
             {
@@ -131,7 +131,7 @@ export class ErrorTrackingService {
         headers: {
           'Content-Type': 'application/x-sentry-envelope',
           'X-Sentry-Auth':
-            `Sentry sentry_version=7, sentry_client=shiftly-backend/1.0, ` +
+            `Sentry sentry_version=7, sentry_client=hazir-backend/1.0, ` +
             `sentry_key=${this.dsn.publicKey}`,
         },
         body: envelope,

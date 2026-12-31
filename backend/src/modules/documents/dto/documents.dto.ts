@@ -40,7 +40,7 @@ export class UploadDocumentDto {
   documentNumber?: string;
 
   @ApiProperty({
-    example: 'https://storage.shiftly.app/vault/iqama-1033333333.pdf',
+    example: 'https://storage.hazir.online/vault/iqama-1033333333.pdf',
   })
   @IsString()
   @IsNotEmpty()

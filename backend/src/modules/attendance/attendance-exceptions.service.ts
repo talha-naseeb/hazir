@@ -4,10 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import {
-  ReviewExceptionDto,
-  ExceptionReviewDecision,
-} from './dto/exception-review.dto';
+import { ReviewExceptionDto } from './dto/exception-review.dto';
 
 /**
  * Phase E — attendance exception review, extracted from the former

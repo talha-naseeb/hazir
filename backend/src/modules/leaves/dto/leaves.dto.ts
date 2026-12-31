@@ -61,7 +61,7 @@ export class SubmitLeaveRequestDto {
   @IsOptional()
   halfDayPeriod?: 'MORNING' | 'AFTERNOON';
 
-  @ApiPropertyOptional({ example: 'https://storage.shiftly.app/attachments/medical-cert-01.pdf' })
+  @ApiPropertyOptional({ example: 'https://storage.hazir.online/attachments/medical-cert-01.pdf' })
   @IsString()
   @IsOptional()
   @MaxLength(2048)

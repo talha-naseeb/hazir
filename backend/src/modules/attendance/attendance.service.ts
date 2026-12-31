@@ -233,7 +233,7 @@ export class AttendanceService {
       overtimeThresholdMinutes?: number;
       isDefault?: boolean;
     },
-    workspaceId?: string,
+    workspaceId?: string | null,
   ) {
     return this.shifts.createShift(dto, workspaceId);
   }

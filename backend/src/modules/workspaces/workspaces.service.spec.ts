@@ -18,7 +18,7 @@ import {
 import { WorkspacesService } from './workspaces.service';
 
 function buildService() {
-  const prisma = {
+  const prisma: any = {
     user: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn() },
     workspace: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     membership: {

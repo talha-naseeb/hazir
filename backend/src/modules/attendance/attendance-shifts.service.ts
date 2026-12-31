@@ -55,7 +55,7 @@ export class AttendanceShiftsService {
       overtimeThresholdMinutes?: number;
       isDefault?: boolean;
     },
-    workspaceId?: string,
+    workspaceId?: string | null,
   ) {
     if (dto.isDefault && workspaceId) {
       await this.prisma.shift.updateMany({

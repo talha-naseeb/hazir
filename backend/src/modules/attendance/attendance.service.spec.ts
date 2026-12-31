@@ -3,7 +3,6 @@ import {
   ConflictException,
   ForbiddenException,
   InternalServerErrorException,
-  NotFoundException,
 } from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
 import { PunchType } from './dto/attendance.dto';

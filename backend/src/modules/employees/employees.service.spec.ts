@@ -348,7 +348,7 @@ describe('EmployeesService password reset', () => {
     const storedHash: string = updateQuery.data.passwordHash;
     expect(storedHash).not.toBe(result.temporaryPassword);
     expect(storedHash).toMatch(/^\$2[aby]\$/);
-    await expect(bcrypt.compare(result.temporaryPassword, storedHash)).resolves.toBe(true);
+    await expect(bcrypt.compare(result.temporaryPassword as string, storedHash)).resolves.toBe(true);
 
     expect(audit.record).toHaveBeenCalledWith(
       {

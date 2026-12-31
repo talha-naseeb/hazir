@@ -3,7 +3,7 @@ import request from 'supertest';
 import { createTestApp } from './utils/test-app';
 import { resetDatabase, testPrisma } from './utils/test-db';
 import { createBranch, createUser, ensureDefaultWorkspace, TEST_PASSWORD } from './utils/fixtures';
-import { LeaveType, LeaveDecision } from '../src/modules/leaves/dto/leaves.dto';
+import { LeaveType } from '../src/modules/leaves/dto/leaves.dto';
 
 describe('Phase 10: Admin Console & Notifications (e2e) — ADM-01 to ADM-10, INT-04, INT-05', () => {
   let app: INestApplication;

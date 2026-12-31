@@ -25,7 +25,7 @@ services:
       # chose the Node version and a default change could break the
       # Prisma/Nest build without any repo change.
       - key: NODE_VERSION
-        value: "20"
+        value: "22"
       - key: TRUST_PROXY
         value: "1"
       - key: JWT_SECRET

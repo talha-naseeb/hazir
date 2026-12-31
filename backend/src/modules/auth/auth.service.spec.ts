@@ -16,7 +16,7 @@ import { encryptResetToken, hashResetCode } from './token.util';
 const TEST_JWT_SECRET = 'unit-test-jwt-secret-at-least-32-chars';
 
 function buildAuthService() {
-  const prisma = {
+  const prisma: any = {
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),
