@@ -14,6 +14,8 @@ import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
 import { isFormDirty } from '../../utils/dirtyForm';
 import { formatEnumLabel } from '../../utils/format';
+import { PillTabs, PillTabPanel } from '../ui/PillTabs';
+import { seatUsagePercent } from '../../utils/pillTabs';
 import {
   APPROVAL_POLICIES,
   PLAN_LABELS,
@@ -140,6 +142,12 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
   // forms and stay inline (form-like exception). The current-workspace
   // summary card is a pure stat/detail card and stays unchanged.
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+  // Settings S-C inner tabs: Profile / Leave Policy / Plan & Seats.
+  // One form + one save handler underneath — switching tabs never loses
+  // edits, and Save stays disabled-until-dirty across all three.
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'policy' | 'plan'>(
+    'profile',
+  );
   const selectedWorkspace = selectedWorkspaceId
     ? (workspaces.find((item) => item.workspace.id === selectedWorkspaceId) ?? null)
     : null;
@@ -172,6 +180,9 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
         },
       )
     : false;
+  const planSeatPercent = current
+    ? seatUsagePercent(current.seats.usedSeats, current.seats.seatsPurchased)
+    : null;
   const selectedIsActive =
     selectedWorkspace !== null && selectedWorkspace.workspace.id === current?.workspace.id;
 
@@ -179,44 +190,30 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
     <div className="space-y-4">
       {/* Inner Partition Tabs (Platform Owner only) */}
       {isPlatformAdmin && (
-        <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-surface-subtle border border-line">
-          {(
-            [
-              {
-                id: 'switcher',
-                en: '1. Active & Your Workspaces',
-                ar: '1. مساحة العمل النشطة والتبديل',
-              },
-              {
-                id: 'settings',
-                en: '2. Workspace Settings & Plan',
-                ar: '2. إعدادات مساحة العمل والخطة',
-              },
-              {
-                id: 'create',
-                en: '3. Create New Workspace',
-                ar: '3. إنشاء مساحة عمل جديدة',
-              },
-            ] as const
-          ).map((part) => {
-            const isPartActive = overviewPartition === part.id;
-            return (
-              <button
-                key={part.id}
-                type="button"
-                onClick={() => { setOverviewPartition(part.id); setSelectedWorkspaceId(null); }}
-                className={cn(
-                  'min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-                  isPartActive
-                    ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                    : 'text-ink-secondary hover:bg-surface-card hover:text-ink-primary',
-                )}
-              >
-                {isArabic ? part.ar : part.en}
-              </button>
-            );
-          })}
-        </div>
+        <PillTabs
+          size="sm"
+          controlsPanels={false}
+          idPrefix="workspaces-filter"
+          ariaLabel={isArabic ? 'أقسام مساحات العمل' : 'Workspace sections'}
+          isRtl={isArabic}
+          value={overviewPartition}
+          onChange={(part) => { setOverviewPartition(part); setSelectedWorkspaceId(null); }}
+          tabs={[
+            {
+              id: 'switcher',
+              label: isArabic ? 'مساحة العمل النشطة والتبديل' : 'Active & Your Workspaces',
+              badge: workspaces.length,
+            },
+            {
+              id: 'settings',
+              label: isArabic ? 'إعدادات مساحة العمل والخطة' : 'Workspace Settings & Plan',
+            },
+            {
+              id: 'create',
+              label: isArabic ? 'إنشاء مساحة عمل جديدة' : 'Create New Workspace',
+            },
+          ]}
+        />
       )}
 
       {/* Partition 1: Active Workspace + Switcher (Platform Owner only) */}
@@ -352,7 +349,8 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
 
       {/* Partition 2: Workspace / Company Settings */}
       {(!isPlatformAdmin || overviewPartition === 'settings') && (
-        <Card padding="md" className="max-w-3xl">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <Card padding="md" className="lg:col-span-2">
           <form onSubmit={(e) => void onSaveSettings(e)} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
               <div>
@@ -378,6 +376,22 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               )}
             </div>
 
+            <PillTabs
+              size="sm"
+              idPrefix="company-settings"
+              ariaLabel={isArabic ? 'أقسام إعدادات الشركة' : 'Company settings sections'}
+              isRtl={isArabic}
+              value={settingsTab}
+              onChange={setSettingsTab}
+              tabs={[
+                { id: 'profile', label: isArabic ? 'الملف' : 'Profile' },
+                { id: 'policy', label: isArabic ? 'سياسة الإجازات' : 'Leave Policy' },
+                { id: 'plan', label: isArabic ? 'الخطة والمقاعد' : 'Plan & Seats' },
+              ]}
+            />
+
+            {settingsTab === 'profile' && (
+            <PillTabPanel idPrefix="company-settings" tabId="profile">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 label={isArabic ? 'اسم الشركة (EN)' : 'Company Name (EN)'}
@@ -435,6 +449,13 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 />
               </FormField>
 
+            </div>
+            </PillTabPanel>
+            )}
+
+            {settingsTab === 'policy' && (
+            <PillTabPanel idPrefix="company-settings" tabId="policy" className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 label={isArabic ? 'سياسة اعتماد الإجازات' : 'Leave Approval Policy'}
                 htmlFor={wsPolicyId}
@@ -457,7 +478,19 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 </Select>
               </FormField>
 
-              {isPlatformAdmin && (
+            </div>
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              {isArabic
+                ? 'تحدد هذه السياسة من يعتمد طلبات الإجازة: المدير فقط، أو المدير أولاً ثم الموارد البشرية للاعتماد النهائي.'
+                : 'This policy decides who approves leave requests: the manager only, or the manager first with HR giving final approval.'}
+            </p>
+            </PillTabPanel>
+            )}
+
+            {settingsTab === 'plan' && (
+            <PillTabPanel idPrefix="company-settings" tabId="plan" className="space-y-3">
+            {isPlatformAdmin ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <>
                   <FormField
                     label={isArabic ? 'الخطة (تُدار من المنصة)' : 'Plan Tier (Platform Managed)'}
@@ -495,8 +528,37 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                     />
                   </FormField>
                 </>
-              )}
             </div>
+            ) : (
+              <div className="space-y-2 text-sm text-ink-secondary">
+                {current ? (
+                  <>
+                    <p className="tabular-nums">
+                      <span className="font-semibold text-ink-primary">
+                        {PLAN_LABELS[current.workspace.planCode] ||
+                          current.workspace.planCode}
+                      </span>
+                      {' · '}
+                      {current.seats.usedSeats} / {current.seats.seatsPurchased}{' '}
+                      {isArabic ? 'مقاعد مستخدمة' : 'seats used'}
+                    </p>
+                    <p className="text-xs leading-relaxed">
+                      {isArabic
+                        ? 'تُدار الخطة والمقاعد من مشغّل المنصة. تواصل معه لتغيير خطتك أو عدد المقاعد.'
+                        : 'Plan and seats are managed by the platform operator. Contact them to change your plan or seat count.'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs">
+                    {isArabic
+                      ? 'تفاصيل الخطة غير متاحة بعد.'
+                      : 'Plan details are not available yet.'}
+                  </p>
+                )}
+              </div>
+            )}
+            </PillTabPanel>
+            )}
 
             {canManageAdmin && (
               <div className="pt-1">
@@ -507,6 +569,86 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
             )}
           </form>
         </Card>
+
+        {/* Plan & Seats summary (S-C side card) — real loaded figures
+            only; honest empty state until the workspace loads. */}
+        <Card padding="md" className="space-y-3">
+          <h3 className="text-sm font-semibold text-ink-primary">
+            {isArabic ? 'الخطة والمقاعد' : 'Plan & Seats'}
+          </h3>
+          {current ? (
+            <>
+              <p className="text-sm text-ink-secondary tabular-nums">
+                <span className="font-semibold text-ink-primary">
+                  {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode}
+                </span>
+                {' · '}
+                {isArabic
+                  ? `${current.seats.usedSeats} من ${current.seats.seatsPurchased} مقاعد مستخدمة`
+                  : `${current.seats.usedSeats} of ${current.seats.seatsPurchased} seats used`}
+              </p>
+              {planSeatPercent !== null && (
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-surface-subtle"
+                  role="progressbar"
+                  aria-valuenow={Math.round(planSeatPercent)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={isArabic ? 'استخدام المقاعد' : 'Seat usage'}
+                >
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-400 to-brand-500 transition-[width] duration-500 motion-reduce:transition-none"
+                    style={{ width: `${planSeatPercent}%` }}
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5">
+                <Badge tone="info" className="rounded-full tabular-nums">
+                  {current.seats.remainingSeats}{' '}
+                  {isArabic ? 'مقاعد متبقية' : 'seats available'}
+                </Badge>
+                <Badge tone="success" className="rounded-full tabular-nums">
+                  {current.seats.activeMembers} {isArabic ? 'نشط' : 'active'}
+                </Badge>
+                <Badge tone="neutral" className="rounded-full tabular-nums">
+                  {current.seats.pendingInvites}{' '}
+                  {isArabic ? 'دعوات معلّقة' : 'pending invites'}
+                </Badge>
+              </div>
+              <div className="border-t border-line pt-3">
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  {isArabic ? 'المزايا' : 'Entitlements'}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['Payroll', current.entitlements.payroll],
+                      ['SSO', current.entitlements.sso],
+                      ['Audit', current.entitlements.audit],
+                      ['Multi-Branch', current.entitlements.multiBranch],
+                      ['Claims & Vault', current.entitlements.claimsVault],
+                    ] as Array<[string, boolean]>
+                  ).map(([label, enabled]) => (
+                    <Badge
+                      key={label}
+                      tone={enabled ? 'success' : 'neutral'}
+                      className="rounded-full"
+                    >
+                      {label}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-ink-secondary">
+              {isArabic
+                ? 'جارٍ تحميل تفاصيل الخطة والمقاعد…'
+                : 'Loading plan and seat details…'}
+            </p>
+          )}
+        </Card>
+        </div>
       )}
 
       {/* Partition 3: Create New Workspace (Platform Owner only) */}

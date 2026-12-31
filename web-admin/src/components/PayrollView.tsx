@@ -49,6 +49,8 @@ import { Card, CardContent, CardHeader } from './ui/Card';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from './ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { PageHeader } from './ui/PageHeader';
+import { PillTabs, PillTabPanel } from './ui/PillTabs';
+import { buildTabSearch, parseTabParam } from '../utils/pillTabs';
 import { EmptyState, NoticeTone } from './ui/StateNotice';
 import { useToast } from './ui/ToastProvider';
 import { cn } from './ui/cn';
@@ -64,7 +66,34 @@ interface PayrollViewProps {
   payroll: PayrollSummary;
 }
 
-type PayrollSectionFilter = 'ALL' | 'PAYROLL' | 'CLAIMS_VAULT' | 'TOOLS';
+/**
+ * Payroll P-B (Talha's pick): sticky top pill tabs, one section visible
+ * at a time, deep-linkable via ?tab=. Mapping from the old stacked
+ * sections — Overview: Mudad hero + KPI cards + real attention counts;
+ * Payroll Run: period pipeline + KPI cards + anomaly guard;
+ * WPS & Payslips: Mudad WPS ledger (row-click payslip drawer);
+ * Claims / Document Vault: the two ClaimsAndVault cards split;
+ * EOSB Calculator / Integrations & Outbox: the PayrollTools cards split.
+ * Section components, handlers and A+C tables/drawers are unchanged.
+ */
+type PayrollTab =
+  | 'overview'
+  | 'run'
+  | 'wps'
+  | 'claims'
+  | 'vault'
+  | 'eosb'
+  | 'integrations';
+
+const PAYROLL_TABS: readonly PayrollTab[] = [
+  'overview',
+  'run',
+  'wps',
+  'claims',
+  'vault',
+  'eosb',
+  'integrations',
+];
 
 /**
  * Design A+C: the WPS ledger / payslips list is a compact dense table
@@ -114,7 +143,29 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
   ).padStart(2, '0')}`;
   const toast = useToast();
   const [selectedPeriod, setSelectedPeriod] = useState(defaultPeriod);
-  const [activeSection, setActiveSection] = useState<PayrollSectionFilter>('ALL');
+  const [activeTab, setActiveTab] = useState<PayrollTab>(() =>
+    typeof window === 'undefined'
+      ? 'run'
+      : parseTabParam(window.location.search, PAYROLL_TABS, 'run'),
+  );
+  const selectTab = useCallback((tab: PayrollTab) => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const next = `${window.location.pathname}${buildTabSearch(
+        window.location.search,
+        tab,
+      )}`;
+      if (`${window.location.pathname}${window.location.search}` !== next) {
+        window.history.pushState({ tab: 'payroll', payrollTab: tab }, '', next);
+      }
+    }
+  }, []);
+  useEffect(() => {
+    const onPopState = () =>
+      setActiveTab(parseTabParam(window.location.search, PAYROLL_TABS, 'run'));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [runs, setRuns] = useState<PayrollRunRecord[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationConfigItem[]>([]);
   const [failedJobs, setFailedJobs] = useState<OutboxJobRecord[]>([]);
@@ -715,9 +766,60 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
     }
   };
 
-  const showPayroll = activeSection === 'ALL' || activeSection === 'PAYROLL';
-  const showClaimsVault = activeSection === 'ALL' || activeSection === 'CLAIMS_VAULT';
-  const showTools = activeSection === 'ALL' || activeSection === 'TOOLS';
+  const pendingClaimsCount = claims.filter((claim) =>
+    claim.status.startsWith('PENDING'),
+  ).length;
+  const expiringDocumentsCount = documents.filter(
+    (doc) => doc.isExpiringSoon,
+  ).length;
+  const failedJobsCount = failedJobs.length;
+
+  // Summary KPI cards — shown on Overview and Payroll Run (same real totals).
+  const kpiCards = (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card padding="md">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
+                {isArabic ? 'إجمالي الراتب الأساسي' : 'Total Basic Salaries'}
+              </span>
+              <span className="text-xl font-bold text-ink-primary tabular-nums">
+                {displayTotals.totalBasicSar.toLocaleString()}{' '}
+                <span className="text-xs font-semibold text-ink-muted">SAR</span>
+              </span>
+            </Card>
+
+            <Card padding="md">
+              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
+                {isArabic ? 'بدلات السكن والنقل' : 'Housing & Transport'}
+              </span>
+              <span className="text-xl font-bold text-ink-primary tabular-nums">
+                {(displayTotals.totalHousingSar + displayTotals.totalTransportSar).toLocaleString()}{' '}
+                <span className="text-xs font-semibold text-ink-muted">SAR</span>
+              </span>
+            </Card>
+
+            <Card padding="md">
+              <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider block mb-1">
+                {isArabic
+                  ? 'استقطاعات التأمينات (الموظفون 9.75%)'
+                  : 'GOSI Employee Share (9.75%)'}
+              </span>
+              <span className="text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">
+                {displayTotals.totalGosiEmployeeSar.toLocaleString()}{' '}
+                <span className="text-xs font-semibold text-ink-muted">SAR</span>
+              </span>
+            </Card>
+
+            <Card padding="md">
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block mb-1">
+                {isArabic ? 'صافي مسير الرواتب المودع' : 'Net Disbursed via Bank'}
+              </span>
+              <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {displayTotals.totalNetDisbursedSar.toLocaleString()}{' '}
+                <span className="text-xs font-semibold text-ink-muted">SAR</span>
+              </span>
+            </Card>
+          </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -750,58 +852,119 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         }
       />
 
-      {/* Mudad WPS Hero Banner */}
-      <div className="p-5 sm:p-6 rounded-xl bg-brand-navy text-white border border-white/10 shadow-card flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="w-2.5 h-2.5 rounded-full bg-emerald-400 motion-safe:animate-pulse flex-shrink-0"
-              aria-hidden="true"
-            />
-            <h2 className="font-bold text-base sm:text-lg text-white">
+      <PillTabs
+        sticky
+        idPrefix="payroll"
+        ariaLabel={isArabic ? 'أقسام الرواتب' : 'Payroll sections'}
+        isRtl={isArabic}
+        value={activeTab}
+        onChange={selectTab}
+        tabs={[
+          { id: 'overview', label: isArabic ? 'نظرة عامة' : 'Overview' },
+          { id: 'run', label: isArabic ? 'مسير الرواتب' : 'Payroll Run' },
+          { id: 'wps', label: isArabic ? 'مدد وكشوف الرواتب' : 'WPS & Payslips' },
+          {
+            id: 'claims',
+            label: isArabic ? 'المطالبات' : 'Claims',
+            badge: pendingClaimsCount > 0 ? pendingClaimsCount : undefined,
+          },
+          {
+            id: 'vault',
+            label: isArabic ? 'خزنة المستندات' : 'Document Vault',
+            badge: expiringDocumentsCount > 0 ? expiringDocumentsCount : undefined,
+          },
+          { id: 'eosb', label: isArabic ? 'حاسبة نهاية الخدمة' : 'EOSB Calculator' },
+          {
+            id: 'integrations',
+            label: isArabic ? 'التكاملات والصادر' : 'Integrations & Outbox',
+            badge: failedJobsCount > 0 ? failedJobsCount : undefined,
+          },
+        ]}
+      />
+
+      {activeTab === 'overview' && (
+        <PillTabPanel idPrefix="payroll" tabId="overview" className="space-y-6">
+          {/* Mudad WPS Hero Banner */}
+          <div className="p-5 sm:p-6 rounded-xl bg-brand-navy text-white border border-white/10 shadow-card">
+            <div className="flex items-center gap-2 mb-1">
+              <span
+                className="w-2.5 h-2.5 rounded-full bg-emerald-400 motion-safe:animate-pulse flex-shrink-0"
+                aria-hidden="true"
+              />
+              <h2 className="font-bold text-base sm:text-lg text-white">
+                {isArabic
+                  ? 'نظام حماية الأجور السعودي (منصة مدد)'
+                  : 'Saudi Wage Protection System (Mudad WPS)'}
+              </h2>
+            </div>
+            <p className="text-xs sm:text-[13px] text-slate-200 max-w-2xl leading-relaxed">
               {isArabic
-                ? 'نظام حماية الأجور السعودي (منصة مدد)'
-                : 'Saudi Wage Protection System (Mudad WPS)'}
-            </h2>
+                ? 'توليد وتصدير ملف مسير الرواتب المعتمد من وزارة الموارد البشرية والتنمية الاجتماعية والبنك المركزي السعودي (ساما)'
+                : 'Direct integration file conforming to Saudi Ministry of Human Resources and SAMA banking standards.'}
+            </p>
           </div>
-          <p className="text-xs sm:text-[13px] text-slate-200 max-w-2xl leading-relaxed">
-            {isArabic
-              ? 'توليد وتصدير ملف مسير الرواتب المعتمد من وزارة الموارد البشرية والتنمية الاجتماعية والبنك المركزي السعودي (ساما)'
-              : 'Direct integration file conforming to Saudi Ministry of Human Resources and SAMA banking standards.'}
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 bg-white/10 p-1 rounded-xl">
-          {(
-            [
-              { id: 'ALL', en: 'All Sections', ar: 'الكل' },
-              { id: 'PAYROLL', en: 'Payroll & WPS', ar: 'الرواتب ومدد' },
-              { id: 'CLAIMS_VAULT', en: 'Claims & Vault', ar: 'المطالبات والخزنة' },
-              { id: 'TOOLS', en: 'EOSB & Integrations', ar: 'الخدمات والتكامل' },
-            ] as const
-          ).map((sec) => {
-            const active = activeSection === sec.id;
-            return (
+          {kpiCards}
+
+          {/* Real attention counts — each card jumps to its pill tab. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {(
+              [
+                {
+                  tab: 'run' as const,
+                  label: isArabic ? 'حالة مسير الفترة' : 'Period run status',
+                  value: activeRun
+                    ? activeRun.status
+                    : isArabic
+                      ? 'غير مُعد'
+                      : 'Not prepared',
+                  sub: selectedPeriod || '—',
+                },
+                {
+                  tab: 'claims' as const,
+                  label: isArabic ? 'مطالبات بانتظار القرار' : 'Claims awaiting decision',
+                  value: String(pendingClaimsCount),
+                  sub: isArabic ? `${claims.length} إجمالي` : `${claims.length} total`,
+                },
+                {
+                  tab: 'vault' as const,
+                  label: isArabic ? 'مستندات تنتهي قريباً' : 'Documents expiring soon',
+                  value: String(expiringDocumentsCount),
+                  sub: isArabic ? `${documents.length} في الخزنة` : `${documents.length} in vault`,
+                },
+                {
+                  tab: 'integrations' as const,
+                  label: isArabic ? 'مهام تسليم فاشلة' : 'Failed delivery jobs',
+                  value: String(failedJobsCount),
+                  sub: queueStats
+                    ? isArabic
+                      ? `${queueStats.pending} قيد الانتظار`
+                      : `${queueStats.pending} pending`
+                    : '—',
+                },
+              ]
+            ).map((item) => (
               <button
-                key={sec.id}
+                key={item.tab}
                 type="button"
-                onClick={() => setActiveSection(sec.id)}
-                className={cn(
-                  'min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                  active
-                    ? 'bg-sky-400 text-[#041122] shadow-sm'
-                    : 'text-sky-100/80 hover:bg-white/10 hover:text-white',
-                )}
+                onClick={() => selectTab(item.tab)}
+                className="rounded-xl border border-line bg-surface-card p-5 text-start shadow-card transition-colors hover:bg-surface-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 cursor-pointer"
               >
-                {isArabic ? sec.ar : sec.en}
+                <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
+                  {item.label}
+                </span>
+                <span className="text-xl font-bold text-ink-primary tabular-nums block">
+                  {item.value}
+                </span>
+                <span className="text-xs text-ink-secondary tabular-nums">{item.sub}</span>
               </button>
-            );
-          })}
-        </div>
-      </div>
+            ))}
+          </div>
+        </PillTabPanel>
+      )}
 
-      {showPayroll && (
-        <div className="space-y-6">
+      {activeTab === 'run' && (
+        <PillTabPanel idPrefix="payroll" tabId="run" className="space-y-6">
           {/* Period Payroll Run Approval & Lock Pipeline */}
           <Card padding="md">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
@@ -879,51 +1042,43 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
             </div>
           </Card>
 
-          {/* Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card padding="md">
-              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
-                {isArabic ? 'إجمالي الراتب الأساسي' : 'Total Basic Salaries'}
-              </span>
-              <span className="text-xl font-bold text-ink-primary tabular-nums">
-                {displayTotals.totalBasicSar.toLocaleString()}{' '}
-                <span className="text-xs font-semibold text-ink-muted">SAR</span>
-              </span>
-            </Card>
+          {kpiCards}
 
-            <Card padding="md">
-              <span className="text-[11px] font-bold text-ink-muted uppercase tracking-wider block mb-1">
-                {isArabic ? 'بدلات السكن والنقل' : 'Housing & Transport'}
-              </span>
-              <span className="text-xl font-bold text-ink-primary tabular-nums">
-                {(displayTotals.totalHousingSar + displayTotals.totalTransportSar).toLocaleString()}{' '}
-                <span className="text-xs font-semibold text-ink-muted">SAR</span>
-              </span>
-            </Card>
+          <PayrollToolsSection part="anomaly"
+          isArabic={isArabic}
+          integrations={integrations}
+          failedJobs={failedJobs}
+          queueStats={queueStats}
+          drainingQueue={drainingQueue}
+          busyKey={busyKey}
+          onDrainQueue={handleDrainQueue}
+          onReplayJob={handleReplayJob}
+          onRetryOutbox={handleRetryOutbox}
+          onToggleProvider={handleToggleProvider}
+          onTestProvider={handleTestProvider}
+          activeRun={activeRun}
+          busyAction={busyAction}
+          auditingAnomaly={auditingAnomaly}
+          anomalyReport={anomalyReport}
+          onRunAnomalyAudit={handleRunAnomalyAudit}
+          eosbCountry={eosbCountry}
+          setEosbCountry={setEosbCountry}
+          eosbTermType={eosbTermType}
+          setEosbTermType={setEosbTermType}
+          eosbBasic={eosbBasic}
+          setEosbBasic={setEosbBasic}
+          eosbTotal={eosbTotal}
+          setEosbTotal={setEosbTotal}
+          eosbYears={eosbYears}
+          setEosbYears={setEosbYears}
+          eosbResult={eosbResult}
+          onCalculateEosb={handleCalculateEosb}
+        />
+        </PillTabPanel>
+      )}
 
-            <Card padding="md">
-              <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider block mb-1">
-                {isArabic
-                  ? 'استقطاعات التأمينات (الموظفون 9.75%)'
-                  : 'GOSI Employee Share (9.75%)'}
-              </span>
-              <span className="text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">
-                {displayTotals.totalGosiEmployeeSar.toLocaleString()}{' '}
-                <span className="text-xs font-semibold text-ink-muted">SAR</span>
-              </span>
-            </Card>
-
-            <Card padding="md">
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block mb-1">
-                {isArabic ? 'صافي مسير الرواتب المودع' : 'Net Disbursed via Bank'}
-              </span>
-              <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                {displayTotals.totalNetDisbursedSar.toLocaleString()}{' '}
-                <span className="text-xs font-semibold text-ink-muted">SAR</span>
-              </span>
-            </Card>
-          </div>
-
+      {activeTab === 'wps' && (
+        <PillTabPanel idPrefix="payroll" tabId="wps" className="space-y-6">
           {/* WPS File Preview Container */}
           <Card>
             <CardHeader
@@ -1027,11 +1182,12 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
               )}
             </CardContent>
           </Card>
-        </div>
+        </PillTabPanel>
       )}
 
-      {showClaimsVault && (
-        <ClaimsAndVaultSection
+      {activeTab === 'claims' && (
+        <PillTabPanel idPrefix="payroll" tabId="claims">
+          <ClaimsAndVaultSection part="claims"
           isArabic={isArabic}
           claims={claims}
           documents={documents}
@@ -1040,10 +1196,26 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           onSendExpiryReminders={handleSendExpiryReminders}
           onVerifyDocument={handleVerifyDocument}
         />
+        </PillTabPanel>
       )}
 
-      {showTools && (
-        <PayrollToolsSection
+      {activeTab === 'vault' && (
+        <PillTabPanel idPrefix="payroll" tabId="vault">
+          <ClaimsAndVaultSection part="vault"
+          isArabic={isArabic}
+          claims={claims}
+          documents={documents}
+          busyKey={busyKey}
+          onDecideClaim={handleDecideClaim}
+          onSendExpiryReminders={handleSendExpiryReminders}
+          onVerifyDocument={handleVerifyDocument}
+        />
+        </PillTabPanel>
+      )}
+
+      {activeTab === 'eosb' && (
+        <PillTabPanel idPrefix="payroll" tabId="eosb">
+          <PayrollToolsSection part="eosb"
           isArabic={isArabic}
           integrations={integrations}
           failedJobs={failedJobs}
@@ -1073,6 +1245,42 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           eosbResult={eosbResult}
           onCalculateEosb={handleCalculateEosb}
         />
+        </PillTabPanel>
+      )}
+
+      {activeTab === 'integrations' && (
+        <PillTabPanel idPrefix="payroll" tabId="integrations">
+          <PayrollToolsSection part="integrations"
+          isArabic={isArabic}
+          integrations={integrations}
+          failedJobs={failedJobs}
+          queueStats={queueStats}
+          drainingQueue={drainingQueue}
+          busyKey={busyKey}
+          onDrainQueue={handleDrainQueue}
+          onReplayJob={handleReplayJob}
+          onRetryOutbox={handleRetryOutbox}
+          onToggleProvider={handleToggleProvider}
+          onTestProvider={handleTestProvider}
+          activeRun={activeRun}
+          busyAction={busyAction}
+          auditingAnomaly={auditingAnomaly}
+          anomalyReport={anomalyReport}
+          onRunAnomalyAudit={handleRunAnomalyAudit}
+          eosbCountry={eosbCountry}
+          setEosbCountry={setEosbCountry}
+          eosbTermType={eosbTermType}
+          setEosbTermType={setEosbTermType}
+          eosbBasic={eosbBasic}
+          setEosbBasic={setEosbBasic}
+          eosbTotal={eosbTotal}
+          setEosbTotal={setEosbTotal}
+          eosbYears={eosbYears}
+          setEosbYears={setEosbYears}
+          eosbResult={eosbResult}
+          onCalculateEosb={handleCalculateEosb}
+        />
+        </PillTabPanel>
       )}
 
       {/* Payslip detail drawer (Design C): full breakdown, no row actions */}

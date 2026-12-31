@@ -305,7 +305,7 @@ describe('Phase 10: Admin Console & Notifications (e2e) — ADM-01 to ADM-10, IN
 
     // Verify balance deduction
     const balanceRes = await request(app.getHttpServer())
-      .get('/api/leaves/balances')
+      .get('/api/leaves/balances?year=2026')
       .set('Authorization', `Bearer ${employeeToken}`)
       .expect(200);
 

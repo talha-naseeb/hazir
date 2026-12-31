@@ -34,6 +34,7 @@ import { Button } from './ui/Button';
 import { DetailField, DetailFieldGrid } from './ui/DetailDrawer';
 import { DrawerShell } from './ui/DrawerShell';
 import { cn } from './ui/cn';
+import { PillTabs } from './ui/PillTabs';
 
 /**
  * Employee Drawer A — premium header + tabs (Talha's pick, 2026-12-31).
@@ -89,7 +90,6 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
   const [tab, setTab] = useState<ProfileTab>('profile');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [documents, setDocuments] = useState<
     LoadState<{ docs: AdminDocumentRecord[]; tasks: ChecklistTask[] }>
@@ -224,21 +224,6 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
           : isArabic
             ? 'النشاط'
             : 'Activity';
-
-  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
-    const forward = isArabic ? 'ArrowLeft' : 'ArrowRight';
-    const backward = isArabic ? 'ArrowRight' : 'ArrowLeft';
-    let next: number | null = null;
-    if (event.key === forward) next = (index + 1) % TABS.length;
-    else if (event.key === backward)
-      next = (index - 1 + TABS.length) % TABS.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = TABS.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    setTab(TABS[next]);
-    tabRefs.current[next]?.focus();
-  };
 
   const nationality = employee.isSaudi
     ? isArabic
@@ -384,41 +369,16 @@ export const EmployeeProfileDrawer: React.FC<EmployeeProfileDrawerProps> = ({
         </div>
       </div>
 
-      <div
-        role="tablist"
-        aria-label={isArabic ? 'أقسام ملف الموظف' : 'Employee profile sections'}
-        className="flex items-center gap-1 border-b border-line bg-surface-card px-3"
-      >
-        {TABS.map((value, index) => (
-          <button
-            key={value}
-            ref={(node) => {
-              tabRefs.current[index] = node;
-            }}
-            type="button"
-            role="tab"
-            id={`employee-tab-${value}`}
-            aria-selected={tab === value}
-            aria-controls={`employee-panel-${value}`}
-            tabIndex={tab === value ? 0 : -1}
-            onClick={() => setTab(value)}
-            onKeyDown={(event) => onTabKeyDown(event, index)}
-            className={cn(
-              'relative px-3 py-3 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 rounded-t-lg',
-              tab === value
-                ? 'text-brand-700 dark:text-sky-300'
-                : 'text-ink-muted hover:text-ink-primary',
-            )}
-          >
-            {tabLabel(value)}
-            {tab === value && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-600 dark:bg-sky-400"
-              />
-            )}
-          </button>
-        ))}
+      <div className="border-b border-line bg-surface-card px-3 py-2">
+        <PillTabs
+          size="sm"
+          idPrefix="employee"
+          ariaLabel={isArabic ? 'أقسام ملف الموظف' : 'Employee profile sections'}
+          isRtl={isArabic}
+          value={tab}
+          onChange={setTab}
+          tabs={TABS.map((value) => ({ id: value, label: tabLabel(value) }))}
+        />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
 import { cn } from '../ui/cn';
+import { PillTabs } from '../ui/PillTabs';
 import { isFormDirty } from '../../utils/dirtyForm';
 
 export interface SsoGroupRow {
@@ -208,41 +209,31 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
   // compact instead. The setup guide is a read-only checklist (no actions).
   return (
     <div className="space-y-4">
-      <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-surface-subtle border border-line">
-        {(
-          [
-            {
-              id: 'guide',
-              en: `1. Setup Guide (${setupDoneCount}/${setupSteps.length})`,
-              ar: `1. دليل الإعداد (${setupDoneCount}/${setupSteps.length})`,
-            },
-            {
-              id: 'credentials',
-              en: '2. Provider & Credentials',
-              ar: '2. المزود وبيانات التطبيق',
-            },
-            {
-              id: 'mapping',
-              en: `3. Policies & Group Mapping (${groupRows.length})`,
-              ar: `3. السياسات وربط المجموعات (${groupRows.length})`,
-            },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setSsoStep(tab.id)}
-            className={cn(
-              'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-              ssoStep === tab.id
-                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
-            )}
-          >
-            {isArabic ? tab.ar : tab.en}
-          </button>
-        ))}
-      </div>
+      <PillTabs
+        size="sm"
+        controlsPanels={false}
+        idPrefix="sso-filter"
+        ariaLabel={isArabic ? 'أقسام الدخول الموحد' : 'SSO sections'}
+        isRtl={isArabic}
+        value={ssoStep}
+        onChange={setSsoStep}
+        tabs={[
+          {
+            id: 'guide',
+            label: isArabic ? 'دليل الإعداد' : 'Setup Guide',
+            badge: `${setupDoneCount}/${setupSteps.length}`,
+          },
+          {
+            id: 'credentials',
+            label: isArabic ? 'المزود وبيانات التطبيق' : 'Provider & Credentials',
+          },
+          {
+            id: 'mapping',
+            label: isArabic ? 'السياسات وربط المجموعات' : 'Policies & Group Mapping',
+            badge: groupRows.length,
+          },
+        ]}
+      />
 
       <Card padding="md">
         {/* Step 1: Guided setup checklist — presentation only. */}

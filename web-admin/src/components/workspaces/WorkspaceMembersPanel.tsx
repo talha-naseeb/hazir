@@ -15,6 +15,7 @@ import { Avatar } from '../ui/Avatar';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
+import { PillTabs } from '../ui/PillTabs';
 import { isFormDirty } from '../../utils/dirtyForm';
 import { formatEnumLabel } from '../../utils/format';
 
@@ -221,41 +222,32 @@ export const WorkspaceMembersPanel: React.FC<WorkspaceMembersPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-surface-subtle border border-line">
-        {(
-          [
-            {
-              id: 'all',
-              en: `1. All Members (${members.length})`,
-              ar: `1. جميع الأعضاء (${members.length})`,
-            },
-            {
-              id: 'active',
-              en: `2. Active (${activeCount})`,
-              ar: `2. النشطون (${activeCount})`,
-            },
-            {
-              id: 'suspended',
-              en: `3. Suspended (${suspendedCount})`,
-              ar: `3. المعلّقون (${suspendedCount})`,
-            },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => { setMemberStep(tab.id); setSelectedMemberId(null); }}
-            className={cn(
-              'px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer',
-              memberStep === tab.id
-                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-card',
-            )}
-          >
-            {isArabic ? tab.ar : tab.en}
-          </button>
-        ))}
-      </div>
+      <PillTabs
+        size="sm"
+        controlsPanels={false}
+        idPrefix="members-filter"
+        ariaLabel={isArabic ? 'تصفية الأعضاء' : 'Filter members'}
+        isRtl={isArabic}
+        value={memberStep}
+        onChange={(tab) => { setMemberStep(tab); setSelectedMemberId(null); }}
+        tabs={[
+          {
+            id: 'all',
+            label: isArabic ? 'جميع الأعضاء' : 'All Members',
+            badge: members.length,
+          },
+          {
+            id: 'active',
+            label: isArabic ? 'النشطون' : 'Active',
+            badge: activeCount,
+          },
+          {
+            id: 'suspended',
+            label: isArabic ? 'المعلّقون' : 'Suspended',
+            badge: suspendedCount,
+          },
+        ]}
+      />
 
       <Card>
         <CardHeader

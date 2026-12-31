@@ -26,7 +26,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   children,
   usePortal = false,
   closeLabel = 'Close',
-  zIndexClass = 'z-50',
+  zIndexClass = 'z-[60]',
 }) => {
   const titleId = useId();
 

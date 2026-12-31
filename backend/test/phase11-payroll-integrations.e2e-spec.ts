@@ -446,7 +446,7 @@ describe('Phase 11: Payroll, Integrations & Release Readiness (e2e) — PAY-01..
     expect(dateUpdate.body.request.daysCount).toBe(4);
 
     const balAfterExtend = await request(app.getHttpServer())
-      .get('/api/leaves/balances')
+      .get('/api/leaves/balances?year=2026')
       .set('Authorization', `Bearer ${saudiEmpToken}`)
       .expect(200);
     const annualAfterExtend = balAfterExtend.body.find(

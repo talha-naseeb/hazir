@@ -97,6 +97,10 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
 
   if (!open) return null;
 
+  // Layer scale: sticky header z-30 / sticky pill tabs z-20 < drawer
+  // z-50 < modal z-[60] < toast z-[70] < select dropdown z-[80] <
+  // date-picker z-[90]. Ancestors must not trap the drawer in a
+  // stacking context (see PillTabPanel's no-fill fade).
   return (
     <div
       className={cn(
@@ -158,4 +162,6 @@ export const DrawerShell: React.FC<DrawerShellProps> = ({
       </div>
     </div>
   );
+
 };
+

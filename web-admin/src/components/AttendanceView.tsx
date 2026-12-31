@@ -48,6 +48,7 @@ import {
 import { FormField, inputClassName, Select } from './ui/FormControls';
 import { ShiftTimePicker } from './ui/DatePickers';
 import { cn } from './ui/cn';
+import { PillTabs } from './ui/PillTabs';
 
 interface AttendanceViewProps {
   selectedPunch: LivePunchLog | null;
@@ -511,13 +512,33 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     };
   };
 
-  const tabButtonClass = (active: boolean) =>
-    cn(
-      'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-      active
-        ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-        : 'bg-surface-card border border-line text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
-    );
+  const handleSelectTab = (
+    tab: 'PUNCHES' | 'EXCEPTIONS' | 'REMOTE_REQUESTS' | 'SHIFTS',
+  ) => {
+    setActiveTab(tab);
+    if (tab !== 'SHIFTS') return;
+    const shiftsSeq = ++shiftsSeqRef.current;
+    void Promise.resolve(listShifts())
+      .then((rows) => (Array.isArray(rows) ? rows : []))
+      .then((safeRows) => {
+        if (shiftsSeqRef.current !== shiftsSeq) return;
+        setShifts(safeRows);
+      })
+      .catch((err: any) => {
+        if (shiftsSeqRef.current !== shiftsSeq) return;
+        setFeedbackMsg({ text: err?.message || 'Failed to load shifts.', type: 'error' });
+      });
+    if (shiftEmployees.length === 0) {
+      const employeesSeq = ++employeesSeqRef.current;
+      void Promise.resolve(fetchEmployees({ status: 'ACTIVE', pageSize: 100 }))
+        .then((empPage) => {
+          if (employeesSeqRef.current !== employeesSeq) return;
+          const items = empPage?.items || [];
+          setShiftEmployees(items);
+        })
+        .catch(() => {});
+    }
+  };
 
   const attendanceColumns = useMemo<ColumnDef<LivePunchLog>[]>(
     () => [
@@ -896,77 +917,39 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         }
       />
 
-      {/* Top Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('PUNCHES')}
-          className={tabButtonClass(activeTab === 'PUNCHES')}
-        >
-          <Radio size={14} aria-hidden="true" />
-          <span>{isArabic ? 'رادار الحضور وسجلات البصمة' : 'Live Radar & Punches'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('EXCEPTIONS')}
-          className={tabButtonClass(activeTab === 'EXCEPTIONS')}
-        >
-          <AlertTriangle size={14} aria-hidden="true" />
-          <span>{isArabic ? 'مراجعة الاستثناءات' : 'Exceptions Review'}</span>
-          {openExceptionsCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-amber-700 text-white">
-              {openExceptionsCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('REMOTE_REQUESTS')}
-          className={tabButtonClass(activeTab === 'REMOTE_REQUESTS')}
-        >
-          <Laptop size={14} aria-hidden="true" />
-          <span>{isArabic ? 'طلبات العمل عن بعد' : 'Remote Requests'}</span>
-          {pendingRemoteCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-sky-700 text-white">
-              {pendingRemoteCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('SHIFTS');
-            const shiftsSeq = ++shiftsSeqRef.current;
-            void Promise.resolve(listShifts())
-              .then((rows) => (Array.isArray(rows) ? rows : []))
-              .then((safeRows) => {
-                if (shiftsSeqRef.current !== shiftsSeq) return;
-                setShifts(safeRows);
-              })
-              .catch((err: any) => {
-                if (shiftsSeqRef.current !== shiftsSeq) return;
-                setFeedbackMsg({ text: err?.message || 'Failed to load shifts.', type: 'error' });
-              });
-            if (shiftEmployees.length === 0) {
-              const employeesSeq = ++employeesSeqRef.current;
-              void Promise.resolve(fetchEmployees({ status: 'ACTIVE', pageSize: 100 }))
-                .then((empPage) => {
-                  if (employeesSeqRef.current !== employeesSeq) return;
-                  const items = empPage?.items || [];
-                  setShiftEmployees(items);
-                })
-                .catch(() => {});
-            }
-          }}
-          className={tabButtonClass(activeTab === 'SHIFTS')}
-        >
-          <Clock size={14} aria-hidden="true" />
-          <span>{isArabic ? 'الورديات' : 'Shifts'}</span>
-        </button>
-      </div>
+      <PillTabs
+        sticky
+        controlsPanels={false}
+        idPrefix="attendance"
+        ariaLabel={isArabic ? 'أقسام الحضور' : 'Attendance sections'}
+        isRtl={isArabic}
+        value={activeTab}
+        onChange={handleSelectTab}
+        tabs={[
+          {
+            id: 'PUNCHES',
+            label: isArabic ? 'رادار الحضور وسجلات البصمة' : 'Live Radar & Punches',
+            icon: Radio,
+          },
+          {
+            id: 'EXCEPTIONS',
+            label: isArabic ? 'مراجعة الاستثناءات' : 'Exceptions Review',
+            icon: AlertTriangle,
+            badge: openExceptionsCount > 0 ? openExceptionsCount : undefined,
+          },
+          {
+            id: 'REMOTE_REQUESTS',
+            label: isArabic ? 'طلبات العمل عن بعد' : 'Remote Requests',
+            icon: Laptop,
+            badge: pendingRemoteCount > 0 ? pendingRemoteCount : undefined,
+          },
+          {
+            id: 'SHIFTS',
+            label: isArabic ? 'الورديات' : 'Shifts',
+            icon: Clock,
+          },
+        ]}
+      />
 
       {/* Tab 1: Live Punches Radar */}
       {activeTab === 'PUNCHES' && (
@@ -991,38 +974,21 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
               />
             </div>
 
-            {/* Status Filter Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
-              {(['ALL', 'VERIFIED', 'FLAGGED', 'REJECTED'] as const).map((filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => setStatusFilter(filter)}
-                  className={cn(
-                    'min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-                    statusFilter === filter
-                      ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                      : 'bg-surface-subtle hover:bg-line/60 text-ink-secondary hover:text-ink-primary',
-                  )}
-                >
-                  {filter === 'ALL'
-                    ? isArabic
-                      ? 'الكل'
-                      : 'All Punches'
-                    : filter === 'VERIFIED'
-                      ? isArabic
-                        ? 'مُعتمد (6 طبقات)'
-                        : 'Verified (6-Layers)'
-                      : filter === 'FLAGGED'
-                        ? isArabic
-                          ? 'مُشبوه أو مخالف'
-                          : 'Flagged Anomalies'
-                        : isArabic
-                          ? 'مرفوض'
-                          : 'Rejected'}
-                </button>
-              ))}
-            </div>
+            <PillTabs
+              size="sm"
+              controlsPanels={false}
+              idPrefix="attendance-status"
+              ariaLabel={isArabic ? 'تصفية حالة البصمة' : 'Filter punch status'}
+              isRtl={isArabic}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              tabs={[
+                { id: 'ALL', label: isArabic ? 'الكل' : 'All Punches' },
+                { id: 'VERIFIED', label: isArabic ? 'مُعتمد (6 طبقات)' : 'Verified (6-Layers)' },
+                { id: 'FLAGGED', label: isArabic ? 'مُشبوه أو مخالف' : 'Flagged Anomalies' },
+                { id: 'REJECTED', label: isArabic ? 'مرفوض' : 'Rejected' },
+              ]}
+            />
           </Card>
 
           {/* Attendance Logs Container */}

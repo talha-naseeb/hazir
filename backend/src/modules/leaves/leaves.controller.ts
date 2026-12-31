@@ -28,9 +28,18 @@ export class LeavesController {
   constructor(private readonly leavesService: LeavesService) {}
 
   @Get('balances')
-  @ApiOperation({ summary: 'Get current annual/sick/hajj leave balances' })
-  async getBalances(@CurrentUser() user: AuthenticatedUser) {
-    return this.leavesService.getBalances(user.id, undefined, user.workspaceId);
+  @ApiOperation({ summary: 'Get annual/sick/hajj leave balances (defaults to current year)' })
+  @ApiQuery({ name: 'year', required: false, description: 'Balance year, e.g. 2026' })
+  async getBalances(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('year') year?: string,
+  ) {
+    const parsed = year ? Number.parseInt(year, 10) : undefined;
+    return this.leavesService.getBalances(
+      user.id,
+      parsed && Number.isFinite(parsed) ? parsed : undefined,
+      user.workspaceId,
+    );
   }
 
   @Get('ledger')

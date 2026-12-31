@@ -32,6 +32,7 @@ import { formatCompactDate, formatCompactDateRange } from '../utils/compactDate'
 import { formatEnumLabel } from '../utils/format';
 import { FormField, textareaClassName } from './ui/FormControls';
 import { cn } from './ui/cn';
+import { PillTabs } from './ui/PillTabs';
 
 interface LeavesViewProps {
   isArabic: boolean;
@@ -372,35 +373,27 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
           : 'Employees request leave from the Hazir mobile app — this page is only for reviewing and approving requests.'}
       </StateNotice>
 
-      {/* Tab Filter Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => { setActiveTab('PENDING'); setSelectedId(null); }}
-            className={cn(
-              'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-              activeTab === 'PENDING'
-                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
-            )}
-          >
-            {isArabic ? 'الطلبات المعلقة للاعتماد' : 'Pending Approvals Queue'} ({pendingRequests.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => { setActiveTab('HISTORY'); setSelectedId(null); }}
-            className={cn(
-              'min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-all tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-              activeTab === 'HISTORY'
-                ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
-            )}
-          >
-            {isArabic ? 'سجل القرارات السابقة' : 'Reviewed History'} ({historyRequests.length})
-          </button>
-        </div>
-      </div>
+      <PillTabs
+        sticky
+        controlsPanels={false}
+        idPrefix="leaves"
+        ariaLabel={isArabic ? 'أقسام طلبات الإجازة' : 'Leave request sections'}
+        isRtl={isArabic}
+        value={activeTab}
+        onChange={(tab) => { setActiveTab(tab); setSelectedId(null); }}
+        tabs={[
+          {
+            id: 'PENDING',
+            label: isArabic ? 'الطلبات المعلقة للاعتماد' : 'Pending Approvals Queue',
+            badge: pendingRequests.length,
+          },
+          {
+            id: 'HISTORY',
+            label: isArabic ? 'سجل القرارات السابقة' : 'Reviewed History',
+            badge: historyRequests.length,
+          },
+        ]}
+      />
 
       {/* Requests Container */}
       <Card className="p-4 sm:p-6">

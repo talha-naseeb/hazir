@@ -1591,10 +1591,20 @@ describe('Web Admin UI state guards', () => {
       await Promise.resolve();
     });
 
+    // Payroll P-B pill tabs: claims and vault live on their own tabs now.
+    await act(async () => {
+      findBtn('Claims').click();
+    });
     expect(container.textContent).toContain('Fresh Claimant');
-    expect(container.textContent).toContain('Fresh Iqama');
     expect(container.textContent).not.toContain('Stale Claimant');
+    await act(async () => {
+      findBtn('Document Vault').click();
+    });
+    expect(container.textContent).toContain('Fresh Iqama');
     expect(container.textContent).not.toContain('Stale Passport');
+    await act(async () => {
+      findBtn('Payroll Run').click();
+    });
 
     // Start Run Anomaly Audit on 2027-05 (pending), switch to 2027-06 -> 1. Prepare Run MUST stay enabled
     await act(async () => {
@@ -2941,7 +2951,7 @@ describe('Web Admin UI state guards', () => {
 
     // Settings partition must have reset Settings form fields and hide Save Company Settings
     await clickTab('Workspaces & Plan');
-    await clickTab('2. Workspace Settings & Plan');
+    await clickTab('Workspace Settings & Plan');
     const settingsForm = Array.from(container.querySelectorAll('form')).find((f) =>
       f.textContent?.includes('Company Name (EN)'),
     ) as HTMLFormElement;

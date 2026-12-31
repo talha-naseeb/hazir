@@ -15,6 +15,9 @@ import { EmptyState } from '../ui/StateNotice';
 import { cn } from '../ui/cn';
 
 interface ClaimsAndVaultSectionProps {
+  /** Which card(s) to render — Payroll P-B puts Claims and Document
+   * Vault on separate pill tabs. Defaults to both (legacy stacking). */
+  part?: 'both' | 'claims' | 'vault';
   isArabic: boolean;
   claims: AdminClaimRecord[];
   documents: AdminDocumentRecord[];
@@ -93,6 +96,7 @@ function employeeSubline(
 }
 
 export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
+  part = 'both',
   isArabic,
   claims,
   documents,
@@ -382,6 +386,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* Reimbursement Claims & Allowances Approval Queue */}
+      {(part === 'both' || part === 'claims') && (
       <Card>
         <CardHeader
           title={
@@ -483,8 +488,10 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Personal Document Vault & Expiry Verification */}
+      {(part === 'both' || part === 'vault') && (
       <Card>
         <CardHeader
           title={
@@ -599,6 +606,7 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Claim detail drawer (Design C): full details + solid actions */}
       {selectedClaim && (

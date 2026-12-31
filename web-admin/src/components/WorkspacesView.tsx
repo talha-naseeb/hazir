@@ -30,11 +30,14 @@ import {
   WorkspaceMemberRole,
   WorkspaceSsoConfigResponse,
 } from '../api/workspacesApi';
+import { Avatar } from './ui/Avatar';
 import { Badge } from './ui/Badge';
+import { PillTabs, PillTabPanel } from './ui/PillTabs';
+import { buildTabSearch, parseTabParam, seatUsagePercent } from '../utils/pillTabs';
+import { PLAN_LABELS } from './workspaces/planLabels';
 import { Button } from './ui/Button';
 import { PageHeader } from './ui/PageHeader';
 import { StateNotice } from './ui/StateNotice';
-import { cn } from './ui/cn';
 import { useToast } from './ui/ToastProvider';
 import { formatEnumLabel } from '../utils/format';
 import { WorkspaceInvitesPanel } from './workspaces/WorkspaceInvitesPanel';
@@ -50,13 +53,42 @@ interface WorkspacesViewProps {
 
 type WorkspaceSubTab = 'overview' | 'members' | 'invites' | 'sso';
 
+const WORKSPACE_TABS: readonly WorkspaceSubTab[] = [
+  'overview',
+  'members',
+  'invites',
+  'sso',
+];
+
 export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
   isArabic,
   session,
   onSessionChanged,
 }) => {
   const isPlatformAdmin = Boolean(session.user.isPlatformAdmin);
-  const [subTab, setSubTab] = useState<WorkspaceSubTab>('overview');
+  const [subTab, setSubTab] = useState<WorkspaceSubTab>(() =>
+    typeof window === 'undefined'
+      ? 'overview'
+      : parseTabParam(window.location.search, WORKSPACE_TABS, 'overview'),
+  );
+  const selectSubTab = useCallback((tab: WorkspaceSubTab) => {
+    setSubTab(tab);
+    if (typeof window !== 'undefined') {
+      const next = `${window.location.pathname}${buildTabSearch(
+        window.location.search,
+        tab,
+      )}`;
+      if (`${window.location.pathname}${window.location.search}` !== next) {
+        window.history.pushState({ tab: 'workspaces', workspaceTab: tab }, '', next);
+      }
+    }
+  }, []);
+  useEffect(() => {
+    const onPopState = () =>
+      setSubTab(parseTabParam(window.location.search, WORKSPACE_TABS, 'overview'));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [overviewPartition, setOverviewPartition] = useState<OverviewPartition>(
     isPlatformAdmin ? 'switcher' : 'settings',
   );
@@ -570,6 +602,13 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
 
   const activeWorkspaceName =
     current?.workspace.name ?? activeSession.workspace?.name ?? (isArabic ? 'الشركة' : 'Company');
+  const headerWorkspace = current?.workspace ?? activeSession.workspace ?? null;
+  const seatPercent = current
+    ? seatUsagePercent(current.seats.usedSeats, current.seats.seatsPurchased)
+    : null;
+  const pendingInvitesCount = invites.filter(
+    (invite) => !invite.acceptedAt && !invite.revokedAt,
+  ).length;
 
   return (
     <div className="space-y-5">
@@ -580,8 +619,8 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
               ? 'مساحات العمل والدخول الموحد (SaaS)'
               : 'Workspaces, Seats & SSO'
             : isArabic
-              ? `إعدادات الشركة والفريق — ${activeWorkspaceName}`
-              : `${activeWorkspaceName} — Settings & Team`
+              ? 'الشركة والفريق'
+              : 'Company & Team'
         }
         subtitle={
           isPlatformAdmin
@@ -616,66 +655,148 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
 
       {loadError && <StateNotice tone="error">{loadError.text}</StateNotice>}
 
-      {/* Sub-navigation. Shell only — no table/list of its own; the A+C
-          compact-table + DetailDrawer conversion lives in the panels below
-          (overview switcher, members, invites; SSO is a form exception).
-          All handlers here are passed through unchanged. */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            {
-              id: 'overview' as const,
-              labelEn: isPlatformAdmin ? 'Workspaces & Plan' : 'Company Settings',
-              labelAr: isPlatformAdmin ? 'مساحات العمل والخطة' : 'إعدادات الشركة',
-              icon: Building2,
-            },
-            {
-              id: 'members' as const,
-              labelEn: 'Members & Roles',
-              labelAr: 'الأعضاء والأدوار',
-              icon: Users,
-            },
-            {
-              id: 'invites' as const,
-              labelEn: isPlatformAdmin ? 'Invitations' : 'Team Invitations',
-              labelAr: isPlatformAdmin ? 'الدعوات' : 'دعوات الفريق',
-              icon: MailPlus,
-            },
-            ...(isPlatformAdmin
-              ? [
-                  {
-                    id: 'sso' as const,
-                    labelEn: 'SSO & Group Mapping',
-                    labelAr: 'الدخول الموحد (SSO)',
-                    icon: KeyRound,
-                  },
-                ]
-              : []),
-          ]
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSubTab(tab.id)}
-              className={cn(
-                'min-h-[38px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400',
-                active
-                  ? 'bg-brand-600 text-white shadow-sm dark:bg-brand-400 dark:text-[#041122]'
-                  : 'bg-surface-card text-ink-secondary border border-line hover:bg-surface-subtle hover:text-ink-primary',
+      {/* Settings S-C premium company header: navy gradient, initials
+          avatar (no logo field/handler exists yet), real plan/seats/
+          role from the loaded workspace — nothing fabricated. The SSO
+          pill only appears when a verified SSO config was loaded
+          (platform-operator data); otherwise it is omitted. */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#144272] via-[#0B2545] to-[#041122] px-5 py-5 text-white shadow-card sm:px-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-16 -top-24 h-56 w-56 rounded-full bg-sky-400/20 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center gap-4 sm:gap-5">
+          <Avatar
+            name={activeWorkspaceName}
+            size="lg"
+            className="h-16 w-16 rounded-2xl bg-white/10 text-xl text-white ring-2 ring-white/30 dark:text-white"
+          />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xl font-bold sm:text-2xl">
+              {headerWorkspace?.name ?? activeWorkspaceName}
+            </h2>
+            <p className="mt-0.5 truncate text-[13px] text-sky-100/85">
+              {[
+                headerWorkspace?.nameAr,
+                headerWorkspace?.country,
+                headerWorkspace?.timezone,
+                headerWorkspace?.currency,
+              ]
+                .filter(Boolean)
+                .join(' · ') || (isArabic ? 'جارٍ تحميل بيانات الشركة…' : 'Loading company details…')}
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {headerWorkspace && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                  {PLAN_LABELS[headerWorkspace.planCode] || headerWorkspace.planCode}
+                </span>
               )}
-            >
-              <Icon size={14} aria-hidden="true" />
-              <span>{isArabic ? tab.labelAr : tab.labelEn}</span>
-            </button>
-          );
-        })}
+              {current && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-sky-400/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100 tabular-nums">
+                  {current.seats.usedSeats} / {current.seats.seatsPurchased}{' '}
+                  {isArabic ? 'مقاعد' : 'seats'}
+                </span>
+              )}
+              <span className="inline-flex items-center whitespace-nowrap rounded-full bg-violet-400/20 px-2.5 py-1 text-[11px] font-semibold text-violet-100">
+                {isPlatformAdmin
+                  ? isArabic
+                    ? 'مشغّل المنصة'
+                    : 'Platform Owner'
+                  : formatEnumLabel(currentRole)}
+                {headerWorkspace
+                  ? ` · ${headerWorkspace.type === 'BUSINESS' ? (isArabic ? 'أعمال' : 'Business') : isArabic ? 'شخصي' : 'Personal'}`
+                  : ''}
+              </span>
+              {ssoConfig?.connection.status === 'VERIFIED' && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-teal-400/20 px-2.5 py-1 text-[11px] font-semibold text-teal-100">
+                  {isArabic ? 'الدخول الموحد متصل' : 'SSO Connected'}
+                </span>
+              )}
+            </div>
+          </div>
+          {current && seatPercent !== null && (
+            <div className="w-full min-w-[180px] sm:w-52">
+              <div className="flex items-baseline justify-between gap-2 text-[11px] font-semibold text-sky-100/85">
+                <span>{isArabic ? 'استخدام المقاعد' : 'Seat usage'}</span>
+                <span className="tabular-nums">{Math.round(seatPercent)}%</span>
+              </div>
+              <div
+                className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/15"
+                role="progressbar"
+                aria-valuenow={Math.round(seatPercent)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={isArabic ? 'استخدام المقاعد' : 'Seat usage'}
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-sky-300 transition-[width] duration-500 motion-reduce:transition-none"
+                  style={{ width: `${seatPercent}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-sky-100/75 tabular-nums">
+                {isArabic
+                  ? `${current.seats.remainingSeats} متبقية · ${current.seats.activeMembers} نشط · ${current.seats.pendingInvites} دعوات معلّقة`
+                  : `${current.seats.remainingSeats} remaining · ${current.seats.activeMembers} active · ${current.seats.pendingInvites} pending invites`}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Company pill tabs (same P-B pattern): Company Settings,
+          Members & Roles, Invitations, SSO & Group Mapping (SSO stays
+          platform-operator-only, as before). Deep-linkable via ?tab=. */}
+      <PillTabs
+        sticky
+        idPrefix="company"
+        ariaLabel={isArabic ? 'أقسام الشركة والفريق' : 'Company and team sections'}
+        isRtl={isArabic}
+        value={subTab}
+        onChange={selectSubTab}
+        tabs={[
+          {
+            id: 'overview',
+            label: isPlatformAdmin
+              ? isArabic
+                ? 'مساحات العمل والخطة'
+                : 'Workspaces & Plan'
+              : isArabic
+                ? 'إعدادات الشركة'
+                : 'Company Settings',
+            icon: Building2,
+          },
+          {
+            id: 'members',
+            label: isArabic ? 'الأعضاء والأدوار' : 'Members & Roles',
+            icon: Users,
+            badge: members.length > 0 ? members.length : undefined,
+          },
+          {
+            id: 'invites',
+            label: isPlatformAdmin
+              ? isArabic
+                ? 'الدعوات'
+                : 'Invitations'
+              : isArabic
+                ? 'دعوات الفريق'
+                : 'Team Invitations',
+            icon: MailPlus,
+            badge: pendingInvitesCount > 0 ? pendingInvitesCount : undefined,
+          },
+          ...(isPlatformAdmin
+            ? [
+                {
+                  id: 'sso' as const,
+                  label: isArabic ? 'الدخول الموحد (SSO)' : 'SSO & Group Mapping',
+                  icon: KeyRound,
+                },
+              ]
+            : []),
+        ]}
+      />
+
       {subTab === 'overview' && (
+        <PillTabPanel idPrefix="company" tabId="overview">
         <WorkspaceOverviewPanel
           isArabic={isArabic}
           isPlatformAdmin={isPlatformAdmin}
@@ -714,9 +835,11 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           newWsPlan={newWsPlan}
           setNewWsPlan={setNewWsPlan}
         />
+        </PillTabPanel>
       )}
 
       {subTab === 'members' && (
+        <PillTabPanel idPrefix="company" tabId="members">
         <WorkspaceMembersPanel
           isArabic={isArabic}
           workspaceName={activeWorkspaceName}
@@ -727,9 +850,11 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           busy={busy}
           onSaveMember={handleSaveMember}
         />
+        </PillTabPanel>
       )}
 
       {subTab === 'invites' && (
+        <PillTabPanel idPrefix="company" tabId="invites">
         <WorkspaceInvitesPanel
           isArabic={isArabic}
           isOwner={isOwner}
@@ -750,9 +875,11 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           onAcceptInvite={handleAcceptInvite}
           onRevokeInvite={handleRevokeInvite}
         />
+        </PillTabPanel>
       )}
 
       {subTab === 'sso' && isPlatformAdmin && (
+        <PillTabPanel idPrefix="company" tabId="sso">
         <WorkspaceSsoPanel
           isArabic={isArabic}
           isOwner={isOwner}
@@ -782,6 +909,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
           setGroupRows={setGroupRows}
           onSaveSso={handleSaveSso}
         />
+        </PillTabPanel>
       )}
     </div>
   );

@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader } from '../ui/Card';
 import { DataTable, DataTableColumnHeader, compactTableClassName } from '../ui/DataTable';
 import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { FormField, inputClassName, Select } from '../ui/FormControls';
+import { EmptyState } from '../ui/StateNotice';
 import { cn } from '../ui/cn';
 
 /**
@@ -110,6 +111,10 @@ function integrationActivity(cfg: IntegrationConfigItem, isArabic: boolean): str
 type AnomalyItem = PayrollAnomalyReport['anomalies'][number];
 
 interface PayrollToolsSectionProps {
+  /** Which card to render — Payroll P-B puts Integrations & Outbox,
+   * the anomaly guard (Payroll Run tab) and the EOSB calculator on
+   * separate pill tabs. Defaults to all (legacy stacking). */
+  part?: 'all' | 'integrations' | 'anomaly' | 'eosb';
   isArabic: boolean;
   integrations: IntegrationConfigItem[];
   failedJobs: OutboxJobRecord[];
@@ -141,6 +146,7 @@ interface PayrollToolsSectionProps {
 }
 
 export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
+  part = 'all',
   isArabic,
   integrations,
   failedJobs,
@@ -456,7 +462,24 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* Microsoft 365 & Enterprise Integrations Panel */}
-      {integrations.length > 0 && (
+      {(part === 'all' || part === 'integrations') && integrations.length === 0 && (
+        <Card padding="md">
+          <EmptyState
+            icon={<PlugZap size={20} />}
+            title={
+              isArabic
+                ? 'لا توجد تكاملات مهيأة بعد.'
+                : 'No integrations configured yet.'
+            }
+            description={
+              isArabic
+                ? 'ستظهر تكاملات Teams وOutlook وEntra ID وطابور التسليم هنا بعد تهيئتها.'
+                : 'Teams, Outlook and Entra ID integrations and the delivery queue will appear here once configured.'
+            }
+          />
+        </Card>
+      )}
+      {(part === 'all' || part === 'integrations') && integrations.length > 0 && (
         <Card>
           <CardHeader
             title={
@@ -669,7 +692,8 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
       )}
 
       {/* Payroll Anomaly Guard & KSA/UAE EOSB Calculator */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className={part === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : ''}>
+        {(part === 'all' || part === 'anomaly') && (
         <Card>
           <CardHeader
             title={
@@ -786,9 +810,11 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* EOSB calculator: form-like, kept inline compact (see header note) */}
-        <Card>
+        {(part === 'all' || part === 'eosb') && (
+        <Card className={part === 'eosb' ? 'max-w-4xl' : undefined}>
           <CardHeader
             title={
               <span className="inline-flex items-center gap-2">
@@ -889,6 +915,7 @@ export const PayrollToolsSection: React.FC<PayrollToolsSectionProps> = ({
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
 
       {/* Integration detail drawer (Design C): full details + solid actions */}
