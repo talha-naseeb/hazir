@@ -38,17 +38,38 @@ export class SubmitClaimDto {
   @IsNotEmpty()
   description!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'https://storage.hazir.online/receipts/wifi-oct-2026.pdf',
-    description: 'Receipt or medical bill attachment URL/URI',
+    description: 'Legacy external https:// URL (optional when receiptStorageKey is provided)',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(2048)
   @Matches(/^https:\/\/[^\s"'<>]+$/i, {
     message: 'receiptUrl must be a valid https:// URL',
   })
-  receiptUrl!: string;
+  receiptUrl?: string;
+
+  @ApiPropertyOptional({
+    example: 'workspaces/ws-1/claims/usr-1/uuid.pdf',
+    description: 'Private object storage key returned by POST /claims/receipt-upload-url',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  receiptStorageKey?: string;
+
+  @ApiPropertyOptional({ example: 'application/pdf' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  receiptMimeType?: string;
+
+  @ApiPropertyOptional({ example: 184320 })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  receiptFileSizeBytes?: number;
 
   @ApiPropertyOptional({ example: 'wifi-oct-2026.pdf' })
   @IsOptional()
@@ -93,6 +114,28 @@ export class ClaimDecisionDto {
   @IsOptional()
   @IsBoolean()
   isHrOverride?: boolean;
+}
+
+export class RequestReceiptUploadUrlDto {
+  @ApiProperty({ example: 'medical-receipt.pdf' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  fileName!: string;
+
+  @ApiProperty({
+    example: 'application/pdf',
+    description: 'Allowed: application/pdf, image/jpeg, image/png, image/webp',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  mimeType!: string;
+
+  @ApiProperty({ example: 184320, description: 'Exact file size in bytes' })
+  @IsNumber()
+  @Min(1)
+  sizeBytes!: number;
 }
 
 export class UpdateClaimPolicyDto {

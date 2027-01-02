@@ -19,6 +19,7 @@ import { ClaimCategory } from '@prisma/client';
 import { ClaimsService } from './claims.service';
 import {
   ClaimDecisionDto,
+  RequestReceiptUploadUrlDto,
   SubmitClaimDto,
   UpdateClaimPolicyDto,
 } from './dto/claims.dto';
@@ -68,6 +69,22 @@ export class ClaimsController {
       category,
       dto,
       user.id,
+      user.workspaceId,
+    );
+  }
+
+  @Post('receipt-upload-url')
+  @ApiOperation({
+    summary:
+      'Generate a short-lived presigned PUT URL for private claim receipt uploads (Cloudflare R2 / S3)',
+  })
+  async requestReceiptUploadUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RequestReceiptUploadUrlDto,
+  ) {
+    return this.claimsService.createReceiptUploadUrl(
+      user.id,
+      dto,
       user.workspaceId,
     );
   }
@@ -137,6 +154,26 @@ export class ClaimsController {
       period,
       user.workspaceId,
       parseListQueryOptions({ limit, offset, from, to }),
+    );
+  }
+
+  @Get(':id/receipt-url')
+  @ApiOperation({
+    summary:
+      'Generate a short-lived presigned GET URL for a claim receipt (enforces Medical/Insurance privacy)',
+  })
+  @ApiQuery({ name: 'download', required: false, example: 'false' })
+  async getReceiptDownloadUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query('download') download?: string,
+  ) {
+    return this.claimsService.getReceiptDownloadUrl(
+      id,
+      user.id,
+      user.workspaceRole ?? user.role,
+      user.workspaceId,
+      download === 'true' || download === '1',
     );
   }
 

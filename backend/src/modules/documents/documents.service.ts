@@ -3,6 +3,8 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   DocumentVerificationStatus,
@@ -11,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
+import { StorageService } from '../../common/services/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateNotificationDto } from '../notifications/dto/notifications.dto';
 import {
@@ -18,6 +21,7 @@ import {
   resolveListPagination,
 } from '../../common/utils/pagination.util';
 import {
+  RequestDocumentUploadUrlDto,
   UploadDocumentDto,
   VerifyDocumentDto,
 } from './dto/documents.dto';
@@ -28,6 +32,7 @@ export class DocumentsService {
     private readonly prisma: PrismaService,
     private readonly audit?: AuditService,
     private readonly notifications?: NotificationsService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   private computeExpiryMeta(expiryDateIso?: string | null) {
@@ -68,8 +73,11 @@ export class DocumentsService {
       documentType: doc.documentType,
       title: doc.title,
       documentNumber: doc.documentNumber,
-      fileUrl: doc.fileUrl,
+      fileUrl: doc.fileUrl ?? null,
       fileName: doc.fileName,
+      mimeType: doc.mimeType ?? null,
+      fileSizeBytes: doc.fileSizeBytes ?? null,
+      isPrivateStored: Boolean(doc.storageKey),
       issuedDateIso: doc.issuedDateIso,
       expiryDateIso: doc.expiryDateIso,
       status: expiryMeta.isExpired
@@ -88,6 +96,143 @@ export class DocumentsService {
   }
 
   /**
+   * M11.5: Generates a short-lived presigned PUT URL for direct private R2/S3 upload.
+   */
+  async createUploadUrl(
+    actorUserId: string,
+    actorRole: string,
+    dto: RequestDocumentUploadUrlDto,
+    workspaceId?: string | null,
+  ) {
+    if (!workspaceId) {
+      throw new ForbiddenException('Workspace context is required.');
+    }
+    if (!this.storage) {
+      throw new ServiceUnavailableException(
+        'Private object storage is not configured on this server yet.',
+      );
+    }
+
+    const isHrOrSuper =
+      actorRole === UserRole.HR_ADMIN || actorRole === UserRole.SUPER_ADMIN;
+    const targetUserId = dto.userId?.trim() || actorUserId;
+
+    if (targetUserId !== actorUserId && !isHrOrSuper) {
+      throw new ForbiddenException(
+        'Only HR Admin or Super Admin can upload documents on behalf of another employee.',
+      );
+    }
+
+    if (targetUserId !== actorUserId) {
+      const member = await this.prisma.membership.findFirst({
+        where: { workspaceId, userId: targetUserId, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!member) {
+        throw new NotFoundException('Employee not found.');
+      }
+    }
+
+    const normalizedMime = this.storage.validateUploadMetadata(
+      dto.mimeType,
+      dto.sizeBytes,
+    );
+    const storageKey = this.storage.buildScopedKey(
+      workspaceId,
+      'vault',
+      targetUserId,
+      normalizedMime,
+    );
+    return this.storage.createPresignedUploadUrl(
+      storageKey,
+      normalizedMime,
+      dto.sizeBytes,
+    );
+  }
+
+  /**
+   * M11.5: Returns a short-lived signed GET URL for a private vault document
+   * (or the legacy external https:// URL when no storageKey exists).
+   */
+  async getDownloadUrl(
+    documentId: string,
+    actorUserId: string,
+    actorRole: string,
+    workspaceId?: string | null,
+    asAttachment = false,
+  ) {
+    const doc = await this.prisma.employeeDocument.findUnique({
+      where: { id: documentId },
+      include: { user: true },
+    });
+    if (!doc) {
+      throw new NotFoundException('Document not found.');
+    }
+
+    const isOwner = doc.userId === actorUserId;
+    const isHrOrSuper =
+      actorRole === UserRole.HR_ADMIN || actorRole === UserRole.SUPER_ADMIN;
+
+    if (!isOwner && !isHrOrSuper) {
+      throw new ForbiddenException(
+        'Document Vault access is restricted to the document owner, HR Admin, and Super Admin.',
+      );
+    }
+    if (!isOwner) {
+      if (!workspaceId) {
+        throw new ForbiddenException('Workspace context is required.');
+      }
+      if (doc.workspaceId && doc.workspaceId !== workspaceId) {
+        throw new NotFoundException('Document not found.');
+      }
+      const ownerInWorkspace = await this.prisma.user.findFirst({
+        where: {
+          id: doc.userId,
+          memberships: { some: { workspaceId, status: 'ACTIVE' } },
+        },
+        select: { id: true },
+      });
+      if (!ownerInWorkspace) {
+        throw new NotFoundException('Document not found.');
+      }
+    }
+
+    if (doc.storageKey) {
+      if (!this.storage) {
+        throw new ServiceUnavailableException(
+          'Private object storage is not configured on this server yet.',
+        );
+      }
+      const signed = await this.storage.createPresignedDownloadUrl(
+        doc.storageKey,
+        doc.fileName || doc.title,
+        asAttachment ? 'attachment' : 'inline',
+      );
+      await this.audit?.record({
+        actorUserId,
+        action: 'EMPLOYEE_DOCUMENT_DOWNLOAD_URL_ISSUED',
+        resource: 'EmployeeDocument',
+        details: {
+          documentId: doc.id,
+          userId: doc.userId,
+          documentType: doc.documentType,
+          asAttachment,
+        },
+      });
+      return { ...signed, isLegacyUrl: false };
+    }
+
+    if (!doc.fileUrl) {
+      throw new NotFoundException('No file is attached to this document.');
+    }
+    return {
+      downloadUrl: doc.fileUrl,
+      expiresIn: null,
+      isLegacyUrl: true,
+    };
+  }
+
+  /**
    * M11.5: Uploads a personal/compliance document to the employee's Document Vault.
    */
   async uploadDocument(
@@ -96,8 +241,12 @@ export class DocumentsService {
     dto: UploadDocumentDto,
     workspaceId?: string | null,
   ) {
-    if (!dto.fileUrl || !dto.fileUrl.trim()) {
-      throw new BadRequestException('Document fileUrl is required.');
+    const storageKey = dto.storageKey?.trim() || null;
+    const legacyFileUrl = dto.fileUrl?.trim() || null;
+    if (!storageKey && !legacyFileUrl) {
+      throw new BadRequestException(
+        'Either a private storageKey or a legacy fileUrl is required.',
+      );
     }
     if (!dto.title || !dto.title.trim()) {
       throw new BadRequestException('Document title is required.');
@@ -139,6 +288,27 @@ export class DocumentsService {
       );
     }
 
+    let verifiedMime: string | null = dto.mimeType?.trim().toLowerCase() || null;
+    let verifiedSize: number | null = dto.fileSizeBytes ?? null;
+    if (storageKey) {
+      if (!workspaceId) {
+        throw new ForbiddenException('Workspace context is required.');
+      }
+      if (!this.storage) {
+        throw new ServiceUnavailableException(
+          'Private object storage is not configured on this server yet.',
+        );
+      }
+      const head = await this.storage.verifyUploadedObject(
+        storageKey,
+        workspaceId,
+        'vault',
+        verifiedMime,
+      );
+      verifiedMime = head.contentType || verifiedMime;
+      verifiedSize = head.contentLength ?? verifiedSize;
+    }
+
     // If uploaded directly by HR/Super Admin, auto-verify unless specified otherwise
     const initialStatus = isHrOrSuper && targetUserId !== actorUserId
       ? DocumentVerificationStatus.VERIFIED
@@ -151,7 +321,10 @@ export class DocumentsService {
         documentType: dto.documentType,
         title: dto.title.trim(),
         documentNumber: dto.documentNumber?.trim() || null,
-        fileUrl: dto.fileUrl.trim(),
+        fileUrl: storageKey ? null : legacyFileUrl,
+        storageKey,
+        mimeType: verifiedMime,
+        fileSizeBytes: verifiedSize,
         fileName: dto.fileName?.trim() || null,
         issuedDateIso: dto.issuedDateIso || null,
         expiryDateIso: dto.expiryDateIso || null,

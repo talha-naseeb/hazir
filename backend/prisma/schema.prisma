@@ -1032,8 +1032,11 @@ model ReimbursementClaim {
   amountHalalas    Int
   currency         String        @default("SAR")
   description      String
-  receiptUrl       String
-  receiptFileName  String?
+  receiptUrl           String?
+  receiptStorageKey    String?
+  receiptMimeType      String?
+  receiptFileSizeBytes Int?
+  receiptFileName      String?
   exceedsCap       Boolean       @default(false)
   isPrivateMedical Boolean       @default(false)
 
@@ -1092,7 +1095,10 @@ model EmployeeDocument {
   documentType   DocumentType
   title          String
   documentNumber String?
-  fileUrl        String
+  fileUrl        String?
+  storageKey     String?
+  mimeType       String?
+  fileSizeBytes  Int?
   fileName       String?
   issuedDateIso  String? // YYYY-MM-DD
   expiryDateIso  String? // YYYY-MM-DD

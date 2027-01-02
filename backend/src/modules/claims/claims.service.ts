@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ClaimCategory,
@@ -14,6 +16,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
+import { StorageService } from '../../common/services/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PayrollService } from '../payroll/payroll.service';
 import { halalasToSar, sarToHalalas } from '../../common/utils/gosi.util';
@@ -24,6 +27,7 @@ import {
 } from '../../common/utils/pagination.util';
 import {
   ClaimDecisionDto,
+  RequestReceiptUploadUrlDto,
   SubmitClaimDto,
   UpdateClaimPolicyDto,
 } from './dto/claims.dto';
@@ -74,6 +78,7 @@ export class ClaimsService {
     private readonly audit?: AuditService,
     private readonly notifications?: NotificationsService,
     private readonly payrollService?: PayrollService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   normalizePeriod(period?: string): string {
@@ -285,8 +290,11 @@ export class ClaimsService {
       amountHalalas: claim.amountHalalas,
       currency: claim.currency,
       description: claim.description,
-      receiptUrl: claim.receiptUrl,
+      receiptUrl: claim.receiptUrl ?? null,
       receiptFileName: claim.receiptFileName,
+      receiptMimeType: claim.receiptMimeType ?? null,
+      receiptFileSizeBytes: claim.receiptFileSizeBytes ?? null,
+      isPrivateReceiptStored: Boolean(claim.receiptStorageKey),
       exceedsCap: claim.exceedsCap,
       isPrivateMedical: claim.isPrivateMedical,
       status: claim.status,
@@ -305,6 +313,101 @@ export class ClaimsService {
   }
 
   /**
+   * M11.1: Generates a short-lived presigned PUT URL for private claim receipt upload.
+   */
+  async createReceiptUploadUrl(
+    userId: string,
+    dto: RequestReceiptUploadUrlDto,
+    workspaceId?: string | null,
+  ) {
+    if (!workspaceId) {
+      throw new ForbiddenException('Workspace context is required.');
+    }
+    if (!this.storage) {
+      throw new ServiceUnavailableException(
+        'Private object storage is not configured on this server yet.',
+      );
+    }
+    const normalizedMime = this.storage.validateUploadMetadata(
+      dto.mimeType,
+      dto.sizeBytes,
+    );
+    const storageKey = this.storage.buildScopedKey(
+      workspaceId,
+      'claims',
+      userId,
+      normalizedMime,
+    );
+    return this.storage.createPresignedUploadUrl(
+      storageKey,
+      normalizedMime,
+      dto.sizeBytes,
+    );
+  }
+
+  /**
+   * M11.3: Issues a short-lived signed GET URL for a claim receipt, reusing
+   * getClaimById so private medical receipt protection always applies.
+   */
+  async getReceiptDownloadUrl(
+    claimId: string,
+    actorUserId: string,
+    actorRole: string,
+    workspaceId?: string | null,
+    asAttachment = false,
+  ) {
+    await this.getClaimById(claimId, actorUserId, actorRole, workspaceId);
+    const claim = await this.prisma.reimbursementClaim.findUnique({
+      where: { id: claimId },
+      select: {
+        id: true,
+        userId: true,
+        category: true,
+        receiptUrl: true,
+        receiptStorageKey: true,
+        receiptFileName: true,
+      },
+    });
+    if (!claim) {
+      throw new NotFoundException('Reimbursement claim not found.');
+    }
+
+    if (claim.receiptStorageKey) {
+      if (!this.storage) {
+        throw new ServiceUnavailableException(
+          'Private object storage is not configured on this server yet.',
+        );
+      }
+      const signed = await this.storage.createPresignedDownloadUrl(
+        claim.receiptStorageKey,
+        claim.receiptFileName || `claim-${claim.id}`,
+        asAttachment ? 'attachment' : 'inline',
+      );
+      await this.audit?.record({
+        actorUserId,
+        action: 'CLAIM_RECEIPT_VIEWED',
+        resource: 'ReimbursementClaim',
+        details: {
+          claimId: claim.id,
+          userId: claim.userId,
+          category: claim.category,
+          asAttachment,
+        },
+      });
+      return { ...signed, isLegacyUrl: false };
+    }
+
+    if (!claim.receiptUrl) {
+      throw new NotFoundException('No receipt is attached to this claim.');
+    }
+    return {
+      downloadUrl: claim.receiptUrl,
+      expiresIn: null,
+      isLegacyUrl: true,
+    };
+  }
+
+  /**
    * M11.1–M11.3: Submits a reimbursement claim with receipt validation,
    * policy cap checks, and two-stage or direct-to-HR medical routing.
    */
@@ -313,7 +416,9 @@ export class ClaimsService {
     dto: SubmitClaimDto,
     workspaceId?: string | null,
   ) {
-    if (!dto.receiptUrl || !dto.receiptUrl.trim()) {
+    const receiptStorageKey = dto.receiptStorageKey?.trim() || null;
+    const legacyReceiptUrl = dto.receiptUrl?.trim() || null;
+    if (!receiptStorageKey && !legacyReceiptUrl) {
       throw new BadRequestException(
         'A supporting receipt or medical bill attachment is required.',
       );
@@ -413,6 +518,28 @@ export class ClaimsService {
       ? ClaimStage.STAGE_2_HR
       : ClaimStage.STAGE_1_MANAGER;
 
+    let verifiedMime: string | null =
+      dto.receiptMimeType?.trim().toLowerCase() || null;
+    let verifiedSize: number | null = dto.receiptFileSizeBytes ?? null;
+    if (receiptStorageKey) {
+      if (!workspaceId) {
+        throw new ForbiddenException('Workspace context is required.');
+      }
+      if (!this.storage) {
+        throw new ServiceUnavailableException(
+          'Private object storage is not configured on this server yet.',
+        );
+      }
+      const head = await this.storage.verifyUploadedObject(
+        receiptStorageKey,
+        workspaceId,
+        'claims',
+        verifiedMime,
+      );
+      verifiedMime = head.contentType || verifiedMime;
+      verifiedSize = head.contentLength ?? verifiedSize;
+    }
+
     const created = await this.prisma.reimbursementClaim.create({
       data: {
         userId,
@@ -422,7 +549,10 @@ export class ClaimsService {
         amountHalalas,
         currency: 'SAR',
         description: dto.description.trim(),
-        receiptUrl: dto.receiptUrl.trim(),
+        receiptUrl: receiptStorageKey ? null : legacyReceiptUrl,
+        receiptStorageKey,
+        receiptMimeType: verifiedMime,
+        receiptFileSizeBytes: verifiedSize,
         receiptFileName: dto.receiptFileName?.trim() || null,
         exceedsCap,
         isPrivateMedical,

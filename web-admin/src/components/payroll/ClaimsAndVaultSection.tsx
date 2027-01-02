@@ -1,7 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Check, ChevronRight, FileCheck2, Paperclip, Receipt, X } from 'lucide-react';
-import { AdminClaimRecord, AdminDocumentRecord } from '../../api/client';
+import { Check, ChevronRight, FileCheck2, Lock, Paperclip, Receipt, Upload, X } from 'lucide-react';
+import {
+  AdminClaimRecord,
+  AdminDocumentRecord,
+  createAdminDocument,
+  fetchClaimReceiptUrl,
+  fetchDocumentDownloadUrl,
+  requestDocumentUploadUrl,
+  uploadFileToPresignedUrl,
+} from '../../api/client';
+import type { AdminEmployee } from '../../data/mockAdminData';
+import { ModalShell } from '../ui/ModalShell';
+import { Select } from '../ui/Select';
+import { useToast } from '../ui/ToastProvider';
 import { Badge } from '../ui/Badge';
 import { safeExternalHref } from '../../utils/safeUrl';
 import { formatCompactDate } from '../../utils/compactDate';
@@ -21,6 +33,7 @@ interface ClaimsAndVaultSectionProps {
   isArabic: boolean;
   claims: AdminClaimRecord[];
   documents: AdminDocumentRecord[];
+  employees?: AdminEmployee[];
   busyKey?: string | null;
   onDecideClaim: (
     claimId: string,
@@ -29,6 +42,7 @@ interface ClaimsAndVaultSectionProps {
   ) => Promise<void>;
   onSendExpiryReminders: () => Promise<void>;
   onVerifyDocument: (docId: string, status: 'VERIFIED' | 'REJECTED') => Promise<void>;
+  onDocumentUploaded?: (doc: AdminDocumentRecord) => void;
 }
 
 /**
@@ -104,13 +118,156 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
   isArabic,
   claims,
   documents,
+  employees = [],
   busyKey = null,
   onDecideClaim,
   onSendExpiryReminders,
   onVerifyDocument,
+  onDocumentUploaded,
 }) => {
+  const toast = useToast();
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const [openingFileKey, setOpeningFileKey] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadUserId, setUploadUserId] = useState('');
+  const [uploadDocType, setUploadDocType] =
+    useState<AdminDocumentRecord['documentType']>('NATIONAL_ID_IQAMA');
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDocNumber, setUploadDocNumber] = useState('');
+  const [uploadIssuedIso, setUploadIssuedIso] = useState('');
+  const [uploadExpiryIso, setUploadExpiryIso] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+  const MAX_BYTES = 10 * 1024 * 1024;
+
+  const openSignedFile = async (
+    kind: 'doc' | 'claim',
+    id: string,
+  ) => {
+    const key = `${kind}:${id}`;
+    setOpeningFileKey(key);
+    try {
+      const res =
+        kind === 'doc'
+          ? await fetchDocumentDownloadUrl(id, false)
+          : await fetchClaimReceiptUrl(id, false);
+      const href = safeExternalHref(res.downloadUrl);
+      if (!href) {
+        throw new Error(isArabic ? 'رابط الملف غير صالح.' : 'Invalid file URL.');
+      }
+      window.open(href, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : isArabic
+            ? 'تعذر فتح الملف الخاص.'
+            : 'Could not open private file.',
+      );
+    } finally {
+      setOpeningFileKey(null);
+    }
+  };
+
+  const resetUploadForm = () => {
+    setUploadUserId(employees[0]?.id ?? '');
+    setUploadDocType('NATIONAL_ID_IQAMA');
+    setUploadTitle('');
+    setUploadDocNumber('');
+    setUploadIssuedIso('');
+    setUploadExpiryIso('');
+    setUploadFile(null);
+    setUploadError(null);
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUploadError(null);
+    if (!uploadUserId) {
+      setUploadError(isArabic ? 'يرجى اختيار الموظف.' : 'Please select an employee.');
+      return;
+    }
+    if (!uploadTitle.trim()) {
+      setUploadError(isArabic ? 'عنوان المستند مطلوب.' : 'Document title is required.');
+      return;
+    }
+    if (!uploadFile) {
+      setUploadError(isArabic ? 'يرجى اختيار ملف (PDF أو صورة).' : 'Please select a PDF or image file.');
+      return;
+    }
+    if (!ALLOWED_TYPES.includes(uploadFile.type)) {
+      setUploadError(
+        isArabic
+          ? 'نوع الملف غير مدعوم. المسموح: PDF, JPG, PNG, WEBP.'
+          : 'Unsupported file type. Allowed: PDF, JPG, PNG, WEBP.',
+      );
+      return;
+    }
+    if (uploadFile.size <= 0 || uploadFile.size > MAX_BYTES) {
+      setUploadError(
+        isArabic
+          ? 'يجب أن يكون حجم الملف أقل من 10 ميجابايت.'
+          : 'File size must be 10 MB or smaller.',
+      );
+      return;
+    }
+    if (uploadIssuedIso && uploadExpiryIso && uploadExpiryIso < uploadIssuedIso) {
+      setUploadError(
+        isArabic
+          ? 'تاريخ الانتهاء لا يمكن أن يسبق تاريخ الإصدار.'
+          : 'Expiry date cannot precede issued date.',
+      );
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const presigned = await requestDocumentUploadUrl({
+        userId: uploadUserId,
+        fileName: uploadFile.name,
+        mimeType: uploadFile.type,
+        sizeBytes: uploadFile.size,
+      });
+      await uploadFileToPresignedUrl(
+        presigned.uploadUrl,
+        uploadFile,
+        presigned.requiredHeaders,
+      );
+      const created = await createAdminDocument({
+        userId: uploadUserId,
+        documentType: uploadDocType,
+        title: uploadTitle.trim(),
+        documentNumber: uploadDocNumber.trim() || undefined,
+        storageKey: presigned.storageKey,
+        fileName: uploadFile.name,
+        mimeType: uploadFile.type,
+        fileSizeBytes: uploadFile.size,
+        issuedDateIso: uploadIssuedIso || undefined,
+        expiryDateIso: uploadExpiryIso || undefined,
+      });
+      onDocumentUploaded?.(created);
+      setUploadOpen(false);
+      toast.success(
+        isArabic
+          ? 'تم رفع المستند بأمان إلى الخزنة الخاصة.'
+          : 'Document uploaded securely to the private vault.',
+      );
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : isArabic
+            ? 'فشل رفع المستند.'
+            : 'Document upload failed.',
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
   const selectedClaim = selectedClaimId
     ? (claims.find((claim) => claim.id === selectedClaimId) ?? null)
     : null;
@@ -511,15 +668,31 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
               : 'Verify employee compliance documents and dispatch automated expiry alerts.'
           }
           action={
-            <Button
-              variant="navy"
-              size="sm"
-              loading={busyKey === 'expiry-reminders'}
-              disabled={busyKey !== null || documents.length === 0}
-              onClick={() => void onSendExpiryReminders()}
-            >
-              {isArabic ? 'إرسال تذكيرات الانتهاء (60 يوماً)' : 'Send Expiry Reminders (60d)'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {employees.length > 0 && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={busyKey !== null || uploading}
+                  onClick={() => {
+                    resetUploadForm();
+                    setUploadOpen(true);
+                  }}
+                >
+                  <Upload size={14} aria-hidden="true" />
+                  <span>{isArabic ? 'رفع مستند' : 'Upload Document'}</span>
+                </Button>
+              )}
+              <Button
+                variant="navy"
+                size="sm"
+                loading={busyKey === 'expiry-reminders'}
+                disabled={busyKey !== null || documents.length === 0}
+                onClick={() => void onSendExpiryReminders()}
+              >
+                {isArabic ? 'إرسال تذكيرات الانتهاء (60 يوماً)' : 'Send Expiry Reminders (60d)'}
+              </Button>
+            </div>
           }
         />
 
@@ -737,10 +910,32 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
 
             <DetailField label={isArabic ? 'الإيصال' : 'Receipt'}>
               {(() => {
-                const href = safeExternalHref(selectedClaim.receiptUrl);
                 const label =
                   selectedClaim.receiptFileName ||
                   (isArabic ? 'عرض الإيصال' : 'View Receipt');
+                if (selectedClaim.isPrivateReceiptStored) {
+                  return (
+                    <button
+                      type="button"
+                      disabled={openingFileKey === `claim:${selectedClaim.id}`}
+                      onClick={() => void openSignedFile('claim', selectedClaim.id)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-60 cursor-pointer"
+                    >
+                      <Lock size={14} aria-hidden="true" />
+                      <span className="break-all">
+                        {openingFileKey === `claim:${selectedClaim.id}`
+                          ? isArabic
+                            ? 'جاري تجهيز الرابط الآمن...'
+                            : 'Preparing secure link...'
+                          : label}
+                      </span>
+                      <span className="text-[11px] font-normal text-ink-muted">
+                        ({isArabic ? 'رابط مؤقت 5 د' : '5m signed URL'})
+                      </span>
+                    </button>
+                  );
+                }
+                const href = safeExternalHref(selectedClaim.receiptUrl);
                 return href ? (
                   <a
                     href={href}
@@ -888,11 +1083,33 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
 
             <DetailField label={isArabic ? 'الملف' : 'File'}>
               {(() => {
-                const href = safeExternalHref(selectedDocument.fileUrl);
                 const label =
                   selectedDocument.fileName ||
                   selectedDocument.title ||
                   (isArabic ? 'عرض المستند' : 'View document');
+                if (selectedDocument.isPrivateStored) {
+                  return (
+                    <button
+                      type="button"
+                      disabled={openingFileKey === `doc:${selectedDocument.id}`}
+                      onClick={() => void openSignedFile('doc', selectedDocument.id)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-60 cursor-pointer"
+                    >
+                      <Lock size={14} aria-hidden="true" />
+                      <span className="break-all">
+                        {openingFileKey === `doc:${selectedDocument.id}`
+                          ? isArabic
+                            ? 'جاري تجهيز الرابط الآمن...'
+                            : 'Preparing secure link...'
+                          : label}
+                      </span>
+                      <span className="text-[11px] font-normal text-ink-muted">
+                        ({isArabic ? 'رابط مؤقت 5 د' : '5m signed URL'})
+                      </span>
+                    </button>
+                  );
+                }
+                const href = safeExternalHref(selectedDocument.fileUrl);
                 return href ? (
                   <a
                     href={href}
@@ -919,6 +1136,172 @@ export const ClaimsAndVaultSection: React.FC<ClaimsAndVaultSectionProps> = ({
           </div>
         </DetailDrawer>
       )}
+
+      {/* Upload private document modal (direct presigned PUT to Cloudflare R2 / S3) */}
+      <ModalShell
+        open={uploadOpen}
+        onClose={() => {
+          if (!uploading) setUploadOpen(false);
+        }}
+        title={isArabic ? 'رفع مستند خاص إلى الخزنة' : 'Upload Private Vault Document'}
+        subtitle={
+          isArabic
+            ? 'يُرفع الملف مباشرة إلى تخزين خاص مشفّر (PDF/JPG/PNG/WEBP، حتى 10 ميجابايت).'
+            : 'Uploaded directly to private encrypted storage (PDF/JPG/PNG/WEBP, max 10 MB).'
+        }
+        closeLabel={isArabic ? 'إغلاق' : 'Close'}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={uploading}
+              onClick={() => setUploadOpen(false)}
+            >
+              {isArabic ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={uploading}
+              disabled={uploading}
+              onClick={(e) => void handleUploadSubmit(e)}
+            >
+              <Upload size={14} aria-hidden="true" />
+              <span>{isArabic ? 'رفع وحفظ' : 'Upload & Save'}</span>
+            </Button>
+          </div>
+        }
+      >
+        <form onSubmit={(e) => void handleUploadSubmit(e)} className="space-y-4">
+          {uploadError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300"
+            >
+              {uploadError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              {isArabic ? 'الموظف' : 'Employee'}
+            </label>
+            <Select
+              className="w-full"
+              value={uploadUserId}
+              onChange={(e) => setUploadUserId(e.target.value)}
+              aria-label={isArabic ? 'الموظف' : 'Employee'}
+            >
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name} ({emp.employeeId})
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {isArabic ? 'نوع المستند' : 'Document Type'}
+              </label>
+              <Select
+                className="w-full"
+                value={uploadDocType}
+                onChange={(e) =>
+                  setUploadDocType(
+                    e.target.value as AdminDocumentRecord['documentType'],
+                  )
+                }
+                aria-label={isArabic ? 'نوع المستند' : 'Document Type'}
+              >
+                <option value="NATIONAL_ID_IQAMA">
+                  {isArabic ? 'الهوية الوطنية / الإقامة' : 'National ID / Iqama'}
+                </option>
+                <option value="PASSPORT">
+                  {isArabic ? 'جواز السفر' : 'Passport'}
+                </option>
+                <option value="MEDICAL_INSURANCE">
+                  {isArabic ? 'التأمين الطبي' : 'Medical Insurance'}
+                </option>
+                <option value="EMPLOYMENT_CONTRACT">
+                  {isArabic ? 'عقد العمل' : 'Employment Contract'}
+                </option>
+              </Select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {isArabic ? 'رقم المستند (اختياري)' : 'Document # (optional)'}
+              </label>
+              <input
+                type="text"
+                value={uploadDocNumber}
+                onChange={(e) => setUploadDocNumber(e.target.value)}
+                placeholder="1033333333"
+                className="w-full rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-600"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              {isArabic ? 'عنوان المستند' : 'Document Title'}
+            </label>
+            <input
+              type="text"
+              required
+              value={uploadTitle}
+              onChange={(e) => setUploadTitle(e.target.value)}
+              placeholder={isArabic ? 'نسخة الإقامة المجددة' : 'Renewed Iqama Card'}
+              className="w-full rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-600"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {isArabic ? 'تاريخ الإصدار (اختياري)' : 'Issued Date (optional)'}
+              </label>
+              <input
+                type="date"
+                value={uploadIssuedIso}
+                onChange={(e) => setUploadIssuedIso(e.target.value)}
+                className="w-full rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {isArabic ? 'تاريخ الانتهاء (اختياري)' : 'Expiry Date (optional)'}
+              </label>
+              <input
+                type="date"
+                value={uploadExpiryIso}
+                onChange={(e) => setUploadExpiryIso(e.target.value)}
+                className="w-full rounded-xl border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-600"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              {isArabic ? 'ملف المستند' : 'Document File'}
+            </label>
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+              className="w-full rounded-xl border border-dashed border-line bg-surface-subtle px-3 py-2.5 text-xs text-ink-primary file:me-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700"
+            />
+            {uploadFile && (
+              <p className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                {uploadFile.name} · {(uploadFile.size / 1024).toFixed(1)} KB
+              </p>
+            )}
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };

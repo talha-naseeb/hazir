@@ -64,3 +64,19 @@ services:
         sync: false
       - key: SWAGGER_PASSWORD
         sync: false
+      # Private S3-compatible object storage (Cloudflare R2 / AWS S3).
+      # Set directly in Render dashboard; keep bucket public access OFF.
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_REGION
+        value: auto
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_SECRET_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SIGNED_URL_TTL_SECONDS
+        value: "300"
+      - key: STORAGE_MAX_FILE_BYTES
+        value: "10485760"

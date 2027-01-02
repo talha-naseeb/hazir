@@ -117,6 +117,17 @@ export interface AppConfig {
     /** REDIS_URL; empty = throttler uses in-process storage. */
     url: string;
   };
+  storage: {
+    /** S3-compatible endpoint (Cloudflare R2 URL; blank for standard AWS S3). */
+    endpoint: string;
+    /** 'auto' for Cloudflare R2, or AWS region like 'me-central-1'. */
+    region: string;
+    bucket: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    signedUrlTtlSeconds: number;
+    maxFileBytes: number;
+  };
 }
 
 export default (): AppConfig => {
@@ -244,6 +255,29 @@ export default (): AppConfig => {
     },
     redis: {
       url: process.env.REDIS_URL || '',
+    },
+    storage: {
+      endpoint: process.env.STORAGE_ENDPOINT?.trim() || '',
+      region: process.env.STORAGE_REGION?.trim() || 'auto',
+      bucket: process.env.STORAGE_BUCKET?.trim() || '',
+      accessKeyId: process.env.STORAGE_ACCESS_KEY_ID?.trim() || '',
+      secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY?.trim() || '',
+      signedUrlTtlSeconds: Math.min(
+        3600,
+        Math.max(
+          60,
+          parseInt(process.env.STORAGE_SIGNED_URL_TTL_SECONDS || '300', 10) ||
+            300,
+        ),
+      ),
+      maxFileBytes: Math.min(
+        50 * 1024 * 1024,
+        Math.max(
+          1024,
+          parseInt(process.env.STORAGE_MAX_FILE_BYTES || '10485760', 10) ||
+            10 * 1024 * 1024,
+        ),
+      ),
     },
   };
 };

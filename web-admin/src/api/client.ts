@@ -1021,8 +1021,11 @@ export interface AdminClaimRecord {
   amountHalalas: number;
   currency: string;
   description: string;
-  receiptUrl: string;
+  receiptUrl: string | null;
   receiptFileName?: string | null;
+  receiptMimeType?: string | null;
+  receiptFileSizeBytes?: number | null;
+  isPrivateReceiptStored?: boolean;
   exceedsCap: boolean;
   isPrivateMedical: boolean;
   status: 'PENDING_MANAGER' | 'PENDING_HR' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -1047,8 +1050,11 @@ export interface AdminDocumentRecord {
   documentType: 'NATIONAL_ID_IQAMA' | 'PASSPORT' | 'MEDICAL_INSURANCE' | 'EMPLOYMENT_CONTRACT';
   title: string;
   documentNumber?: string | null;
-  fileUrl: string;
+  fileUrl: string | null;
   fileName?: string | null;
+  mimeType?: string | null;
+  fileSizeBytes?: number | null;
+  isPrivateStored?: boolean;
   issuedDateIso?: string | null;
   expiryDateIso?: string | null;
   status: 'PENDING_VERIFICATION' | 'VERIFIED' | 'REJECTED' | 'EXPIRED';
@@ -1091,6 +1097,104 @@ export async function decideAdminClaim(
 export async function fetchAdminDocuments(): Promise<AdminDocumentRecord[]> {
   try {
     const { data } = await apiClient.get<AdminDocumentRecord[]>('/documents/admin');
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export interface PresignedUploadResponse {
+  uploadUrl: string;
+  storageKey: string;
+  expiresIn: number;
+  requiredHeaders: Record<string, string>;
+}
+
+export interface SignedDownloadResponse {
+  downloadUrl: string;
+  expiresIn: number | null;
+  isLegacyUrl: boolean;
+}
+
+export async function requestDocumentUploadUrl(payload: {
+  userId?: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}): Promise<PresignedUploadResponse> {
+  try {
+    const { data } = await apiClient.post<PresignedUploadResponse>(
+      '/documents/upload-url',
+      payload,
+    );
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function uploadFileToPresignedUrl(
+  uploadUrl: string,
+  file: File,
+  requiredHeaders: Record<string, string>,
+): Promise<void> {
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+      ...requiredHeaders,
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    throw new ApiError(`Direct storage upload failed (HTTP ${response.status}).`);
+  }
+}
+
+export async function createAdminDocument(payload: {
+  userId: string;
+  documentType: AdminDocumentRecord['documentType'];
+  title: string;
+  documentNumber?: string;
+  storageKey: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  issuedDateIso?: string;
+  expiryDateIso?: string;
+}): Promise<AdminDocumentRecord> {
+  try {
+    const { data } = await apiClient.post<AdminDocumentRecord>('/documents', payload);
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function fetchDocumentDownloadUrl(
+  id: string,
+  download = false,
+): Promise<SignedDownloadResponse> {
+  try {
+    const { data } = await apiClient.get<SignedDownloadResponse>(
+      `/documents/${id}/download-url`,
+      { params: download ? { download: 'true' } : undefined },
+    );
+    return data;
+  } catch (error) {
+    throw new ApiError(getApiMessage(error));
+  }
+}
+
+export async function fetchClaimReceiptUrl(
+  id: string,
+  download = false,
+): Promise<SignedDownloadResponse> {
+  try {
+    const { data } = await apiClient.get<SignedDownloadResponse>(
+      `/claims/${id}/receipt-url`,
+      { params: download ? { download: 'true' } : undefined },
+    );
     return data;
   } catch (error) {
     throw new ApiError(getApiMessage(error));

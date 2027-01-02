@@ -1240,10 +1240,12 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           isArabic={isArabic}
           claims={claims}
           documents={documents}
+          employees={employees}
           busyKey={busyKey}
           onDecideClaim={handleDecideClaim}
           onSendExpiryReminders={handleSendExpiryReminders}
           onVerifyDocument={handleVerifyDocument}
+          onDocumentUploaded={(doc) => setDocuments((prev) => [doc, ...prev])}
         />
         </PillTabPanel>
       )}

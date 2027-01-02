@@ -18,6 +18,7 @@ import {
 import { DocumentsService } from './documents.service';
 import {
   ExpiringDocumentsQueryDto,
+  RequestDocumentUploadUrlDto,
   UploadDocumentDto,
   VerifyDocumentDto,
 } from './dto/documents.dto';
@@ -34,6 +35,23 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 @ApiBearerAuth()
 export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
+
+  @Post('upload-url')
+  @ApiOperation({
+    summary:
+      'Generate a short-lived presigned PUT URL for private Document Vault uploads (Cloudflare R2 / S3)',
+  })
+  async requestUploadUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RequestDocumentUploadUrlDto,
+  ) {
+    return this.documentsService.createUploadUrl(
+      user.id,
+      user.workspaceRole ?? user.role,
+      dto,
+      user.workspaceId,
+    );
+  }
 
   @Post()
   @ApiOperation({
@@ -138,6 +156,26 @@ export class DocumentsController {
       user.workspaceRole ?? user.role,
       user.workspaceId,
       parseListQueryOptions({ limit, offset }),
+    );
+  }
+
+  @Get(':id/download-url')
+  @ApiOperation({
+    summary:
+      'Generate a short-lived presigned GET URL to preview/download a private vault document',
+  })
+  @ApiQuery({ name: 'download', required: false, example: 'false' })
+  async getDocumentDownloadUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query('download') download?: string,
+  ) {
+    return this.documentsService.getDownloadUrl(
+      id,
+      user.id,
+      user.workspaceRole ?? user.role,
+      user.workspaceId,
+      download === 'true' || download === '1',
     );
   }
 

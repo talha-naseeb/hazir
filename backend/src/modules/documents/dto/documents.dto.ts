@@ -39,16 +39,40 @@ export class UploadDocumentDto {
   @IsString()
   documentNumber?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'https://storage.hazir.online/vault/iqama-1033333333.pdf',
+    description: 'Legacy external https:// URL (optional when storageKey is provided)',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(2048)
   @Matches(/^https:\/\/[^\s"'<>]+$/i, {
     message: 'fileUrl must be a valid https:// URL',
   })
-  fileUrl!: string;
+  fileUrl?: string;
+
+  @ApiPropertyOptional({
+    example: 'workspaces/ws-1/vault/usr-1/uuid.pdf',
+    description: 'Private object storage key returned by POST /documents/upload-url',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  storageKey?: string;
+
+  @ApiPropertyOptional({ example: 'application/pdf' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  mimeType?: string;
+
+  @ApiPropertyOptional({ example: 245760 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(52428800)
+  fileSizeBytes?: number;
 
   @ApiPropertyOptional({ example: 'iqama-1033333333.pdf' })
   @IsOptional()
@@ -87,6 +111,38 @@ export class VerifyDocumentDto {
   @IsOptional()
   @IsString()
   verificationNote?: string;
+}
+
+export class RequestDocumentUploadUrlDto {
+  @ApiPropertyOptional({
+    description:
+      'Target employee userId (HR_ADMIN / SUPER_ADMIN can request upload URL for an employee; defaults to caller)',
+  })
+  @IsOptional()
+  @IsString()
+  userId?: string;
+
+  @ApiProperty({ example: 'iqama-scan.pdf' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  fileName!: string;
+
+  @ApiProperty({
+    example: 'application/pdf',
+    description: 'Allowed: application/pdf, image/jpeg, image/png, image/webp',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  mimeType!: string;
+
+  @ApiProperty({ example: 245760, description: 'Exact file size in bytes' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(52428800)
+  sizeBytes!: number;
 }
 
 export class ExpiringDocumentsQueryDto {
