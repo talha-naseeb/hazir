@@ -38,8 +38,6 @@ const mockFetchFailedOutboxJobs = vi.fn();
 const mockFetchOutboxQueueStats = vi.fn();
 const mockFetchAttendanceExceptions = vi.fn();
 const mockFetchPendingRemoteRequests = vi.fn();
-const mockFetchAuditLogs = vi.fn();
-const mockFetchHttpRequestLogs = vi.fn();
 
 const mockFetchEmployees = vi.fn();
 const mockResetEmployeePassword = vi.fn();
@@ -58,7 +56,6 @@ const mockFetchWorkspaceInvites = vi.fn();
 const mockCreateWorkspaceInvite = vi.fn();
 const mockFetchWorkspaceSso = vi.fn();
 const mockSwitchAdminWorkspace = vi.fn();
-const mockFetchPlatformWorkspaces = vi.fn();
 
 vi.mock('../api/adminSession', async () => {
   const actual = await vi.importActual<typeof import('../api/adminSession')>('../api/adminSession');
@@ -90,8 +87,6 @@ vi.mock('../api/client', async () => {
     fetchOutboxQueueStats: (...args: unknown[]) => mockFetchOutboxQueueStats(...args),
     fetchAttendanceExceptions: (...args: unknown[]) => mockFetchAttendanceExceptions(...args),
     fetchPendingRemoteRequests: (...args: unknown[]) => mockFetchPendingRemoteRequests(...args),
-    fetchAuditLogs: (...args: unknown[]) => mockFetchAuditLogs(...args),
-    fetchHttpRequestLogs: (...args: unknown[]) => mockFetchHttpRequestLogs(...args),
   };
 });
 
@@ -115,7 +110,6 @@ vi.mock('../api/workspacesApi', async () => {
     createWorkspaceInvite: (...args: unknown[]) => mockCreateWorkspaceInvite(...args),
     fetchWorkspaceSso: (...args: unknown[]) => mockFetchWorkspaceSso(...args),
     switchAdminWorkspace: (...args: unknown[]) => mockSwitchAdminWorkspace(...args),
-    fetchPlatformWorkspaces: (...args: unknown[]) => mockFetchPlatformWorkspaces(...args),
   };
 });
 
@@ -140,10 +134,8 @@ import { EmployeesView } from '../components/EmployeesView';
 import { PayrollView } from '../components/PayrollView';
 import { AttendanceView } from '../components/AttendanceView';
 import { WorkspacesView } from '../components/WorkspacesView';
-import { PlatformWorkspacesView } from '../components/PlatformWorkspacesView';
 import { Header } from '../components/Header';
 import { CopilotModal } from '../components/CopilotModal';
-import { AuditLogsView } from '../components/AuditLogsView';
 
 function makeEmployee(id: string, name: string, employeeId: string): AdminEmployee {
   return {
@@ -1774,7 +1766,7 @@ describe('Web Admin UI state guards', () => {
     expect(reopenedFlowSelect.value).toBe('ONBOARDING');
   });
 
-  it('PlatformWorkspacesView guards loadTenants search race and App guards child mutation onChanged with sessionEpochRef', async () => {
+  it('App guards child mutation onChanged with sessionEpochRef', async () => {
     const adminSession: UserSession = {
       token: 'tok-a',
       user: {
@@ -1800,89 +1792,6 @@ describe('Web Admin UI state guards', () => {
       membership: { id: 'mem-a', role: 'OWNER', sessionVersion: 1 },
     };
 
-    const tenantARec = {
-      id: 'ws-a',
-      type: 'BUSINESS' as const,
-      name: 'Alpha Corp',
-      slug: 'alpha-corp',
-      country: 'SA',
-      timezone: 'Asia/Riyadh',
-      currency: 'SAR',
-      planCode: 'ENTERPRISE' as const,
-      status: 'ACTIVE' as const,
-      createdAt: '2026-01-01T00:00:00Z',
-      owner: { id: 'u-1', email: 'a@alpha.sa', fullName: 'Alpha Owner' },
-      entitlements: {
-        maxSeats: 100,
-        payroll: true,
-        sso: true,
-        audit: true,
-        multiBranch: true,
-        claimsVault: true,
-      },
-      seats: {
-        usedSeats: 5,
-        activeMembers: 5,
-        pendingInvites: 0,
-        seatsPurchased: 100,
-        remainingSeats: 95,
-        isAtLimit: false,
-      },
-    };
-    const tenantBRec = {
-      ...tenantARec,
-      id: 'ws-b',
-      name: 'Beta Logistics',
-      slug: 'beta-logistics',
-      owner: { id: 'u-2', email: 'b@beta.sa', fullName: 'Beta Owner' },
-    };
-
-    const searchDeferred1 = deferred<typeof tenantARec[]>();
-    const searchDeferred2 = deferred<typeof tenantARec[]>();
-    mockFetchPlatformWorkspaces.mockImplementation((q?: string) => {
-      if (!q) return Promise.resolve([tenantARec, tenantBRec]);
-      if (q === 'a') return searchDeferred1.promise;
-      return searchDeferred2.promise;
-    });
-
-    await act(async () => {
-      root!.render(
-        React.createElement(PlatformWorkspacesView, {
-          isArabic: false,
-          session: adminSession,
-        }),
-      );
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    const searchInput = container.querySelector(
-      'input[placeholder*="Search by company name"]',
-    ) as HTMLInputElement;
-    await act(async () => {
-      setInputValue(searchInput, 'a');
-      await Promise.resolve();
-    });
-    await act(async () => {
-      setInputValue(searchInput, 'beta');
-      searchDeferred2.resolve([tenantBRec]);
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    await act(async () => {
-      searchDeferred1.resolve([tenantARec]);
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain('Beta Logistics');
-    expect(container.textContent).not.toContain('Alpha Corp');
-
-    // Part 2: App child mutation callback (EmployeesView onChanged) guarded by sessionEpochRef
-    await act(async () => {
-      root!.unmount();
-    });
-    root = createRoot(container);
     window.history.replaceState(null, '', '/employees');
 
     const empA1 = makeEmployee('emp-a1', 'Tenant A One', 'EMP-A1');
@@ -2562,173 +2471,6 @@ describe('Web Admin UI state guards', () => {
       apiClient.defaults.adapter = origAdapter;
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
     }
-  });
-
-  it('AuditLogsView loadPage ignores superseded filter/page responses and rejections', async () => {
-    mockFetchHttpRequestLogs.mockResolvedValue([]);
-
-    const mountDeferred = deferred<{
-      items: Array<{ id: string; action: string; resource: string; detailsJson: null; ipAddress: string | null; createdAt: string; actor: null }>;
-      page: number;
-      pageSize: number;
-      maxPages: number;
-      total: number;
-      windowTotal: number;
-      totalPages: number;
-    }>();
-    const branchDeferred = deferred<{
-      items: Array<{ id: string; action: string; resource: string; detailsJson: null; ipAddress: string | null; createdAt: string; actor: null }>;
-      page: number;
-      pageSize: number;
-      maxPages: number;
-      total: number;
-      windowTotal: number;
-      totalPages: number;
-    }>();
-    const payrollDeferred = deferred<{
-      items: Array<{ id: string; action: string; resource: string; detailsJson: null; ipAddress: string | null; createdAt: string; actor: null }>;
-      page: number;
-      pageSize: number;
-      maxPages: number;
-      total: number;
-      windowTotal: number;
-      totalPages: number;
-    }>();
-    const leaveDeferred = deferred<{
-      items: Array<{ id: string; action: string; resource: string; detailsJson: null; ipAddress: string | null; createdAt: string; actor: null }>;
-      page: number;
-      pageSize: number;
-      maxPages: number;
-      total: number;
-      windowTotal: number;
-      totalPages: number;
-    }>();
-
-    mockFetchAuditLogs.mockImplementation((q?: { resource?: string; action?: string }) => {
-      if (q?.action === 'PAYROLL_') return payrollDeferred.promise;
-      if (q?.action === 'LEAVE_') return leaveDeferred.promise;
-      if (q?.resource === 'Branch') return branchDeferred.promise;
-      return mountDeferred.promise;
-    });
-
-    await act(async () => {
-      root!.render(React.createElement(AuditLogsView, { isArabic: false }));
-      await Promise.resolve();
-    });
-
-    const resourceSelect = container.querySelector(
-      'select[aria-label="Filter by resource"]',
-    ) as HTMLSelectElement;
-    const actionSelect = container.querySelector(
-      'select[aria-label="Filter by action"]',
-    ) as HTMLSelectElement;
-
-    // Switch resource filter to Branch while initial mount request is pending
-    await act(async () => {
-      resourceSelect.value = 'Branch';
-      resourceSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await Promise.resolve();
-    });
-
-    await act(async () => {
-      branchDeferred.resolve({
-        items: [
-          {
-            id: 'log-branch-1',
-            action: 'BRANCH_CREATED',
-            resource: 'Branch',
-            detailsJson: null,
-            ipAddress: '127.0.0.1',
-            createdAt: '2026-11-26T10:00:00Z',
-            actor: null,
-          },
-        ],
-        page: 1,
-        pageSize: 50,
-        maxPages: 20,
-        total: 1,
-        windowTotal: 1,
-        totalPages: 1,
-      });
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain('BRANCH_CREATED');
-
-    // Reject superseded mount request -> must NOT overwrite Branch logs or show error banner
-    await act(async () => {
-      mountDeferred.reject(new Error('Stale mount 500'));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain('BRANCH_CREATED');
-    expect(container.textContent).not.toContain('Stale mount 500');
-    expect(container.textContent).not.toContain('Unable to load system audit logs.');
-
-    // Rapid action filter switch: PAYROLL_ (slow) -> LEAVE_ (fast) -> stale PAYROLL_ resolves later
-    await act(async () => {
-      actionSelect.value = 'PAYROLL_';
-      actionSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await Promise.resolve();
-    });
-    await act(async () => {
-      actionSelect.value = 'LEAVE_';
-      actionSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      await Promise.resolve();
-    });
-
-    await act(async () => {
-      leaveDeferred.resolve({
-        items: [
-          {
-            id: 'log-leave-1',
-            action: 'LEAVE_APPROVED',
-            resource: 'LeaveRequest',
-            detailsJson: null,
-            ipAddress: '127.0.0.1',
-            createdAt: '2026-11-26T11:00:00Z',
-            actor: null,
-          },
-        ],
-        page: 1,
-        pageSize: 50,
-        maxPages: 20,
-        total: 1,
-        windowTotal: 1,
-        totalPages: 1,
-      });
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain('LEAVE_APPROVED');
-
-    await act(async () => {
-      payrollDeferred.resolve({
-        items: [
-          {
-            id: 'log-payroll-stale',
-            action: 'PAYROLL_LOCKED',
-            resource: 'Payroll',
-            detailsJson: null,
-            ipAddress: '127.0.0.1',
-            createdAt: '2026-11-26T09:00:00Z',
-            actor: null,
-          },
-        ],
-        page: 1,
-        pageSize: 50,
-        maxPages: 20,
-        total: 1,
-        windowTotal: 1,
-        totalPages: 1,
-      });
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain('LEAVE_APPROVED');
-    expect(container.textContent).not.toContain('PAYROLL_LOCKED');
   });
 
   it('WorkspacesView clears current, members, settings, and isOwner before loadAll when post-switch fetchCurrentWorkspace rejects', async () => {

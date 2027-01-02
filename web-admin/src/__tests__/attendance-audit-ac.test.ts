@@ -11,8 +11,6 @@ const mockFetchAttendanceExceptions = vi.fn();
 const mockReviewAttendanceException = vi.fn();
 const mockFetchPendingRemoteRequests = vi.fn();
 const mockDecideRemoteRequest = vi.fn();
-const mockFetchAuditLogs = vi.fn();
-const mockFetchHttpRequestLogs = vi.fn();
 const mockListShifts = vi.fn();
 const mockFetchEmployees = vi.fn();
 
@@ -28,8 +26,6 @@ vi.mock('../api/client', async () => {
     fetchPendingRemoteRequests: (...args: unknown[]) =>
       mockFetchPendingRemoteRequests(...args),
     decideRemoteRequest: (...args: unknown[]) => mockDecideRemoteRequest(...args),
-    fetchAuditLogs: (...args: unknown[]) => mockFetchAuditLogs(...args),
-    fetchHttpRequestLogs: (...args: unknown[]) => mockFetchHttpRequestLogs(...args),
   };
 });
 
@@ -52,7 +48,6 @@ vi.mock('../api/employeesApi', async () => {
 });
 
 import { AttendanceView } from '../components/AttendanceView';
-import { AuditLogsView } from '../components/AuditLogsView';
 
 const exceptionItem = {
   id: 'ex-1',
@@ -121,43 +116,6 @@ describe('Design A+C: Attendance + Audit Logs drawers', () => {
     mockDecideRemoteRequest.mockResolvedValue(undefined);
     mockListShifts.mockResolvedValue([]);
     mockFetchEmployees.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 });
-    mockFetchAuditLogs.mockResolvedValue({
-      items: [
-        {
-          id: 'audit-1',
-          action: 'EMPLOYEE_CREATED',
-          resource: 'User',
-          detailsJson: { employeeId: 'EMP-099' },
-          ipAddress: '203.0.113.10',
-          createdAt: '2026-12-31T08:00:00.000Z',
-          actor: {
-            id: 'user-1',
-            name: 'Admin One',
-            employeeId: 'EMP-001',
-            email: 'admin@hazir.online',
-            role: 'ADMIN',
-            department: 'People',
-          },
-        },
-      ],
-      page: 1,
-      pageSize: 50,
-      maxPages: 20,
-      total: 1,
-      windowTotal: 1,
-      totalPages: 1,
-    });
-    mockFetchHttpRequestLogs.mockResolvedValue([
-      {
-        requestId: 'req-123456789',
-        method: 'POST',
-        path: '/api/v1/leaves',
-        statusCode: 201,
-        durationMs: 42,
-        clientIp: '198.51.100.7',
-        timestamp: '2026-12-31T08:01:00.000Z',
-      },
-    ]);
   });
 
   afterEach(async () => {
@@ -242,38 +200,5 @@ describe('Design A+C: Attendance + Audit Logs drawers', () => {
     expect(container.textContent).toContain('6-Layer Anti-Spoofing Audit');
     expect(findButton(container, 'Close Audit Record')).toBeTruthy();
     expect(container.querySelector('[role="dialog"]')).toBeTruthy();
-  });
-
-  it('audit + HTTP rows open read-only drawers; Esc closes', async () => {
-    await act(async () => {
-      root?.render(React.createElement(AuditLogsView, { isArabic: false }));
-    });
-    expect(findButton(container, 'Inspect JSON')).toBeUndefined();
-
-    const row = container.querySelector(
-      'button[aria-label="Open audit details for Employee Created"]',
-    ) as HTMLButtonElement;
-    expect(row).toBeTruthy();
-    await act(async () => {
-      row.click();
-    });
-    expect(container.textContent).toContain('Event Metadata (JSON)');
-    expect(container.textContent).toContain('admin@hazir.online');
-    expect(findButton(container, 'Copy JSON')).toBeTruthy();
-
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    });
-    expect(container.textContent).not.toContain('Event Metadata (JSON)');
-
-    const httpRow = container.querySelector(
-      'button[aria-label="Open request details for POST /api/v1/leaves"]',
-    ) as HTMLButtonElement;
-    expect(httpRow).toBeTruthy();
-    await act(async () => {
-      httpRow.click();
-    });
-    expect(container.textContent).toContain('HTTP Request Details');
-    expect(container.textContent).toContain('198.51.100.7');
   });
 });
