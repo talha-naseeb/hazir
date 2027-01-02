@@ -70,11 +70,49 @@ const PLAN_ENTITLEMENTS: Record<WorkspacePlanCode, WorkspaceEntitlements> = {
   },
 };
 
+export type WorkspaceFeatureKey =
+  | 'payroll'
+  | 'sso'
+  | 'directorySync'
+  | 'auditLog'
+  | 'apiAccess'
+  | 'teamApprovals'
+  | 'customBranding';
+
+export type WorkspaceFeatureOverrides = Partial<Record<WorkspaceFeatureKey, boolean>>;
+
+const FEATURE_KEYS: readonly WorkspaceFeatureKey[] = [
+  'payroll',
+  'sso',
+  'directorySync',
+  'auditLog',
+  'apiAccess',
+  'teamApprovals',
+  'customBranding',
+];
+
+export function sanitizeFeatureOverrides(raw: unknown): WorkspaceFeatureOverrides {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: WorkspaceFeatureOverrides = {};
+  for (const key of FEATURE_KEYS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === 'boolean') {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 export function getEntitlementsForPlan(
   planCode: WorkspacePlanCode,
   seatsPurchasedOverride?: number | null,
+  featureOverrides?: unknown,
 ): WorkspaceEntitlements {
   const base = PLAN_ENTITLEMENTS[planCode] ?? PLAN_ENTITLEMENTS[WorkspacePlanCode.INDIVIDUAL_FREE];
+  const merged: WorkspaceEntitlements = {
+    ...base,
+    ...sanitizeFeatureOverrides(featureOverrides),
+  };
   if (
     typeof seatsPurchasedOverride === 'number' &&
     seatsPurchasedOverride > 0 &&
@@ -82,9 +120,9 @@ export function getEntitlementsForPlan(
       planCode === WorkspacePlanCode.BUSINESS_GROWTH ||
       planCode === WorkspacePlanCode.BUSINESS_STARTER)
   ) {
-    return { ...base, maxSeats: seatsPurchasedOverride };
+    return { ...merged, maxSeats: seatsPurchasedOverride };
   }
-  return { ...base };
+  return merged;
 }
 
 export function mapUserRoleToMembershipRole(role: UserRole): MembershipRole {

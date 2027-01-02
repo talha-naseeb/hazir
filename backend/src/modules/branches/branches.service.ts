@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { getLocalDateIso, RIYADH_TIMEZONE } from '../../common/utils/timezone.util';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branches.dto';
 
 @Injectable()
@@ -53,23 +54,61 @@ export class BranchesService {
     if (!workspaceId) {
       throw new ForbiddenException('Workspace context is required.');
     }
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const endOfToday = new Date();
-    endOfToday.setHours(23, 59, 59, 999);
 
-    return this.prisma.branch.findMany({
-      where: { isActive: true, workspaceId },
-      orderBy: { name: 'asc' },
-      include: {
-        _count: {
-          select: {
-            users: { where: { isActive: true } },
-            attendance: { where: { timestamp: { gte: startOfToday, lte: endOfToday } } },
+    const workspace = await this.prisma.workspace?.findUnique?.({
+      where: { id: workspaceId },
+      select: { timezone: true },
+    });
+    const timezone = workspace?.timezone || RIYADH_TIMEZONE;
+    const todayIso = getLocalDateIso(new Date(), timezone);
+
+    const [branches, todayCheckIns] = await Promise.all([
+      this.prisma.branch.findMany({
+        where: { isActive: true, workspaceId },
+        orderBy: { name: 'asc' },
+        include: {
+          _count: {
+            select: {
+              users: {
+                where: {
+                  isActive: true,
+                  memberships: { some: { workspaceId, status: 'ACTIVE' } },
+                },
+              },
+            },
           },
         },
+      }),
+      this.prisma.attendanceRecord.findMany({
+        where: {
+          workspaceId,
+          dateIso: todayIso,
+          type: 'CHECK_IN',
+          status: { not: 'REJECTED' },
+          branchId: { not: null },
+        },
+        select: { branchId: true, userId: true },
+      }),
+    ]);
+
+    const distinctUsersByBranch = new Map<string, Set<string>>();
+    for (const record of todayCheckIns) {
+      if (!record.branchId) continue;
+      let set = distinctUsersByBranch.get(record.branchId);
+      if (!set) {
+        set = new Set<string>();
+        distinctUsersByBranch.set(record.branchId, set);
+      }
+      set.add(record.userId);
+    }
+
+    return branches.map((branch) => ({
+      ...branch,
+      _count: {
+        users: branch._count.users,
+        attendance: distinctUsersByBranch.get(branch.id)?.size ?? 0,
       },
-    });
+    }));
   }
 
   async create(createDto: CreateBranchDto, actorUserId?: string, workspaceId?: string | null) {

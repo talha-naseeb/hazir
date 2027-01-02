@@ -14,19 +14,15 @@ const VALID_TABS: readonly AdminTab[] = [
   'leaves',
   'employees',
   'payroll',
+  'reports',
   'performance',
   'workspaces',
-  'platform',
-  'logs',
 ];
 
 function resolveTabSegment(segment?: string): AdminTab | null {
   if (!segment) return null;
   if (segment === 'dashboard' || segment === 'home' || segment === 'overview') {
     return 'overview';
-  }
-  if (segment === 'audit-logs') {
-    return 'logs';
   }
   if ((VALID_TABS as readonly string[]).includes(segment)) {
     return segment as AdminTab;
@@ -63,9 +59,6 @@ export function tabFromPath(pathname: string): AdminTab {
 
 export function pathForTab(tab: AdminTab, workspaceSlug?: string | null): string {
   const base = tab === 'overview' ? 'dashboard' : tab;
-  if (tab === 'platform') {
-    return '/platform';
-  }
   const slug = normalizeWorkspaceSlug(workspaceSlug);
   return slug ? `/${slug}/${base}` : `/${base}`;
 }

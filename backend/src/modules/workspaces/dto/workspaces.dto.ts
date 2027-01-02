@@ -16,6 +16,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -596,4 +597,21 @@ export class PlatformUpdateWorkspaceDto {
   @Min(1)
   @Max(365)
   extendTrialDays?: number;
+
+  @ApiPropertyOptional({
+    example: 30,
+    description: 'Grant N active subscription days from max(now, currentPeriodEnd) and set status ACTIVE',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(3650)
+  grantDays?: number;
+
+  @ApiPropertyOptional({
+    description: 'Per-workspace boolean overrides for plan features (payroll, sso, teamApprovals, apiAccess, auditLog, directorySync, customBranding)',
+  })
+  @IsOptional()
+  @IsObject()
+  featureOverrides?: Record<string, boolean>;
 }

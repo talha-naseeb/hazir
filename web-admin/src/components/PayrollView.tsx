@@ -112,14 +112,17 @@ const RUN_STATUS_PILL_CLASSES: Record<string, string> = {
   LOCKED: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
 };
 
-const RunStatusPill: React.FC<{ status: string }> = ({ status }) => (
+const RunStatusPill: React.FC<{ status: string; isArabic?: boolean }> = ({
+  status,
+  isArabic = false,
+}) => (
   <span
     className={cn(
       'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
       RUN_STATUS_PILL_CLASSES[status] ?? 'bg-surface-subtle text-ink-secondary',
     )}
   >
-    {formatEnumLabel(status)}
+    {formatEnumLabel(status, isArabic)}
   </span>
 );
 
@@ -239,6 +242,14 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
   }, []);
 
   const activeRun = runs.find((r) => r.period === selectedPeriod) || null;
+  const isRunLocked = activeRun?.status === 'LOCKED';
+  const netColumnLabel = isRunLocked
+    ? isArabic
+      ? 'الصافي المودع'
+      : 'Net Disbursed'
+    : isArabic
+      ? 'الصافي المتوقع'
+      : 'Projected Net';
   const displayTotals = activeRun?.totals ?? totals;
   const ledgerRows =
     activeRun?.payslips && activeRun.payslips.length > 0
@@ -529,14 +540,14 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
           <DataTableColumnHeader
             column={column}
             align="end"
-            title={isArabic ? 'الصافي المودع' : 'Net Disbursed'}
+            title={netColumnLabel}
           />
         ),
         meta: {
           headerClassName: 'text-end',
           cellClassName:
             'font-mono font-bold text-emerald-700 dark:text-emerald-400 text-end tabular-nums whitespace-nowrap',
-          label: isArabic ? 'الصافي المودع' : 'Net Disbursed',
+          label: netColumnLabel,
         },
         cell: ({ row }) => `${formatMoneySar(row.original.netSalarySar)} SAR`,
       },
@@ -561,7 +572,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         ),
       },
     ],
-    [isArabic],
+    [isArabic, netColumnLabel],
   );
 
   const handleDrainQueue = async () => {
@@ -856,7 +867,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
         }
         badge={
           activeRun ? (
-            <RunStatusPill status={activeRun.status} />
+            <RunStatusPill status={activeRun.status} isArabic={isArabic} />
           ) : (
             <Badge tone="neutral" className="font-mono tabular-nums">
               {selectedPeriod || '—'}
@@ -938,7 +949,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   tab: 'run' as const,
                   label: isArabic ? 'حالة مسير الفترة' : 'Period run status',
                   value: activeRun
-                    ? activeRun.status
+                    ? formatEnumLabel(activeRun.status, isArabic)
                     : isArabic
                       ? 'غير مُعد'
                       : 'Not prepared',
@@ -1005,7 +1016,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                       : 'Period Payroll Run Approval & Lock Pipeline'}
                   </h2>
                   {activeRun && (
-                    <RunStatusPill status={activeRun.status} />
+                    <RunStatusPill status={activeRun.status} isArabic={isArabic} />
                   )}
                 </div>
                 <p className="text-xs text-ink-secondary">
@@ -1332,7 +1343,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                 WPS
               </span>
               {activeRun ? (
-                <RunStatusPill status={activeRun.status} />
+                <RunStatusPill status={activeRun.status} isArabic={isArabic} />
               ) : (
                 <Badge tone="neutral" className="rounded-full">
                   {isArabic ? 'معاينة' : 'Preview'}
@@ -1357,7 +1368,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
               </DetailField>
               {activeRun && (
                 <DetailField label={isArabic ? 'حالة المسير' : 'Run status'}>
-                  <RunStatusPill status={activeRun.status} />
+                  <RunStatusPill status={activeRun.status} isArabic={isArabic} />
                 </DetailField>
               )}
             </DetailFieldGrid>
@@ -1378,7 +1389,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({
                   -{formatMoneySar(selectedLedgerRow.gosiEmployeeDeductionSar)} SAR
                 </span>
               </DetailField>
-              <DetailField label={isArabic ? 'الصافي المودع' : 'Net Disbursed'}>
+              <DetailField label={netColumnLabel}>
                 <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                   {formatMoneySar(selectedLedgerRow.netSalarySar)} SAR
                 </span>

@@ -744,8 +744,8 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({
                 <Shield size={14} className="text-sky-700 dark:text-sky-400 flex-shrink-0" aria-hidden="true" />
                 <span>
                   {isArabic
-                    ? 'يدعم الدخول الموحد للمؤسسات Azure AD و Okta'
-                    : 'Azure AD & Okta Enterprise SSO supported'}
+                    ? 'يدعم الدخول الموحد للمؤسسات عبر Microsoft Entra ID'
+                    : 'Microsoft Entra ID Enterprise SSO supported'}
                 </span>
               </div>
             )}

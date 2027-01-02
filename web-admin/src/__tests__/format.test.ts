@@ -37,6 +37,16 @@ describe('formatEnumLabel (M4)', () => {
     expect(formatEnumLabel(null)).toBe('—');
     expect(formatEnumLabel(undefined)).toBe('—');
   });
+
+  it('localizes core HR enums to Arabic when isArabic is true', () => {
+    expect(formatEnumLabel('ANNUAL', true)).toBe('سنوية');
+    expect(formatEnumLabel('SICK', true)).toBe('مرضية');
+    expect(formatEnumLabel('PREPARED', true)).toBe('مُعد');
+    expect(formatEnumLabel('LOCKED', true)).toBe('مُقفل');
+    expect(formatEnumLabel('HR_ADMIN', true)).toBe('مدير موارد بشرية');
+    expect(formatEnumLabel('OFFICE', true)).toBe('حضوري');
+    expect(formatEnumLabel('REMOTE', true)).toBe('عن بُعد');
+  });
 });
 
 describe('formatPeriodLabel (M4)', () => {

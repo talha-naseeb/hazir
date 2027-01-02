@@ -63,19 +63,14 @@ const EmployeesView = lazy(() =>
 const PayrollView = lazy(() =>
   import('./components/PayrollView').then((m) => ({ default: m.PayrollView })),
 );
-const AuditLogsView = lazy(() =>
-  import('./components/AuditLogsView').then((m) => ({ default: m.AuditLogsView })),
-);
 const WorkspacesView = lazy(() =>
   import('./components/WorkspacesView').then((m) => ({ default: m.WorkspacesView })),
 );
-const PlatformWorkspacesView = lazy(() =>
-  import('./components/PlatformWorkspacesView').then((m) => ({
-    default: m.PlatformWorkspacesView,
-  })),
-);
 const PerformanceView = lazy(() =>
   import('./components/PerformanceView').then((m) => ({ default: m.PerformanceView })),
+);
+const ReportsView = lazy(() =>
+  import('./components/ReportsView').then((m) => ({ default: m.ReportsView })),
 );
 
 export const App: React.FC = () => {
@@ -119,7 +114,6 @@ export const App: React.FC = () => {
   });
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
-  const [accessKeySeen, setAccessKeySeen] = useState<string | null>(null);
   const hasMountedThemeRef = useRef(false);
   const themeTransitioningRef = useRef(false);
   const suppressThemeCrossfadeRef = useRef(false);
@@ -133,6 +127,7 @@ export const App: React.FC = () => {
   const [payroll, setPayroll] = useState<PayrollSummary | null>(null);
 
   const [routeLoading, setRouteLoading] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [exportingWps, setExportingWps] = useState(false);
   const exportingWpsRef = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -152,32 +147,6 @@ export const App: React.FC = () => {
     },
     [workspaceSlug],
   );
-
-  // Route access guard, resolved during render — before any view mounts.
-  // The 'platform' and 'logs' views are operator-only (audit logs became
-  // platform-owner-only on 2026-12-01): when the session changes (sign-in
-  // or a restored session) and the restored/requested tab is an
-  // operator-only tab for a non-operator, fall back to the dashboard
-  // immediately. Adjusting state during render re-renders before anything
-  // commits, so the guarded view never renders, its API calls never fire,
-  // and no error is shown — the user simply lands on the dashboard as if
-  // the route was never requested. A platform admin is untouched.
-  const onOperatorOnlyTab = currentTab === 'platform' || currentTab === 'logs';
-  const accessKey = session
-    ? `${session.user.id}:${session.user.isPlatformAdmin === true}:${onOperatorOnlyTab}`
-    : null;
-  if (accessKey !== accessKeySeen) {
-    setAccessKeySeen(accessKey);
-    if (session && onOperatorOnlyTab && session.user.isPlatformAdmin !== true) {
-      setCurrentTab('overview');
-      if (typeof window !== 'undefined') {
-        const targetPath = pathForTab('overview', workspaceSlug);
-        if (window.location.pathname !== targetPath) {
-          window.history.replaceState({ tab: 'overview' }, '', targetPath);
-        }
-      }
-    }
-  }
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -396,8 +365,12 @@ export const App: React.FC = () => {
       const seq = ++routeLoadSeqRef.current;
       setLoadError(null);
 
-      // /logs, /workspaces, /platform and /performance manage their own requests inside their views
-      if (tab === 'logs' || tab === 'workspaces' || tab === 'platform' || tab === 'performance') {
+      // /workspaces, /performance and /reports manage their own requests inside their views
+      if (
+        tab === 'workspaces' ||
+        tab === 'performance' ||
+        tab === 'reports'
+      ) {
         setRouteLoading(false);
         return;
       }
@@ -440,7 +413,7 @@ export const App: React.FC = () => {
           );
         if (force || !c.attendanceTrend)
           tasks.push(
-            fetchAdminAttendanceTrend().then((v) => {
+            fetchAdminAttendanceTrend(7, session.workspace?.timezone).then((v) => {
               if (sessionEpochRef.current !== epoch) return;
               c.attendanceTrend = true;
               setAttendanceTrend(v);
@@ -525,6 +498,9 @@ export const App: React.FC = () => {
       setRouteLoading(true);
       try {
         await Promise.all(tasks);
+        if (sessionEpochRef.current === epoch && routeLoadSeqRef.current === seq) {
+          setLastUpdatedAt(new Date());
+        }
       } catch (error) {
         if (sessionEpochRef.current !== epoch || routeLoadSeqRef.current !== seq) return;
         setLoadError(
@@ -970,6 +946,10 @@ export const App: React.FC = () => {
                   attendance={attendance}
                   attendanceTrend={attendanceTrend ?? []}
                   payroll={payroll}
+                  workspaceTimezone={session.workspace?.timezone}
+                  lastUpdatedAt={lastUpdatedAt}
+                  onRefresh={() => void loadRouteData('overview', true)}
+                  refreshing={routeLoading}
                 />
               ) : (
                 routeFallback
@@ -1085,20 +1065,21 @@ export const App: React.FC = () => {
               />
             )}
 
-            {currentTab === 'platform' && isPlatformAdmin && (
-              <PlatformWorkspacesView isArabic={isArabic} session={session} />
-            )}
-
             {currentTab === 'performance' && (
               <PerformanceView isArabic={isArabic} session={session} />
             )}
 
-            {currentTab === 'logs' && isPlatformAdmin && (
-              <AuditLogsView isArabic={isArabic} />
+            {currentTab === 'reports' && (
+              <ReportsView
+                isArabic={isArabic}
+                companyName={session.workspace?.name}
+                companyNameAr={session.workspace?.nameAr}
+                companyLogoUrl={session.workspace?.logoUrl}
+              />
             )}
             </Suspense>
           </RouteErrorBoundary>
-          {routeLoading && currentTab !== 'logs' && (
+          {routeLoading && (
             <span className="sr-only">Loading route data</span>
           )}
         </main>

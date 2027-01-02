@@ -127,14 +127,16 @@ describe('configuration', () => {
     });
   });
 
-  it('defaults self-signup free trial to 15 days and 3 grace days, overridable by env', () => {
+  it('defaults self-signup free trial to 15 days, 3 grace days, and 4 seats (1 owner + 3 staff), overridable by env', () => {
     delete process.env.TRIAL_DAYS;
     delete process.env.TRIAL_GRACE_DAYS;
-    expect(configuration().trial).toEqual({ days: 15, graceDays: 3 });
+    delete process.env.TRIAL_MAX_SEATS;
+    expect(configuration().trial).toEqual({ days: 15, graceDays: 3, maxSeats: 4 });
 
     process.env.TRIAL_DAYS = '30';
     process.env.TRIAL_GRACE_DAYS = '5';
-    expect(configuration().trial).toEqual({ days: 30, graceDays: 5 });
+    process.env.TRIAL_MAX_SEATS = '8';
+    expect(configuration().trial).toEqual({ days: 30, graceDays: 5, maxSeats: 8 });
   });
 
   it('enables Microsoft Entra SSO only for an explicit true flag', () => {

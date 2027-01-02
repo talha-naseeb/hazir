@@ -2101,7 +2101,7 @@ describe('Web Admin UI state guards', () => {
     const ssoConfigA = {
       connection: {
         workspaceId: 'ws-a',
-        provider: 'GOOGLE' as const,
+        provider: 'MICROSOFT' as const,
         domain: 'alpha-sso.com',
         tenantId: 'tenant-alpha',
         clientId: 'client-alpha',
@@ -2233,7 +2233,7 @@ describe('Web Admin UI state guards', () => {
     };
 
     const ssoA = getSsoControls();
-    expect(ssoA.selects[0].value).toBe('GOOGLE');
+    expect(ssoA.selects[0].value).toBe('MICROSOFT');
     expect(ssoA.textInputs[0].value).toBe('alpha-sso.com');
     expect(ssoA.selects[1].value).toBe('VERIFIED');
     expect(ssoA.textInputs[1].value).toBe('tenant-alpha');
@@ -2822,7 +2822,7 @@ describe('Web Admin UI state guards', () => {
     const ssoConfigA = {
       connection: {
         workspaceId: 'ws-a',
-        provider: 'GOOGLE' as const,
+        provider: 'MICROSOFT' as const,
         domain: 'alpha-sso.com',
         tenantId: 'tenant-alpha',
         clientId: 'client-alpha',

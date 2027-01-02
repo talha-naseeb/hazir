@@ -6,9 +6,8 @@ import {
   CalendarCheck2,
   Users,
   Coins,
+  FileBarChart2,
   Target,
-  ShieldAlert,
-  ShieldCheck,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
@@ -27,10 +26,9 @@ export type AdminTab =
   | 'leaves'
   | 'employees'
   | 'payroll'
+  | 'reports'
   | 'performance'
-  | 'workspaces'
-  | 'platform'
-  | 'logs';
+  | 'workspaces';
 
 interface SidebarProps {
   currentTab: AdminTab;
@@ -145,6 +143,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: Coins,
         },
         {
+          id: 'reports',
+          labelEn: 'Reports',
+          labelAr: 'التقارير',
+          icon: FileBarChart2,
+        },
+        {
           id: 'performance',
           labelEn: 'Performance',
           labelAr: 'الأداء',
@@ -152,35 +156,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         },
         {
           id: 'workspaces',
-          labelEn: session.user.isPlatformAdmin ? 'Workspaces & SSO' : 'Company & Team',
-          labelAr: session.user.isPlatformAdmin
-            ? 'مساحات العمل و SSO'
-            : 'الشركة والفريق',
+          labelEn: 'Company & Team',
+          labelAr: 'الشركة والفريق',
           icon: Layers,
         },
-        ...(session.user.isPlatformAdmin
-          ? [
-              {
-                id: 'platform' as const,
-                labelEn: 'Platform Tenants',
-                labelAr: 'إدارة المنصة',
-                icon: ShieldCheck,
-              },
-            ]
-          : []),
-        // Audit logs are platform-owner-only (product decision,
-        // 2026-12-01): clients never see this item — the route guard in
-        // App.tsx and the backend PlatformAdminGuard enforce the same rule.
-        ...(session.user.isPlatformAdmin
-          ? [
-              {
-                id: 'logs' as const,
-                labelEn: 'Audit Logs',
-                labelAr: 'سجل التدقيق',
-                icon: ShieldAlert,
-              },
-            ]
-          : []),
       ],
     },
   ];
@@ -191,6 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside
       aria-label={isArabic ? 'التنقل الرئيسي' : 'Primary navigation'}
       className={cn(
+        'print:hidden',
         // Midnight Navy & Arctic Ice gradient surface across both light and dark modes.
         isMobile
           ? 'w-72 max-w-[85vw] h-full flex flex-col bg-gradient-to-b from-[#0D2547] via-[#07162B] to-[#040C18] text-sky-50 shadow-elevated'

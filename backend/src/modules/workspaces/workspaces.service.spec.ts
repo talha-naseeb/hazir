@@ -215,6 +215,38 @@ describe('WorkspacesService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('blocks enforcing or verifying GOOGLE SSO until Google OIDC login is implemented', async () => {
+    const { prisma, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-1',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-1',
+      planCode: WorkspacePlanCode.ENTERPRISE,
+      subscription: { seatsPurchased: 50 },
+    });
+
+    await expect(
+      service.upsertSsoConfig('ws-1', 'user-owner', {
+        provider: 'GOOGLE' as any,
+        enforced: true,
+        status: 'DRAFT' as any,
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.upsertSsoConfig('ws-1', 'user-owner', {
+        provider: 'GOOGLE' as any,
+        enforced: false,
+        status: 'VERIFIED' as any,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it('blocks non-platform owners from self-upgrading plan or seats via updateCurrentWorkspace', async () => {
     const { prisma, service } = buildService();
     prisma.membership.findUnique.mockResolvedValue({
@@ -229,6 +261,34 @@ describe('WorkspacesService', () => {
     await expect(
       service.updateCurrentWorkspace('ws-1', 'user-owner', { planCode: WorkspacePlanCode.ENTERPRISE }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects invalid country, currency, or IANA timezone on updateCurrentWorkspace', async () => {
+    const { prisma, service } = buildService();
+    prisma.membership.findUnique.mockResolvedValue({
+      id: 'mem-owner',
+      workspaceId: 'ws-1',
+      userId: 'user-owner',
+      role: MembershipRole.OWNER,
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.workspace.findUnique.mockResolvedValue({
+      id: 'ws-1',
+      planCode: WorkspacePlanCode.BUSINESS_GROWTH,
+      subscription: { seatsPurchased: 50 },
+    });
+
+    await expect(
+      service.updateCurrentWorkspace('ws-1', 'user-owner', { country: 'Saudi Arabia' }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.updateCurrentWorkspace('ws-1', 'user-owner', { currency: 'RIYAL' }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.updateCurrentWorkspace('ws-1', 'user-owner', { timezone: 'Riyadh' }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('blocks non-platform owners from self-allocating ENTERPRISE or BUSINESS_GROWTH via convertPersonalToBusiness', async () => {

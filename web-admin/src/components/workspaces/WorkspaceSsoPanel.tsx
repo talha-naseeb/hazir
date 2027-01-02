@@ -101,9 +101,9 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
       titleEn: 'Provider & domain',
       titleAr: 'المزود والنطاق',
       guideEn:
-        'Choose Microsoft (Entra ID) or Google Workspace below, and enter the email domain your staff sign in with — e.g. company.com.',
+        'Use Microsoft Entra ID below and enter the email domain your staff sign in with — e.g. company.com.',
       guideAr:
-        'اختر Microsoft (Entra ID) أو Google Workspace بالأسفل، وأدخل نطاق البريد الذي يستخدمه موظفوك لتسجيل الدخول — مثال: company.com.',
+        'استخدم Microsoft Entra ID بالأسفل، وأدخل نطاق البريد الذي يستخدمه موظفوك لتسجيل الدخول — مثال: company.com.',
       done: ssoDomain.trim().length > 0,
     },
     {
@@ -365,8 +365,7 @@ export const WorkspaceSsoPanel: React.FC<WorkspaceSsoPanelProps> = ({
               onChange={(e) => setSsoProvider(e.target.value as 'MICROSOFT' | 'GOOGLE')}
               className="w-full"
             >
-              <option value="MICROSOFT">Microsoft</option>
-              <option value="GOOGLE">Google</option>
+              <option value="MICROSOFT">Microsoft Entra ID</option>
             </Select>
           </FormField>
 

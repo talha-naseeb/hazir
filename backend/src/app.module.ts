@@ -19,9 +19,11 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module';
 import { CopilotModule } from './modules/copilot/copilot.module';
 import { PerformanceModule } from './modules/performance/performance.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { QueueModule } from './modules/queue/queue.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PasswordChangeGuard } from './common/guards/password-change.guard';
+import { WorkspaceSubscriptionGuard } from './common/guards/workspace-subscription.guard';
 import { CommonModule } from './common/common.module';
 import { AppController } from './app.controller';
 import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
@@ -63,6 +65,7 @@ import { createThrottlerStorage } from './common/throttler/redis-throttler.stora
     WorkspacesModule,
     CopilotModule,
     PerformanceModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [
@@ -77,6 +80,10 @@ import { createThrottlerStorage } from './common/throttler/redis-throttler.stora
     {
       provide: APP_GUARD,
       useClass: PasswordChangeGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: WorkspaceSubscriptionGuard,
     },
   ],
 })

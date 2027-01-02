@@ -107,6 +107,7 @@ export class WorkspaceLifecycleService {
       const entitlements = getEntitlementsForPlan(
         existingMembership.workspace.planCode,
         existingMembership.workspace.subscription?.seatsPurchased,
+        (existingMembership.workspace.subscription as any)?.featureOverridesJson,
       );
       return {
         workspace: existingMembership.workspace,
@@ -286,6 +287,7 @@ export class WorkspaceLifecycleService {
         const entitlements = getEntitlementsForPlan(
           m.workspace.planCode,
           m.workspace.subscription?.seatsPurchased,
+          (m.workspace.subscription as any)?.featureOverridesJson,
         );
         return {
           workspace: {
@@ -742,6 +744,7 @@ export class WorkspaceLifecycleService {
     const entitlements = getEntitlementsForPlan(
       workspace.planCode,
       workspace.subscription?.seatsPurchased,
+      (workspace.subscription as any)?.featureOverridesJson,
     );
     return {
       workspace: {
@@ -803,6 +806,21 @@ export class WorkspaceLifecycleService {
       throw new NotFoundException('Workspace not found.');
     }
 
+    if (dto.country !== undefined && !/^[A-Z]{2}$/.test(dto.country.trim().toUpperCase())) {
+      throw new BadRequestException('Country must be a valid 2-letter ISO code (e.g. SA, AE).');
+    }
+    if (dto.currency !== undefined && !/^[A-Z]{3}$/.test(dto.currency.trim().toUpperCase())) {
+      throw new BadRequestException('Currency must be a valid 3-letter ISO code (e.g. SAR, AED).');
+    }
+    if (dto.timezone !== undefined) {
+      const tz = dto.timezone.trim();
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date());
+      } catch {
+        throw new BadRequestException(`Invalid IANA timezone "${tz}". Example: Asia/Riyadh.`);
+      }
+    }
+
     await this.validatePlanAndSeatConstraints(workspaceId, dto.planCode, dto.seatsPurchased);
 
     return this.prisma.$transaction(async (tx) => {
@@ -811,9 +829,9 @@ export class WorkspaceLifecycleService {
         data: {
           ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
           ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr.trim() } : {}),
-          ...(dto.country !== undefined ? { country: dto.country.trim() } : {}),
+          ...(dto.country !== undefined ? { country: dto.country.trim().toUpperCase() } : {}),
           ...(dto.timezone !== undefined ? { timezone: dto.timezone.trim() } : {}),
-          ...(dto.currency !== undefined ? { currency: dto.currency.trim() } : {}),
+          ...(dto.currency !== undefined ? { currency: dto.currency.trim().toUpperCase() } : {}),
           ...(dto.industry !== undefined ? { industry: dto.industry.trim() || null } : {}),
           ...(dto.crNumber !== undefined ? { crNumber: dto.crNumber.trim() || null } : {}),
           ...(dto.vatNumber !== undefined ? { vatNumber: dto.vatNumber.trim() || null } : {}),

@@ -104,6 +104,7 @@ export interface AppConfig {
   trial: {
     days: number;
     graceDays: number;
+    maxSeats: number;
   };
   // Phase E (WS5/WS6): observability + shared rate-limit storage.
   observability: {
@@ -235,6 +236,7 @@ export default (): AppConfig => {
     trial: {
       days: Math.max(1, parseInt(process.env.TRIAL_DAYS || '15', 10) || 15),
       graceDays: Math.max(0, parseInt(process.env.TRIAL_GRACE_DAYS || '3', 10) || 3),
+      maxSeats: Math.max(1, parseInt(process.env.TRIAL_MAX_SEATS || '4', 10) || 4),
     },
     observability: {
       sentryDsn: process.env.SENTRY_DSN || '',

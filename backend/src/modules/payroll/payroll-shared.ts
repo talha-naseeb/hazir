@@ -163,6 +163,7 @@ export function formatPayrollRunResponse(run: any) {
     id: run.id,
     period: run.period,
     status: run.status,
+    isProjected: run.status !== 'LOCKED',
     currency: run.currency,
     totalEmployees: run.totalEmployees,
     totals: {

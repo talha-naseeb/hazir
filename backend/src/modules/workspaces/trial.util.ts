@@ -93,12 +93,28 @@ export function computeTrialStatus(
     };
   }
 
+  // Time-boxed ACTIVE subscriptions (granted for N days by the Platform Owner)
+  // expire automatically once currentPeriodEnd passes.
+  if (endsAtMs !== null && endsAtMs <= now.getTime()) {
+    const inGrace = graceEndsAtDate !== null && graceEndsAtDate.getTime() > now.getTime();
+    return {
+      status: 'EXPIRED',
+      isTrial: false,
+      isExpired: true,
+      inAttendanceGrace: inGrace,
+      daysRemaining: 0,
+      endsAt: endsAtDate!.toISOString(),
+      graceEndsAt: graceEndsAtDate ? graceEndsAtDate.toISOString() : null,
+    };
+  }
+
   return {
     status: 'ACTIVE',
     isTrial: false,
     isExpired: false,
     inAttendanceGrace: false,
-    daysRemaining: null,
+    daysRemaining:
+      endsAtMs !== null ? Math.max(1, Math.ceil((endsAtMs - now.getTime()) / MS_PER_DAY)) : null,
     endsAt: endsAtDate ? endsAtDate.toISOString() : null,
     graceEndsAt: null,
   };

@@ -650,6 +650,9 @@ export class PayrollRunService {
     }
 
     return {
+      period,
+      status: 'NOT_PREPARED' as const,
+      isProjected: true,
       currency: 'SAR',
       totalEmployees: employees.length,
       totals: {

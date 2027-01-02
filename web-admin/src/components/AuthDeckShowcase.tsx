@@ -132,12 +132,12 @@ const DECK_COPY: Record<'en' | 'ar', BilingualDeckData> = {
     security: {
       tabLabel: '04 Security',
       title: 'Ed25519 punch signing & Enterprise SSO.',
-      desc: 'Enforce Azure AD or Okta SSO policies per domain, bind employee devices cryptographically, and inspect every audit event.',
+      desc: 'Enforce Microsoft Entra ID SSO policies per domain, bind employee devices cryptographically, and inspect every audit event.',
       stat: '0 Spoofs',
       statLabel: 'Blocked this month',
       badge: 'Ed25519 + SSO',
       audits: [
-        ['SSO Policy Enforced', 'Azure AD · acme-ops.sa', 'Active'],
+        ['SSO Policy Enforced', 'Microsoft Entra ID · acme-ops.sa', 'Active'],
         ['Device Key Verified', 'Ed25519 · iPhone 16 Pro', 'Trusted'],
         ['Audit Log Exported', 'ISO / SOC2 Trail', 'Signed'],
       ],
@@ -195,12 +195,12 @@ const DECK_COPY: Record<'en' | 'ar', BilingualDeckData> = {
     security: {
       tabLabel: '04 الأمان',
       title: 'توقيع أجهزة Ed25519 ودخول موحد SSO.',
-      desc: 'تطبيق سياسات Azure AD أو Okta لكل نطاق، وربط أجهزة الموظفين تشفيرياً مع سجل تدقيق غير قابل للتعديل.',
+      desc: 'تطبيق سياسات Microsoft Entra ID لكل نطاق، وربط أجهزة الموظفين تشفيرياً مع سجل تدقيق غير قابل للتعديل.',
       stat: '0 تلاعب',
       statLabel: 'تم حجبه هذا الشهر',
       badge: 'Ed25519 + SSO',
       audits: [
-        ['تفعيل الدخول الموحد', 'Azure AD · acme-ops.sa', 'نشط'],
+        ['تفعيل الدخول الموحد', 'Microsoft Entra ID · acme-ops.sa', 'نشط'],
         ['التحقق من مفتاح الجهاز', 'Ed25519 · iPhone 16 Pro', 'موثوق'],
         ['تصدير سجل التدقيق', 'متوافق مع ISO / SOC2', 'موقّع'],
       ],

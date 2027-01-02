@@ -853,7 +853,11 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
         }
         badge={
           <Badge tone={isPlatformAdmin ? 'brand' : 'info'}>
-            {isPlatformAdmin ? 'Platform Owner' : formatEnumLabel(currentRole)}
+            {isPlatformAdmin
+              ? isArabic
+                ? 'مالك المنصة'
+                : 'Platform Owner'
+              : formatEnumLabel(currentRole, isArabic)}
           </Badge>
         }
         actions={
@@ -930,7 +934,7 @@ export const WorkspacesView: React.FC<WorkspacesViewProps> = ({
                   ? isArabic
                     ? 'مشغّل المنصة'
                     : 'Platform Owner'
-                  : formatEnumLabel(currentRole)}
+                  : formatEnumLabel(currentRole, isArabic)}
                 {headerWorkspace
                   ? ` · ${headerWorkspace.type === 'BUSINESS' ? (isArabic ? 'أعمال' : 'Business') : isArabic ? 'شخصي' : 'Personal'}`
                   : ''}

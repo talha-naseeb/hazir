@@ -17,9 +17,10 @@ import {
   Layers,
   XCircle,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-react';
 import { AdminBranch, AdminEmployee, AdminLeaveItem, LivePunchLog } from '../data/mockAdminData';
-import { PayrollSummary, toLocalIsoDate } from '../api/client';
+import { PayrollSummary, toWorkspaceIsoDate } from '../api/client';
 import { AdminTab } from './Sidebar';
 import { PageHeader } from './ui/PageHeader';
 import { Card } from './ui/Card';
@@ -54,6 +55,10 @@ interface OverviewViewProps {
   attendance: LivePunchLog[];
   attendanceTrend: LivePunchLog[];
   payroll: PayrollSummary;
+  workspaceTimezone?: string | null;
+  lastUpdatedAt?: Date | null;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -68,6 +73,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   attendance,
   attendanceTrend,
   payroll,
+  workspaceTimezone,
+  lastUpdatedAt,
+  onRefresh,
+  refreshing = false,
 }) => {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6);
   // Design A+C: compact rows open a DetailDrawer; actions live in its footer.
@@ -76,10 +85,40 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [selectedDeptName, setSelectedDeptName] = useState<string | null>(null);
 
-  // M1: every "today" figure is scoped to today. `attendance` is the
-  // last-100 punches ever (not today); the ranged trend fetch covers
-  // today with a higher limit, so prefer it when present.
-  const todayIso = toLocalIsoDate(new Date());
+  // M1: every "today" figure is scoped to today in the workspace's timezone
+  // (default Asia/Riyadh) so it matches the API's dateIso even when viewed
+  // from another timezone.
+  const effectiveTimezone = workspaceTimezone?.trim() || 'Asia/Riyadh';
+  const todayIso = toWorkspaceIsoDate(new Date(), effectiveTimezone);
+  const payrollLocked = payroll.status === 'LOCKED';
+  const payrollStatusLabel =
+    payroll.status === 'LOCKED'
+      ? isArabic
+        ? 'مُقفل ومُعتمد'
+        : 'Locked'
+      : payroll.status === 'REVIEWED'
+        ? isArabic
+          ? 'تمت المراجعة'
+          : 'Reviewed'
+        : payroll.status === 'PREPARED'
+          ? isArabic
+            ? 'مُعد (غير مقفل)'
+            : 'Prepared'
+          : isArabic
+            ? 'غير مُعد بعد'
+            : 'Not prepared';
+  const lastUpdatedLabel = useMemo(() => {
+    if (!lastUpdatedAt) return null;
+    try {
+      return new Intl.DateTimeFormat(isArabic ? 'ar-SA' : 'en-GB', {
+        timeZone: effectiveTimezone,
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(lastUpdatedAt);
+    } catch {
+      return lastUpdatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  }, [lastUpdatedAt, effectiveTimezone, isArabic]);
   const todaySource = attendanceTrend.length > 0 ? attendanceTrend : attendance;
   const todayAttendance = punchesOnDay(todaySource, todayIso);
   const { checkedIn, verifiedPunchesCount, flaggedPunchesCount } =
@@ -286,7 +325,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     for (let offset = 6; offset >= 1; offset -= 1) {
       const date = new Date();
       date.setDate(date.getDate() - offset);
-      const iso = toLocalIsoDate(date);
+      const iso = toWorkspaceIsoDate(date, effectiveTimezone);
       days.push({
         en: dayNamesEn[date.getDay()],
         ar: dayNamesAr[date.getDay()],
@@ -295,7 +334,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
     days.push({ en: 'Today', ar: 'اليوم', ...summariseDay(todayAttendance) });
     return days;
-  }, [todayAttendance, attendanceTrend, todayIso]);
+  }, [todayAttendance, attendanceTrend, todayIso, effectiveTimezone]);
 
   // SVG coordinates for the 7-day area chart (width 640, height 190)
   const chartGeom = useMemo(() => {
@@ -454,10 +493,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             : 'Real-time workforce, attendance security, and payroll telemetry'
         }
         actions={
-          <Button variant="outline" size="sm" loading={exportingWps} onClick={onExportWps}>
-            {!exportingWps && <Download size={14} aria-hidden="true" />}
-            <span>{isArabic ? 'تصدير ملف مدد CSV' : 'Export Mudad WPS'}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {lastUpdatedLabel && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle/70 px-2.5 py-1 text-[11px] font-medium text-ink-muted tabular-nums">
+                {isArabic
+                  ? `آخر تحديث ${lastUpdatedLabel} (${effectiveTimezone})`
+                  : `Last updated ${lastUpdatedLabel} (${effectiveTimezone})`}
+              </span>
+            )}
+            {onRefresh && (
+              <Button
+                variant="outline"
+                size="sm"
+                loading={refreshing}
+                onClick={onRefresh}
+              >
+                {!refreshing && <RefreshCw size={13} aria-hidden="true" />}
+                <span>{isArabic ? 'تحديث' : 'Refresh'}</span>
+              </Button>
+            )}
+            <Button variant="outline" size="sm" loading={exportingWps} onClick={onExportWps}>
+              {!exportingWps && <Download size={14} aria-hidden="true" />}
+              <span>{isArabic ? 'تصدير ملف مدد CSV' : 'Export Mudad WPS'}</span>
+            </Button>
+          </div>
         }
       />
 
@@ -528,9 +587,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-ink-muted mt-1 tabular-nums">
-                {isArabic
-                  ? `${verifiedPunchesCount} بصمة موثقة اليوم · ${flaggedPunchesCount} تنبيه اليوم`
-                  : `${verifiedPunchesCount} verified punches today · ${flaggedPunchesCount} flagged today`}
+                {todayAttendance.length === 0
+                  ? isArabic
+                    ? `لا توجد بصمات مسجلة اليوم بعد (${todayIso})`
+                    : `No punches recorded yet today (${todayIso})`
+                  : isArabic
+                    ? `${verifiedPunchesCount} بصمة موثقة اليوم · ${flaggedPunchesCount} تنبيه اليوم`
+                    : `${verifiedPunchesCount} verified punches today · ${flaggedPunchesCount} flagged today`}
               </p>
             </div>
             <svg width="42" height="42" viewBox="0 0 42 42" className="-rotate-90 shrink-0" aria-hidden="true">
@@ -553,7 +616,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 16}
                 strokeDashoffset={
-                  2 * Math.PI * 16 * (1 - Math.min(100, Math.max(8, onSiteRate)) / 100)
+                  2 * Math.PI * 16 * (1 - Math.min(100, Math.max(0, onSiteRate)) / 100)
                 }
               />
             </svg>
@@ -608,11 +671,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onClick={() => onNavigate('payroll')}
           className="text-start p-5 rounded-xl bg-surface-card border border-line shadow-card relative overflow-hidden group hover:border-brand-600/40 dark:hover:border-brand-400/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-3 gap-2">
             <span className="text-xs font-medium text-ink-muted">
-              {isArabic ? 'صافي مسير الرواتب' : 'Monthly Net Payroll'}
+              {payrollLocked
+                ? isArabic
+                  ? 'صافي مسير الرواتب المودع'
+                  : 'Monthly Net Payroll (Locked)'
+                : isArabic
+                  ? 'صافي الرواتب المتوقع'
+                  : 'Projected Monthly Net'}
             </span>
-            <TrendingUp size={16} className="text-ink-muted group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors" aria-hidden="true" />
+            <Badge
+              tone={payrollLocked ? 'success' : 'neutral'}
+              className="rounded-full text-[10px] px-2 py-0.5 shrink-0"
+            >
+              {payrollStatusLabel}
+            </Badge>
           </div>
           <div className="flex items-end justify-between gap-2">
             <div>
@@ -1121,7 +1195,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </span>
             </div>
             <span className="font-semibold text-ink-primary tabular-nums">
-              {isArabic ? 'إجمالي الإيداع الصافي:' : 'Total Net Disbursed:'}{' '}
+              {payrollLocked
+                ? isArabic
+                  ? 'إجمالي الإيداع الصافي:'
+                  : 'Total Net Disbursed:'
+                : isArabic
+                  ? 'إجمالي الصافي المتوقع:'
+                  : 'Total Projected Net:'}{' '}
               {payroll.totals.totalNetDisbursedSar.toLocaleString()} SAR
             </span>
           </div>
@@ -1408,7 +1488,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </DetailField>
               {selectedPunch.workMode && (
                 <DetailField label={isArabic ? 'نمط العمل' : 'Work mode'}>
-                  {formatEnumLabel(selectedPunch.workMode)}
+                  {formatEnumLabel(selectedPunch.workMode, isArabic)}
                 </DetailField>
               )}
             </DetailFieldGrid>
@@ -1582,7 +1662,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {selectedDept.allowancesSar.toLocaleString()} SAR
               </span>
             </DetailField>
-            <DetailField label={isArabic ? 'صافي الإيداع' : 'Net disbursed'}>
+            <DetailField
+              label={
+                payrollLocked
+                  ? isArabic
+                    ? 'صافي الإيداع'
+                    : 'Net disbursed'
+                  : isArabic
+                    ? 'الصافي المتوقع'
+                    : 'Projected net'
+              }
+            >
               <span className="font-semibold tabular-nums">
                 {selectedDept.netSar.toLocaleString()} SAR
               </span>

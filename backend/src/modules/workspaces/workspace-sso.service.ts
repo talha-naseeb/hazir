@@ -9,6 +9,7 @@ import {
   MembershipStatus,
   SessionRevokeReason,
   SsoConnectionStatus,
+  SsoProviderType,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
@@ -83,6 +84,7 @@ export class WorkspaceSsoService {
     const entitlements = getEntitlementsForPlan(
       workspace.planCode,
       workspace.subscription?.seatsPurchased,
+      (workspace.subscription as any)?.featureOverridesJson,
     );
     if (!entitlements.sso) {
       throw new ForbiddenException({
@@ -93,6 +95,15 @@ export class WorkspaceSsoService {
 
     if (dto.defaultRole === MembershipRole.OWNER || dto.defaultRole === MembershipRole.HR_ADMIN) {
       throw new BadRequestException('SSO default role may only be EMPLOYEE or MANAGER.');
+    }
+
+    if (
+      dto.provider === SsoProviderType.GOOGLE &&
+      (dto.enforced === true || dto.status === SsoConnectionStatus.VERIFIED)
+    ) {
+      throw new BadRequestException(
+        'Google Workspace SSO login is not yet enabled. Only Microsoft Entra ID SSO can be verified or enforced.',
+      );
     }
 
     const maskedSecret = this.maskSecret(dto.clientSecret);

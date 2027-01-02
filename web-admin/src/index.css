@@ -390,3 +390,17 @@ html.theme-vt-active:not(.theme-vt-contract)::view-transition-new(root) {
 .hazir-phone-input .PhoneInputInput::placeholder {
   color: rgb(var(--ink-muted));
 }
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}

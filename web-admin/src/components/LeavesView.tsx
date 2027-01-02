@@ -252,7 +252,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         meta: { label: isArabic ? 'نوع الإجازة' : 'Leave Type' },
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5 flex-nowrap">
-            <LeaveTypePill type={row.original.type} />
+            <LeaveTypePill type={row.original.type} isArabic={isArabic} />
             {row.original.isHalfDay && (
               <Badge tone="info" className="rounded-full">0.5</Badge>
             )}
@@ -437,7 +437,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
                       <span className="truncate text-sm font-semibold text-ink-primary">
                         {req.employeeName}
                       </span>
-                      <LeaveTypePill type={req.type} className="shrink-0" />
+                      <LeaveTypePill type={req.type} isArabic={isArabic} className="shrink-0" />
                     </span>
                     <span className="mt-0.5 block truncate text-[11px] text-ink-muted tabular-nums">
                       {req.employeeId} · {req.department} ·{' '}
@@ -552,7 +552,7 @@ export const LeavesView: React.FC<LeavesViewProps> = ({ isArabic, requests, onDe
         >
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <LeaveTypePill type={selectedItem.type} />
+              <LeaveTypePill type={selectedItem.type} isArabic={isArabic} />
               {selectedItem.isHalfDay && (
                 <Badge tone="info" className="rounded-full">
                   {isArabic

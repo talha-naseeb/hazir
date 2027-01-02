@@ -60,8 +60,9 @@ export function leaveTypePillClassName(type: string): string {
 
 export const LeaveTypePill: React.FC<{
   type: string;
+  isArabic?: boolean;
   className?: string;
-}> = ({ type, className }) => (
+}> = ({ type, isArabic = false, className }) => (
   <span
     className={cn(
       'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold',
@@ -69,6 +70,6 @@ export const LeaveTypePill: React.FC<{
       className,
     )}
   >
-    {formatEnumLabel(type)}
+    {formatEnumLabel(type, isArabic)}
   </span>
 );

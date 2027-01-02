@@ -37,17 +37,85 @@ const ENUM_LABELS: Record<string, string> = {
   ACTIVE_ANCHOR: 'Active anchor',
 };
 
+const ENUM_LABELS_AR: Record<string, string> = {
+  OWNER: 'مالك',
+  HR_ADMIN: 'مدير موارد بشرية',
+  SUPER_ADMIN: 'مشرف عام',
+  MANAGER: 'مدير',
+  EMPLOYEE: 'موظف',
+  ACTIVE: 'نشط',
+  INACTIVE: 'غير نشط',
+  SUSPENDED: 'موقوف',
+  BUSINESS: 'أعمال',
+  PERSONAL: 'شخصي',
+  OFFICE: 'حضوري',
+  REMOTE: 'عن بُعد',
+  REMOTE_WORK: 'عمل عن بُعد',
+  ANNUAL: 'سنوية',
+  ANNUAL_VACATION: 'إجازة سنوية',
+  VACATION: 'إجازة سنوية',
+  SICK: 'مرضية',
+  SICK_LEAVE: 'إجازة مرضية',
+  SICK_ON_FILE: 'مرضية موثقة',
+  HAJJ: 'حج',
+  HAJJ_LEAVE: 'إجازة حج',
+  MATERNITY: 'أمومة',
+  MATERNITY_LEAVE: 'إجازة أمومة',
+  PATERNITY: 'أبوة',
+  PATERNITY_LEAVE: 'إجازة أبوة',
+  MARRIAGE: 'زواج',
+  MARRIAGE_LEAVE: 'إجازة زواج',
+  BEREAVEMENT: 'وفاة',
+  BEREAVEMENT_LEAVE: 'إجازة وفاة',
+  CASUAL: 'عارضة',
+  CASUAL_LEAVE: 'إجازة عارضة',
+  UNPAID: 'بدون راتب',
+  UNPAID_LEAVE: 'إجازة بدون راتب',
+  EMERGENCY: 'طارئة',
+  EMERGENCY_LEAVE: 'إجازة طارئة',
+  NOT_PREPARED: 'غير مُعد',
+  PREPARED: 'مُعد',
+  REVIEWED: 'تمت المراجعة',
+  LOCKED: 'مُقفل',
+  PENDING: 'قيد الانتظار',
+  PENDING_HR: 'بانتظار الموارد البشرية',
+  PENDING_MANAGER: 'بانتظار المدير',
+  STAGE_1_MANAGER: 'المرحلة 1 · المدير',
+  STAGE_2_HR: 'المرحلة 2 · الموارد البشرية',
+  APPROVED: 'معتمد',
+  REJECTED: 'مرفوض',
+  VERIFIED: 'موثق',
+  FLAGGED: 'مُبلّغ عنه',
+  PENDING_VERIFICATION: 'بانتظار التحقق',
+  NATIONAL_ID_IQAMA: 'الهوية الوطنية / الإقامة',
+  NATIONAL_ID: 'الهوية الوطنية',
+  IQAMA: 'الإقامة',
+  PASSPORT: 'جواز السفر',
+  MEDICAL_INSURANCE: 'التأمين الطبي',
+  CONTRACT: 'عقد العمل',
+  CERTIFICATE: 'شهادة',
+  OTHER: 'أخرى',
+  DRAFT: 'مسودة',
+  COMPLETED: 'مكتمل',
+  CANCELLED: 'ملغي',
+  EXPIRED: 'منتهي',
+};
+
 /**
  * Humanise a raw enum / event value for display:
- * `HR_ADMIN` → `HR Admin`, `PENDING_VERIFICATION` → `Pending Verification`,
- * `EMPLOYEE_PASSWORD_RESET_EMAIL` → `Employee Password Reset Email`.
+ * `HR_ADMIN` → `HR Admin` (or `مدير موارد بشرية` when `isArabic` is true),
+ * `PENDING_VERIFICATION` → `Pending Verification`.
  * Values that are already human (mixed case, no underscores) pass through.
  */
-export function formatEnumLabel(value: string | null | undefined): string {
+export function formatEnumLabel(
+  value: string | null | undefined,
+  isArabic = false,
+): string {
   if (value === null || value === undefined) return '—';
   const raw = String(value).trim();
   if (!raw) return '—';
   const key = raw.toUpperCase().replace(/[\s-]+/g, '_');
+  if (isArabic && ENUM_LABELS_AR[key]) return ENUM_LABELS_AR[key];
   if (ENUM_LABELS[key]) return ENUM_LABELS[key];
   // Already human-readable (e.g. a name or sentence): leave untouched.
   if (!raw.includes('_') && /[a-z]/.test(raw)) return raw;

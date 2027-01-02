@@ -100,6 +100,26 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const employeesSeqRef = useRef(0);
   const branchesSeqRef = useRef(0);
 
+  const loadAllActiveShiftEmployees = async (): Promise<EmployeeApiRecord[]> => {
+    const pageSize = 100;
+    const maxPages = 20;
+    const first = await fetchEmployees({ status: 'ACTIVE', pageSize });
+    const items = Array.isArray(first?.items) ? [...first.items] : [];
+    const total = typeof first?.total === 'number' ? first.total : items.length;
+    if (items.length < pageSize || items.length >= total) {
+      return items;
+    }
+    for (let page = 2; page <= maxPages; page += 1) {
+      const next = await fetchEmployees({ status: 'ACTIVE', page, pageSize });
+      const batch = Array.isArray(next?.items) ? next.items : [];
+      items.push(...batch);
+      if (batch.length < pageSize || items.length >= total) {
+        break;
+      }
+    }
+    return items;
+  };
+
   const loadExtras = async () => {
     const extrasSeq = ++extrasSeqRef.current;
     const shiftsSeq = ++shiftsSeqRef.current;
@@ -117,13 +137,10 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
         Promise.resolve(listShifts())
           .then((rows) => (Array.isArray(rows) ? rows : []))
           .catch(() => [] as ShiftItem[]),
-        Promise.resolve(fetchEmployees({ status: 'ACTIVE', pageSize: 100 }))
-          .then((page) => page ?? { items: [] as EmployeeApiRecord[], total: 0, page: 1, pageSize: 100 })
+        Promise.resolve(loadAllActiveShiftEmployees())
+          .then((items) => ({ items: Array.isArray(items) ? items : [] }))
           .catch(() => ({
             items: [] as EmployeeApiRecord[],
-            total: 0,
-            page: 1,
-            pageSize: 100,
           })),
         Promise.resolve(fetchAdminBranches())
           .then((rows) => (Array.isArray(rows) ? rows : []))
@@ -534,10 +551,9 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
       });
     if (shiftEmployees.length === 0) {
       const employeesSeq = ++employeesSeqRef.current;
-      void Promise.resolve(fetchEmployees({ status: 'ACTIVE', pageSize: 100 }))
-        .then((empPage) => {
+      void Promise.resolve(loadAllActiveShiftEmployees())
+        .then((items) => {
           if (employeesSeqRef.current !== employeesSeq) return;
-          const items = empPage?.items || [];
           setShiftEmployees(items);
         })
         .catch(() => {});

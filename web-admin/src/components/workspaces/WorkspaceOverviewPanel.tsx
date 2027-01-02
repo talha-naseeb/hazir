@@ -17,6 +17,12 @@ import { DetailDrawer, DetailField, DetailFieldGrid } from '../ui/DetailDrawer';
 import { cn } from '../ui/cn';
 import { isFormDirty } from '../../utils/dirtyForm';
 import { formatEnumLabel } from '../../utils/format';
+import {
+  COUNTRY_OPTIONS,
+  CURRENCY_OPTIONS,
+  TIMEZONE_OPTIONS,
+  withCurrentOption,
+} from '../../utils/companyLocaleOptions';
 import { PillTabs, PillTabPanel } from '../ui/PillTabs';
 import { seatUsagePercent } from '../../utils/pillTabs';
 import {
@@ -341,7 +347,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                   {isArabic ? 'مساحة العمل النشطة حالياً' : 'Current Active Workspace'}
                 </span>
                 <Badge tone="brand">
-                  {formatEnumLabel(current.workspace.type)} ·{' '}
+                  {formatEnumLabel(current.workspace.type, isArabic)} ·{' '}
                   {PLAN_LABELS[current.workspace.planCode] || current.workspace.planCode}
                 </Badge>
               </div>
@@ -639,33 +645,48 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
               </FormField>
 
               <FormField label={isArabic ? 'الدولة' : 'Country'} htmlFor={wsCountryId}>
-                <input
+                <Select
                   id={wsCountryId}
-                  type="text"
                   value={wsCountry}
                   onChange={(e) => setWsCountry(e.target.value)}
-                  className={inputClassName}
-                />
+                  className="w-full"
+                >
+                  {withCurrentOption(COUNTRY_OPTIONS, wsCountry).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {isArabic ? opt.labelAr : opt.labelEn}
+                    </option>
+                  ))}
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'المنطقة الزمنية' : 'Timezone'} htmlFor={wsTimezoneId}>
-                <input
+                <Select
                   id={wsTimezoneId}
-                  type="text"
                   value={wsTimezone}
                   onChange={(e) => setWsTimezone(e.target.value)}
-                  className={inputClassName}
-                />
+                  className="w-full"
+                >
+                  {withCurrentOption(TIMEZONE_OPTIONS, wsTimezone).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {isArabic ? opt.labelAr : opt.labelEn}
+                    </option>
+                  ))}
+                </Select>
               </FormField>
 
               <FormField label={isArabic ? 'العملة' : 'Currency'} htmlFor={wsCurrencyId}>
-                <input
+                <Select
                   id={wsCurrencyId}
-                  type="text"
                   value={wsCurrency}
                   onChange={(e) => setWsCurrency(e.target.value)}
-                  className={inputClassName}
-                />
+                  className="w-full"
+                >
+                  {withCurrentOption(CURRENCY_OPTIONS, wsCurrency).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {isArabic ? opt.labelAr : opt.labelEn}
+                    </option>
+                  ))}
+                </Select>
               </FormField>
 
               {setWsIndustry && (
@@ -1288,7 +1309,7 @@ export const WorkspaceOverviewPanel: React.FC<WorkspaceOverviewPanelProps> = ({
                 </span>
               </DetailField>
               <DetailField label={isArabic ? 'النوع' : 'Type'}>
-                {formatEnumLabel(selectedWorkspace.workspace.type)}
+                {formatEnumLabel(selectedWorkspace.workspace.type, isArabic)}
               </DetailField>
               {selectedWorkspace.membership.jobTitle && (
                 <DetailField label={isArabic ? 'المسمى الوظيفي' : 'Job title'}>

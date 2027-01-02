@@ -66,10 +66,33 @@ describe('trial.util', () => {
     ).toThrow(ForbiddenException);
   });
 
-  it('allows ACTIVE subscriptions without expiry', () => {
+  it('allows ACTIVE subscriptions without expiry and expires time-boxed ACTIVE periods once ended', () => {
     const summary = computeTrialStatus({ status: 'ACTIVE', currentPeriodEnd: null }, 3, now);
     expect(summary.status).toBe('ACTIVE');
     expect(summary.isTrial).toBe(false);
     expect(summary.isExpired).toBe(false);
+
+    const active30d = computeTrialStatus(
+      { status: 'ACTIVE', currentPeriodEnd: new Date(now.getTime() + 30 * 86_400_000) },
+      3,
+      now,
+    );
+    expect(active30d.status).toBe('ACTIVE');
+    expect(active30d.daysRemaining).toBe(30);
+    expect(active30d.isExpired).toBe(false);
+
+    const expiredGrant = computeTrialStatus(
+      { status: 'ACTIVE', currentPeriodEnd: new Date(now.getTime() - 86_400_000) },
+      3,
+      now,
+    );
+    expect(expiredGrant.status).toBe('EXPIRED');
+    expect(expiredGrant.isExpired).toBe(true);
+    expect(() =>
+      assertWorkspaceWriteAllowed(
+        { status: 'ACTIVE', currentPeriodEnd: new Date(now.getTime() - 86_400_000) },
+        now,
+      ),
+    ).toThrow(ForbiddenException);
   });
 });

@@ -37,7 +37,6 @@ function getInitials(name: string): string {
 
 function getTabTitle(
   tab: AdminTab,
-  isPlatformAdmin: boolean | undefined,
   isArabic: boolean,
 ): string {
   switch (tab) {
@@ -53,20 +52,12 @@ function getTabTitle(
       return isArabic ? 'الموظفون' : 'Employees';
     case 'payroll':
       return isArabic ? 'الرواتب ومدد' : 'Payroll & WPS';
+    case 'reports':
+      return isArabic ? 'التقارير والتصدير' : 'Reports & Exports';
     case 'performance':
       return isArabic ? 'الأداء' : 'Performance';
     case 'workspaces':
-      return isPlatformAdmin
-        ? isArabic
-          ? 'مساحات العمل و SSO'
-          : 'Workspaces & SSO'
-        : isArabic
-          ? 'الشركة والفريق'
-          : 'Company & Team';
-    case 'platform':
-      return isArabic ? 'إدارة المنصة' : 'Platform Tenants';
-    case 'logs':
-      return isArabic ? 'سجل التدقيق' : 'Audit Logs';
+      return isArabic ? 'الشركة والفريق' : 'Company & Team';
   }
 }
 
@@ -112,10 +103,10 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
 
-  const routeTitle = getTabTitle(currentTab, session.user.isPlatformAdmin, isArabic);
+  const routeTitle = getTabTitle(currentTab, isArabic);
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-surface-card/90 backdrop-blur-md border-b border-line px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+    <header className="print:hidden sticky top-0 z-30 h-14 bg-surface-card/90 backdrop-blur-md border-b border-line px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
       {/* Start: Mobile Drawer Trigger & Clean Breadcrumb */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <button

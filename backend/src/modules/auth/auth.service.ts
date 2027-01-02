@@ -121,6 +121,10 @@ export class AuthService {
     const trialGraceDays =
       this.configService.get<number>('trial.graceDays') ??
       Math.max(0, parseInt(process.env.TRIAL_GRACE_DAYS || '3', 10) || 3);
+    // Self-signup business trial includes 1 owner + 3 team members (4 seats total).
+    const trialMaxSeats =
+      this.configService.get<number>('trial.maxSeats') ||
+      Math.max(1, parseInt(process.env.TRIAL_MAX_SEATS || '4', 10) || 4);
     const isBusinessSignup = workspaceType === WorkspaceType.BUSINESS;
     const trialEndsAt = isBusinessSignup
       ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000)
@@ -172,7 +176,7 @@ export class AuthService {
           subscription: {
             create: {
               provider: 'INTERNAL',
-              seatsPurchased: entitlements.maxSeats,
+              seatsPurchased: isBusinessSignup ? trialMaxSeats : entitlements.maxSeats,
               status: isBusinessSignup ? 'TRIALING' : 'ACTIVE',
               currentPeriodEnd: trialEndsAt,
             },

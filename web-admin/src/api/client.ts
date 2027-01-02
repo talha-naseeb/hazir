@@ -87,6 +87,9 @@ interface BackendLoginResponse {
 }
 
 export interface PayrollSummary {
+  period?: string;
+  status?: 'NOT_PREPARED' | 'PREPARED' | 'REVIEWED' | 'LOCKED';
+  isProjected?: boolean;
   currency: 'SAR';
   totalEmployees: number;
   totals: {
@@ -427,6 +430,28 @@ export function toLocalIsoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * yyyy-mm-dd in the workspace's IANA timezone (defaults to Asia/Riyadh) so
+ * "today" matches the server's `dateIso` even when an HR admin views the
+ * console from another timezone.
+ */
+export function toWorkspaceIsoDate(
+  date: Date = new Date(),
+  timezone?: string | null,
+): string {
+  const tz = timezone?.trim() || 'Asia/Riyadh';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return toLocalIsoDate(date);
+  }
+}
+
 function resolveUserDisplayName(user?: {
   fullName?: string | null;
   firstName?: string | null;
@@ -489,10 +514,24 @@ export function normalizeAttestationStatus(
 
 export async function fetchAdminEmployees(): Promise<AdminEmployee[]> {
   try {
-    const { data } = await apiClient.get<{ items: RawEmployee[] }>('/employees/admin', {
-      params: { status: 'ACTIVE', pageSize: 100 },
-    });
-    return data.items.map(mapEmployee);
+    const pageSize = 100;
+    const maxPages = 20;
+    const all: RawEmployee[] = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      const { data } = await apiClient.get<{
+        items: RawEmployee[];
+        total?: number;
+      }>('/employees/admin', {
+        params: { status: 'ACTIVE', page, pageSize },
+      });
+      const batch = Array.isArray(data.items) ? data.items : [];
+      all.push(...batch);
+      const total = typeof data.total === 'number' ? data.total : batch.length;
+      if (batch.length < pageSize || all.length >= total) {
+        break;
+      }
+    }
+    return all.map(mapEmployee);
   } catch (error) {
     throw new ApiError(getApiMessage(error));
   }
@@ -531,13 +570,20 @@ export async function fetchAdminAttendance(): Promise<LivePunchLog[]> {
  * filters on the records' dateIso. Powers the dashboard's weekly trend so
  * every day on the chart is real data, never a projection.
  */
-export async function fetchAdminAttendanceTrend(days = 7): Promise<LivePunchLog[]> {
+export async function fetchAdminAttendanceTrend(
+  days = 7,
+  timezone?: string | null,
+): Promise<LivePunchLog[]> {
   try {
     const to = new Date();
     const from = new Date();
     from.setDate(from.getDate() - (days - 1));
     const { data } = await apiClient.get<RawAttendance[]>('/attendance/all', {
-      params: { limit: 1000, from: toLocalIsoDate(from), to: toLocalIsoDate(to) },
+      params: {
+        limit: 1000,
+        from: toWorkspaceIsoDate(from, timezone),
+        to: toWorkspaceIsoDate(to, timezone),
+      },
     });
     return data.map(mapAttendance);
   } catch (error) {

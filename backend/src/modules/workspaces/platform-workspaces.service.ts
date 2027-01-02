@@ -14,7 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../../common/services/audit.service';
 import { OutboxQueueService } from '../queue/outbox-queue.service';
 import { buildTrialReminderEmail } from '../../common/templates/email-templates';
-import { getEntitlementsForPlan } from './entitlements';
+import { getEntitlementsForPlan, sanitizeFeatureOverrides } from './entitlements';
 import { PlatformUpdateWorkspaceDto } from './dto/workspaces.dto';
 import { WorkspaceLifecycleService } from './workspace-lifecycle.service';
 import { computeTrialStatus } from './trial.util';
@@ -66,7 +66,11 @@ export class PlatformWorkspacesService {
     return Promise.all(
       workspaces.map(async (w) => {
         const seats = await this.lifecycle.getSeatSummary(w.id);
-        const entitlements = getEntitlementsForPlan(w.planCode, w.subscription?.seatsPurchased);
+        const entitlements = getEntitlementsForPlan(
+          w.planCode,
+          w.subscription?.seatsPurchased,
+          (w.subscription as any)?.featureOverridesJson,
+        );
         const owner = w.memberships[0]?.user ?? null;
         return {
           id: w.id,
@@ -141,7 +145,17 @@ export class PlatformWorkspacesService {
         dto.seatsPurchased !== undefined ||
         dto.status !== undefined ||
         dto.subscriptionStatus !== undefined ||
-        dto.extendTrialDays !== undefined;
+        dto.extendTrialDays !== undefined ||
+        dto.grantDays !== undefined ||
+        dto.featureOverrides !== undefined;
+
+      const existingOverrides = sanitizeFeatureOverrides(
+        (updated.subscription as any)?.featureOverridesJson,
+      );
+      const nextFeatureOverrides =
+        dto.featureOverrides !== undefined
+          ? { ...existingOverrides, ...sanitizeFeatureOverrides(dto.featureOverrides) }
+          : existingOverrides;
 
       if (needsSubUpdate) {
         let nextPeriodEnd = updated.subscription?.currentPeriodEnd ?? null;
@@ -151,7 +165,14 @@ export class PlatformWorkspacesService {
             ? dto.status
             : updated.subscription?.status ?? 'ACTIVE');
 
-        if (dto.extendTrialDays !== undefined) {
+        if (dto.grantDays !== undefined) {
+          const baseMs = Math.max(
+            Date.now(),
+            nextPeriodEnd ? new Date(nextPeriodEnd).getTime() : 0,
+          );
+          nextPeriodEnd = new Date(baseMs + dto.grantDays * 24 * 60 * 60 * 1000);
+          nextSubStatus = 'ACTIVE';
+        } else if (dto.extendTrialDays !== undefined) {
           const baseMs = Math.max(
             Date.now(),
             nextPeriodEnd ? new Date(nextPeriodEnd).getTime() : 0,
@@ -168,6 +189,9 @@ export class PlatformWorkspacesService {
             seatsPurchased: targetSeats,
             status: nextSubStatus,
             currentPeriodEnd: nextPeriodEnd,
+            ...(dto.featureOverrides !== undefined
+              ? { featureOverridesJson: nextFeatureOverrides }
+              : {}),
           },
           create: {
             workspaceId,
@@ -175,6 +199,9 @@ export class PlatformWorkspacesService {
             seatsPurchased: targetSeats,
             status: nextSubStatus,
             currentPeriodEnd: nextPeriodEnd,
+            ...(dto.featureOverrides !== undefined
+              ? { featureOverridesJson: nextFeatureOverrides }
+              : {}),
           },
         });
       }
@@ -209,7 +236,7 @@ export class PlatformWorkspacesService {
 
       return {
         workspace: updated,
-        entitlements: getEntitlementsForPlan(resolvedPlan, targetSeats),
+        entitlements: getEntitlementsForPlan(resolvedPlan, targetSeats, nextFeatureOverrides),
       };
     });
 
