@@ -34,7 +34,7 @@ jobs:
       JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Node.js 22
         uses: actions/setup-node@v4
