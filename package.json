@@ -21,7 +21,7 @@
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",
     "@neon/config": "^1.13.0",
-    "@neon/env": "^2.1.0",
+    "@neon/env": "^2.2.3",
     "expo": "^58.0.0",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
