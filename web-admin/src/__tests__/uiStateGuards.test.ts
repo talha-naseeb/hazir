@@ -8,6 +8,19 @@ import type { UserSession } from '../api/adminSession';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Poll until async fetches have settled into the DOM. Fixed microtask counts
+// race on slower CI runners and made this suite flaky (verify failed on
+// development 2027-01-01/02 while the same SHA passed on main).
+async function waitForText(container: HTMLElement, text: string): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    if (container.textContent?.includes(text)) return;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+  }
+  expect(container.textContent).toContain(text);
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
@@ -2647,12 +2660,12 @@ describe('Web Admin UI state guards', () => {
 
     // Confirm Workspace A owner state is loaded initially
     await clickTab('Members & Roles');
-    expect(container.textContent).toContain('Workspace A — Members & Roles');
-    expect(container.textContent).toContain('alice@alpha.sa');
+    await waitForText(container, 'Workspace A — Members & Roles');
+    await waitForText(container, 'alice@alpha.sa');
 
     await clickTab('SSO & Group Mapping');
-    expect(container.textContent).toContain('Save SSO & Mappings');
-    expect(container.textContent).toContain('Secret: ****9999');
+    await waitForText(container, 'Save SSO & Mappings');
+    await waitForText(container, 'Secret: ****9999');
 
     // Switch to Workspace C (EMPLOYEE) where fetchCurrentWorkspace rejects after switchAdminWorkspace succeeds
     await clickTab('Workspaces & Plan');
