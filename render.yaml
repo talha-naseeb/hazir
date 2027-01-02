@@ -37,7 +37,7 @@ services:
       - key: DEVICE_KEY_ENCRYPTION_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://app.hazir.online
+        value: https://app.hazir.online,https://admin.hazir.online
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED
